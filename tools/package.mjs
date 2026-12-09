@@ -12,13 +12,15 @@ import { createHash } from 'node:crypto';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { loadRecipe } from './lib/recipe.mjs';
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist', 'runtime');
 const readJson = async (p) => JSON.parse(await readFile(p, 'utf8'));
 const tryJson = async (p, d) => { try { return await readJson(p); } catch { return d; } };
 
 async function packageAsset(id) {
-  const recipe = await readJson(join(ROOT, 'assets', id, 'asset.json'));
+  const recipe = await loadRecipe(id);
   const work = join(ROOT, 'work', id);
   const build = await readJson(join(work, 'build.json'));
   const opt = await readJson(join(work, 'optimize.json'));
@@ -58,6 +60,14 @@ async function packageAsset(id) {
     validation: { status: val.status, errors: val.errors, warnings: val.warnings, validated_at: val.validated_at, report: `work/${id}/validation.json` },
     art_review: { status: 'pending', note: 'Technical validation is not artistic approval.' },
     previews, engine: recipe.engine,
+    ...(recipe.vegetation ? { vegetation: {
+      species_id: recipe.vegetation.species_id, botanical_name: recipe.vegetation.botanical_name, category: recipe.vegetation.category,
+      variant: recipe.vegetation.variant, species_file: recipe.vegetation.species_file, species_sha256: recipe.vegetation.species_sha256,
+      strategy: { type: recipe.vegetation.strategy.type, archetype: recipe.vegetation.strategy.archetype ?? null, source_id: recipe.vegetation.strategy.source_id ?? null },
+      variation: recipe.vegetation.variation, dimensions_expected: recipe.vegetation.dimensions_expected,
+      lod_switch_m: recipe.vegetation.lod_profile.switch_m, normalisation: build.normalisation,
+      reproducible: val.reproducible ?? null,
+    } } : {}),
   };
   const manifest = lods.map((l) => ({
     id: l.lod === 0 ? id : `${id}.lod${l.lod}`, kind: 'glb', url: l.url, bytes: l.bytes, temporary: false,

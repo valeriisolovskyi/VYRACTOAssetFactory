@@ -15,6 +15,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { getBounds } from '@gltf-transform/functions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import validator from 'gltf-validator';
+import { loadRecipe } from './lib/recipe.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BUDGETS = JSON.parse(await readFile(join(ROOT, 'tools', 'budgets.json'), 'utf8'));
@@ -30,7 +31,7 @@ const pow2 = (n) => n > 0 && (n & (n - 1)) === 0;
 
 export async function validateAsset(id) {
   await MeshoptDecoder.ready;
-  const recipe = JSON.parse(await readFile(join(ROOT, 'assets', id, 'asset.json'), 'utf8'));
+  const recipe = await loadRecipe(id);
   const budget = BUDGETS.classes[recipe.budget_class];
   const dir = join(ROOT, 'work', id, 'opt');
   const files = (await readdir(dir)).filter((f) => f.endsWith('.glb')).sort();
@@ -98,7 +99,13 @@ export async function validateAsset(id) {
     for (const m of root.listMaterials()) {
       const missing = [m.getBaseColorTexture(), m.getNormalTexture(), m.getMetallicRoughnessTexture()].some((t) => t && !t.getImage());
       if (missing) add(lod, `materials.missing_texture.${m.getName()}`, false, 'texture without image data');
-      if (/leaf|impostor/i.test(m.getName())) add(lod, `materials.alpha.${m.getName()}`, m.getAlphaMode() === 'MASK' && m.getDoubleSided(), `alphaMode=${m.getAlphaMode()}, doubleSided=${m.getDoubleSided()}`);
+      const alphaSlots = recipe.alpha_materials ?? [];
+      if (/leaf|impostor/i.test(m.getName()) || alphaSlots.some((s) => m.getName().endsWith(`_${s}`))) add(lod, `materials.alpha.${m.getName()}`, m.getAlphaMode() === 'MASK' && m.getDoubleSided(), `alphaMode=${m.getAlphaMode()}, doubleSided=${m.getDoubleSided()}`);
+      if (recipe.vegetation && alphaSlots.some((s) => m.getName().endsWith(`_${s}`))) {
+        add(lod, `materials.alpha_cutoff.${m.getName()}`, Math.abs(m.getAlphaCutoff() - 0.5) < 1e-6, `alphaCutoff=${m.getAlphaCutoff()} (three.js alphaTest)`);
+      }
+      const unsupportedMat = m.listExtensions().map((e) => e.extensionName).filter((e) => !RUNTIME_EXTENSIONS.has(e));
+      if (unsupportedMat.length) add(lod, `materials.webgl_compat.${m.getName()}`, false, `material extensions not handled by the engine: ${unsupportedMat.join(', ')}`);
       if (m.getAlphaMode() === 'BLEND') add(lod, `materials.blend.${m.getName()}`, false, 'alpha BLEND: sorted transparency, keep rare', 'warning');
     }
 
@@ -116,6 +123,20 @@ export async function validateAsset(id) {
       add(lod, 'scale.footprint', footprint >= budget.footprint_m[0] && footprint <= budget.footprint_m[1], `footprint ${size[0].toFixed(2)} x ${size[2].toFixed(2)} m`);
       add(lod, 'budget.file_size', bytes.byteLength <= budget.max_bytes, `${(bytes.byteLength / 1048576).toFixed(2)} MiB (limit ${(budget.max_bytes / 1048576).toFixed(0)} MiB)`);
     }
+    if (recipe.vegetation) {
+      // vegetation: COLOR_0 (baked crown occlusion + tint) on foliage primitives
+      const noColor = root.listMeshes().flatMap((me) => me.listPrimitives()).filter((p) => /_foliage$/.test(p.getMaterial()?.getName() ?? '') && !p.getAttribute('COLOR_0')).length;
+      add(lod, 'vegetation.vertex_colour', noColor === 0, `${noColor} foliage primitives without COLOR_0`, 'warning');
+      if (lod === 0) {
+        const ex = recipe.vegetation.dimensions_expected, k = recipe.vegetation.variation;
+        const hOk = size[1] >= ex.height_m[0] * 0.95 && size[1] <= ex.height_m[1] * 1.05;
+        add(lod, 'vegetation.height_in_species_range', hOk, `height ${size[1].toFixed(2)} m, species ${ex.height_m.join('–')} m (variant target ${k.height_m ?? '-'})`);
+        if (ex.crown_width_m) {
+          const wOk = footprint >= ex.crown_width_m[0] * 0.8 && footprint <= ex.crown_width_m[1] * 1.2;
+          add(lod, 'vegetation.width_in_species_range', wOk, `crown ${footprint.toFixed(2)} m, species ${ex.crown_width_m.join('–')} m`);
+        }
+      }
+    }
     lods.push({ lod, file: f, bytes: bytes.byteLength, triangles: tris, primitives: prims, materials: root.listMaterials().map((m) => m.getName()),
       textures: root.listTextures().map((t) => ({ name: t.getName(), mime: t.getMimeType(), px: t.getMimeType() === 'image/ktx2' ? ktx2Size(t.getImage()) : null, bytes: t.getImage().byteLength })),
       bbox: { min: min.map((v) => +v.toFixed(3)), max: max.map((v) => +v.toFixed(3)) }, size_m: size.map((v) => +v.toFixed(3)), extensions: used });
@@ -131,10 +152,26 @@ export async function validateAsset(id) {
     add(lods[i].lod, 'lod.same_extent', dev <= BUDGETS.lod_bbox_tolerance, `max extent deviation ${(dev * 100).toFixed(0)}% from LOD0`);
   }
 
+  if (recipe.vegetation && lods.length > 1) {
+    // LOD reduction ratios: each LOD should cut triangles substantially, or it is not worth a switch
+    for (let i = 1; i < lods.length; i++) {
+      const r = lods[i].triangles / Math.max(1, lods[i - 1].triangles);
+      add(lods[i].lod, 'lod.reduction_ratio', r <= 0.6, `${(r * 100).toFixed(0)}% of LOD${lods[i - 1].lod} triangles`, 'warning');
+      const mats0 = new Set(lods[0].materials);
+      add(lods[i].lod, 'lod.same_materials', lods[i].materials.every((m) => mats0.has(m)), `materials ${lods[i].materials.join(', ')}`);
+    }
+  }
+  // export reproducibility (factory/veg.py repro writes work/<id>/repro.json)
+  let reproducible = null;
+  try {
+    const rp = JSON.parse(await readFile(join(ROOT, 'work', id, 'repro.json'), 'utf8'));
+    reproducible = rp.identical;
+    add(null, 'export.reproducible', rp.identical, `rebuild ${rp.identical ? 'byte-identical' : 'differs'} (${rp.checked_at})`);
+  } catch { if (recipe.vegetation) add(null, 'export.reproducible', false, 'not checked yet: run factory/veg.py repro', 'warning'); }
   const errors = checks.filter((c) => c.status === 'error').length;
   const warnings = checks.filter((c) => c.status === 'warning').length;
   const result = { asset_id: id, version: recipe.version, status: errors ? 'fail' : 'pass', errors, warnings, validated_at: new Date().toISOString(),
-    note: 'Technical validation only. Artistic approval is a separate human review.', lods, checks };
+    note: 'Technical validation only. Artistic approval is a separate human review.', reproducible, lods, checks };
   await writeFile(join(ROOT, 'work', id, 'validation.json'), JSON.stringify(result, null, 2) + '\n');
   return result;
 }

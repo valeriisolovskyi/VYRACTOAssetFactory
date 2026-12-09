@@ -1,0 +1,161 @@
+{
+  "_doc": "LOD profiles for vegetation archetypes. Every LOD is real 3D geometry (no billboard impostors). Keys: foliage = card/blade count multiplier, card_scale = card size multiplier (keeps crown coverage when counts drop), min_branch_r = thinnest branch kept (m), stride = skeleton node stride, ring_sides = tube side multiplier, segments = blade/frond segment multiplier, fold = folded (V) cards, material = full | base_only (drops normal + ORM maps), texture_px = max texture size for this LOD file.",
+  "profiles": {
+    "tree_large": {
+      "switch_m": [
+        0,
+        30,
+        80
+      ],
+      "lods": [
+        {
+          "lod": 0,
+          "foliage": 1.0,
+          "card_scale": 1.0,
+          "min_branch_r": 0.015,
+          "stride": 2,
+          "ring_sides": 1.0,
+          "fold": true,
+          "material": "full",
+          "texture_px": 2048
+        },
+        {
+          "lod": 1,
+          "foliage": 0.45,
+          "card_scale": 1.4,
+          "min_branch_r": 0.03,
+          "stride": 3,
+          "ring_sides": 0.6,
+          "fold": false,
+          "material": "full",
+          "texture_px": 1024
+        },
+        {
+          "lod": 2,
+          "foliage": 0.11,
+          "card_scale": 2.4,
+          "min_branch_r": 0.06,
+          "stride": 4,
+          "ring_sides": 0.4,
+          "fold": false,
+          "material": "base_only",
+          "texture_px": 512
+        }
+      ]
+    },
+    "palm": {
+      "switch_m": [
+        0,
+        35,
+        90
+      ],
+      "lods": [
+        {
+          "lod": 0,
+          "foliage": 1.0,
+          "segments": 1.0,
+          "ring_sides": 1.0,
+          "fold": true,
+          "material": "full",
+          "texture_px": 2048
+        },
+        {
+          "lod": 1,
+          "foliage": 0.8,
+          "segments": 0.5,
+          "ring_sides": 0.6,
+          "fold": true,
+          "material": "full",
+          "texture_px": 1024
+        },
+        {
+          "lod": 2,
+          "foliage": 0.6,
+          "segments": 0.25,
+          "ring_sides": 0.4,
+          "fold": false,
+          "material": "base_only",
+          "texture_px": 512
+        }
+      ]
+    },
+    "shrub": {
+      "switch_m": [
+        0,
+        18,
+        45
+      ],
+      "lods": [
+        {
+          "lod": 0,
+          "foliage": 1.0,
+          "card_scale": 1.0,
+          "min_branch_r": 0.004,
+          "stride": 1,
+          "ring_sides": 1.0,
+          "fold": true,
+          "material": "full",
+          "texture_px": 1024
+        },
+        {
+          "lod": 1,
+          "foliage": 0.35,
+          "card_scale": 1.5,
+          "min_branch_r": 0.009,
+          "stride": 2,
+          "ring_sides": 0.6,
+          "fold": false,
+          "material": "full",
+          "texture_px": 512
+        },
+        {
+          "lod": 2,
+          "foliage": 0.1,
+          "card_scale": 2.6,
+          "min_branch_r": 0.02,
+          "stride": 3,
+          "ring_sides": 0.4,
+          "fold": false,
+          "material": "base_only",
+          "texture_px": 256
+        }
+      ]
+    },
+    "perennial": {
+      "switch_m": [
+        0,
+        12,
+        30
+      ],
+      "lods": [
+        {
+          "lod": 0,
+          "foliage": 1.0,
+          "card_scale": 1.0,
+          "segments": 1.0,
+          "fold": true,
+          "material": "full",
+          "texture_px": 1024
+        },
+        {
+          "lod": 1,
+          "foliage": 0.4,
+          "card_scale": 1.35,
+          "segments": 0.6,
+          "fold": false,
+          "material": "full",
+          "texture_px": 512
+        },
+        {
+          "lod": 2,
+          "foliage": 0.14,
+          "card_scale": 2.0,
+          "segments": 0.34,
+          "fold": false,
+          "material": "base_only",
+          "texture_px": 256
+        }
+      ]
+    }
+  }
+}

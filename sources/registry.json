@@ -1,0 +1,4 @@
+{
+  "_doc": "Licence and provenance for every external input (models, scans, textures, AI outputs). Species with strategy source/hybrid/ai_assisted must reference an entry here; validation refuses missing licence/url/files. Files live under sources/<id>/ and are fetched by sources/fetch.py, not committed when large.",
+  "sources": {}
+}

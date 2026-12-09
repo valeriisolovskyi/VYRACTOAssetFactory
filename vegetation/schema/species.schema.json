@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "vyracto.vegetation.species/1",
+  "title": "VYRACTO vegetation species definition",
+  "description": "One file per species in vegetation/species/. The factory turns it into seeded variants: veg.<group>.<id>.v<NN>.",
+  "type": "object",
+  "required": ["schema", "id", "display_name", "botanical_name", "category", "botany", "dimensions", "strategy", "materials", "variation", "lod_profile", "budget_class", "source", "license", "variants"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "vyracto.vegetation.species/1" },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]+$", "description": "Species id, usually the botanical name in snake case." },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$", "default": "0.1.0" },
+    "display_name": { "type": "string" },
+    "botanical_name": { "type": "string" },
+    "category": { "enum": ["deciduous_tree", "evergreen_tree", "mediterranean_tree", "tropical_tree", "palm", "flowering_tree", "shrub", "bush", "flower", "ornamental_grass", "ground_cover", "climber", "composition"] },
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "botany": {
+      "type": "object",
+      "required": ["habit", "leaf"],
+      "properties": {
+        "habit": { "type": "string" }, "leaf": { "type": "string" }, "flowering": { "type": "string" },
+        "bark": { "type": "string" }, "native_range": { "type": "string" }, "notes": { "type": "string" }
+      }
+    },
+    "dimensions": {
+      "type": "object",
+      "required": ["height_m", "crown_width_m"],
+      "description": "Botanically plausible mature ranges [min, max]. Variation is clamped to these; validation checks against them.",
+      "properties": {
+        "height_m": { "$ref": "#/$defs/range" },
+        "crown_width_m": { "$ref": "#/$defs/range" },
+        "trunk_diameter_m": { "$ref": "#/$defs/range" }
+      }
+    },
+    "strategy": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["procedural", "source", "hybrid", "ai_assisted"] },
+        "archetype": { "enum": ["branching", "palm", "clump", "composition"], "description": "Procedural / hybrid generator." },
+        "params": { "type": "object", "description": "Archetype parameters (metres, degrees). See docs/VEGETATION.md." },
+        "source_id": { "type": "string", "description": "Entry in sources/registry.json (source, hybrid, ai_assisted)." },
+        "source_ops": { "type": "array", "items": { "type": "object" }, "description": "Hybrid: procedural operations applied after import." }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "procedural" } } }, "then": { "required": ["archetype", "params"] } },
+        { "if": { "properties": { "type": { "enum": ["source", "hybrid", "ai_assisted"] } } }, "then": { "required": ["source_id"] } }
+      ]
+    },
+    "materials": {
+      "type": "object",
+      "description": "Material profile: which material slots exist and how their textures are produced.",
+      "properties": {
+        "bark": { "type": "object" },
+        "foliage": { "type": "object", "required": ["atlas"] },
+        "blade": { "type": "object" }
+      }
+    },
+    "variation": {
+      "type": "object",
+      "description": "Variation profile: knob -> distribution. Knobs every archetype understands: height_m, crown_width_m, yaw_deg, scale, leaf_density, leaf_hue_shift, leaf_value, flower_density, flower_hue_shift, flower_value, branch_density, trunk_lean_deg, trunk_sinuosity.",
+      "additionalProperties": { "$ref": "#/$defs/dist" }
+    },
+    "lod_profile": { "type": "string", "description": "Key in vegetation/lod_profiles.json." },
+    "budget_class": { "type": "string", "description": "Key in tools/budgets.json classes." },
+    "texture_px": { "type": "object", "properties": { "foliage": { "type": "integer" }, "bark": { "type": "integer" } } },
+    "source": {
+      "type": "object",
+      "required": ["type", "origin"],
+      "properties": {
+        "type": { "type": "string" }, "origin": { "type": "string" },
+        "references": { "type": "array", "items": { "type": "string" }, "description": "Reference material used for proportions/colour (botanical descriptions, own photos). Not shipped." },
+        "license_requirements": { "type": "string" }
+      }
+    },
+    "license": {
+      "type": "object",
+      "required": ["spdx"],
+      "properties": { "spdx": { "type": "string" }, "attribution": { "type": ["string", "null"] }, "third_party": { "type": "array" } }
+    },
+    "variants": {
+      "type": "object",
+      "required": ["count", "base_seed"],
+      "properties": {
+        "count": { "type": "integer", "minimum": 1, "maximum": 99 },
+        "base_seed": { "type": "integer" },
+        "overrides": { "type": "object", "description": "Per-variant fixed knob values, e.g. {\"2\": {\"height_m\": 1.6}}" }
+      }
+    },
+    "engine": { "type": "object" },
+    "preview": { "type": "object" }
+  },
+  "$defs": {
+    "range": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+    "dist": {
+      "type": "object",
+      "required": ["dist"],
+      "properties": {
+        "dist": { "enum": ["fixed", "uniform", "normal", "choice"] },
+        "value": {}, "min": { "type": "number" }, "max": { "type": "number" },
+        "mean": { "type": "number" }, "sd": { "type": "number" },
+        "clamp": { "$ref": "#/$defs/range" }, "options": { "type": "array" }, "weights": { "type": "array" }
+      }
+    }
+  }
+}

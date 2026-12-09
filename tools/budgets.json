@@ -1,12 +1,153 @@
 {
   "_source": "VYRACTO docs/city/ASSET_PRODUCTION_GUIDE.md section 3 (proposal [R], not yet approved targets: CB-24). Size limits are the guide's texture budgets applied to the whole optimised file.",
   "classes": {
-    "hero_building": { "triangles": [150000, 40000, 4000], "max_bytes": 33554432, "height_m": [3, 120], "footprint_m": [3, 120] },
-    "building": { "triangles": [25000, 6000, 600], "max_bytes": 8388608, "height_m": [3, 80], "footprint_m": [3, 80] },
-    "tree": { "triangles": [8000, 2000, 64], "max_bytes": 2097152, "height_m": [2, 25], "footprint_m": [0.5, 20] },
-    "street_prop": { "triangles": [1500, 400, 64], "max_bytes": 1048576, "height_m": [0.2, 8], "footprint_m": [0.1, 6] }
+    "hero_building": {
+      "triangles": [
+        150000,
+        40000,
+        4000
+      ],
+      "max_bytes": 33554432,
+      "height_m": [
+        3,
+        120
+      ],
+      "footprint_m": [
+        3,
+        120
+      ]
+    },
+    "building": {
+      "triangles": [
+        25000,
+        6000,
+        600
+      ],
+      "max_bytes": 8388608,
+      "height_m": [
+        3,
+        80
+      ],
+      "footprint_m": [
+        3,
+        80
+      ]
+    },
+    "tree": {
+      "triangles": [
+        8000,
+        2000,
+        64
+      ],
+      "max_bytes": 2097152,
+      "height_m": [
+        2,
+        25
+      ],
+      "footprint_m": [
+        0.5,
+        20
+      ]
+    },
+    "street_prop": {
+      "triangles": [
+        1500,
+        400,
+        64
+      ],
+      "max_bytes": 1048576,
+      "height_m": [
+        0.2,
+        8
+      ],
+      "footprint_m": [
+        0.1,
+        6
+      ]
+    },
+    "veg_tree_large": {
+      "triangles": [
+        30000,
+        9000,
+        2000
+      ],
+      "max_bytes": 3145728,
+      "height_m": [
+        3,
+        30
+      ],
+      "footprint_m": [
+        1,
+        25
+      ]
+    },
+    "veg_palm": {
+      "triangles": [
+        16000,
+        6000,
+        1600
+      ],
+      "max_bytes": 3145728,
+      "height_m": [
+        2,
+        30
+      ],
+      "footprint_m": [
+        1,
+        16
+      ]
+    },
+    "veg_shrub": {
+      "triangles": [
+        9000,
+        3000,
+        700
+      ],
+      "max_bytes": 1572864,
+      "height_m": [
+        0.3,
+        5
+      ],
+      "footprint_m": [
+        0.3,
+        6
+      ]
+    },
+    "veg_perennial": {
+      "triangles": [
+        7000,
+        2400,
+        600
+      ],
+      "max_bytes": 1048576,
+      "height_m": [
+        0.1,
+        2.5
+      ],
+      "footprint_m": [
+        0.1,
+        3
+      ]
+    },
+    "veg_climber": {
+      "triangles": [
+        14000,
+        4500,
+        900
+      ],
+      "max_bytes": 2097152,
+      "height_m": [
+        0.5,
+        12
+      ],
+      "footprint_m": [
+        0.3,
+        12
+      ]
+    }
   },
   "max_texture_px": 2048,
   "pivot_tolerance_m": 0.05,
-  "lod_bbox_tolerance": 0.2
+  "lod_bbox_tolerance": 0.2,
+  "_vegetation": "veg_* classes: proposals from the vegetation factory (2026-12-09), sized from measured demo assets and the density scene in docs/VEGETATION.md; pending CB-24 like the rest."
 }
