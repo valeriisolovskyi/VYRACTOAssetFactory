@@ -28,11 +28,11 @@ function ktx2Size(bytes) {
 }
 const pow2 = (n) => n > 0 && (n & (n - 1)) === 0;
 
-export async function validateAsset(id) {
+export async function validateAsset(id, { root = ROOT } = {}) {
   await MeshoptDecoder.ready;
-  const recipe = JSON.parse(await readFile(join(ROOT, 'assets', id, 'asset.json'), 'utf8'));
+  const recipe = JSON.parse(await readFile(join(root, 'assets', id, 'asset.json'), 'utf8'));
   const budget = BUDGETS.classes[recipe.budget_class];
-  const dir = join(ROOT, 'work', id, 'opt');
+  const dir = join(root, 'work', id, 'opt');
   const files = (await readdir(dir)).filter((f) => f.endsWith('.glb')).sort();
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
   const checks = [];
@@ -50,13 +50,17 @@ export async function validateAsset(id) {
     const lod = Number(/_LOD(\d+)\.glb$/.exec(f)?.[1] ?? 0);
     const bytes = await readFile(join(dir, f));
     // 1. Khronos validator
-    const rep = await validator.validateBytes(new Uint8Array(bytes), { maxIssues: 50, externalResourceFunction: () => Promise.reject(new Error('no external resources')) });
+    const rep = await validator.validateBytes(new Uint8Array(bytes), { maxIssues: 0, externalResourceFunction: () => Promise.reject(new Error('no external resources')) });
     const ist = rep.issues;
     // glTF-Validator 2.0.0-dev.3.10 predates KHR_texture_basisu: it flags the image/ktx2 MIME type and
     // cannot parse KTX2 payloads. Those two codes are re-classified as info; KTX2 headers are checked below.
     const ktx2Noise = (m) => (m.code === 'VALUE_NOT_IN_LIST' && /image\/ktx2/.test(m.message)) || m.code === 'IMAGE_UNRECOGNIZED_FORMAT';
     ist.messages = ist.messages.filter((m) => !ktx2Noise(m));
+    // Recount every severity from the filtered set so the summary and the pass/fail use the same issues.
+    ist.numErrors = ist.messages.filter((m) => m.severity === 0).length;
     ist.numWarnings = ist.messages.filter((m) => m.severity === 1).length;
+    ist.numInfos = ist.messages.filter((m) => m.severity === 2).length;
+    ist.numHints = ist.messages.filter((m) => m.severity === 3).length;
     add(lod, 'gltf_validator.errors', ist.numErrors === 0, `${ist.numErrors} errors, ${ist.numWarnings} warnings, ${ist.numInfos} infos${ist.numErrors ? ': ' + ist.messages.filter((m) => m.severity === 0).slice(0, 5).map((m) => `${m.code} ${m.pointer ?? ''}`).join('; ') : ''}`);
     if (ist.numWarnings) add(lod, 'gltf_validator.warnings', false, ist.messages.filter((m) => m.severity === 1).slice(0, 5).map((m) => `${m.code}: ${m.message}`).join('; '), 'warning');
 
@@ -135,7 +139,7 @@ export async function validateAsset(id) {
   const warnings = checks.filter((c) => c.status === 'warning').length;
   const result = { asset_id: id, version: recipe.version, status: errors ? 'fail' : 'pass', errors, warnings, validated_at: new Date().toISOString(),
     note: 'Technical validation only. Artistic approval is a separate human review.', lods, checks };
-  await writeFile(join(ROOT, 'work', id, 'validation.json'), JSON.stringify(result, null, 2) + '\n');
+  await writeFile(join(root, 'work', id, 'validation.json'), JSON.stringify(result, null, 2) + '\n');
   return result;
 }
 
