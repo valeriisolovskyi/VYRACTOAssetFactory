@@ -14,7 +14,7 @@ import { Exhibit } from '../viewer/Exhibit';
 import { AnimationMixer, Box3, Group, Vector3 } from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { computePresentation, layoutRow, normalisedScale, podiumFor } from '../viewer/framing';
-import { Studio } from '../viewer/Studio';
+import { Studio, type StudioSettings } from '../viewer/Studio';
 import { log } from './log';
 
 type Mode = 'single' | 'compare';
@@ -400,6 +400,8 @@ export class App {
       lookAt: (position: [number, number, number], target: [number, number, number]) => this.studio.lookAt(position, target),
       frame: () => this.studio.frameAll(),
       compose: (items: ComposeItem[]) => this.compose(items),
+      /** Review-only: change studio settings (e.g. { lighting: 'street' }) for screenshots. */
+      studio: (patch: Partial<StudioSettings>) => this.studio.update(patch),
     };
   }
 

@@ -56,7 +56,8 @@ export class ViewerControls {
       slider('Exposure', 0.3, 2.5, 0.05, settings.exposure, (v) => cb.onSettings({ exposure: v })),
       h('div', { class: 'field-row' },
         toggle('Shadows', settings.shadows, (v) => cb.onSettings({ shadows: v })),
-        toggle('Contact shadow', settings.contactShadows, (v) => cb.onSettings({ contactShadows: v }))));
+        toggle('Contact shadow', settings.contactShadows, (v) => cb.onSettings({ contactShadows: v })),
+        toggle('AO (street)', settings.ambientOcclusion, (v) => cb.onSettings({ ambientOcclusion: v }))));
     lightBtn.addEventListener('click', () => {
       const open = this.lightPanel.hidden === true;
       this.lightPanel.hidden = !open;
