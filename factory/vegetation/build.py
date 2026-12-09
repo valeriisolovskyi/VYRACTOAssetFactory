@@ -64,8 +64,11 @@ def normalise(obj, recipe: dict, factors: dict | None) -> dict:
     if factors is None:
         zmin, zmax = co[:, 2].min(), co[:, 2].max()
         h = zmax - zmin
-        base = co[co[:, 2] < zmin + max(0.05, 0.03 * h)]
-        pivot = np.array([base[:, 0].mean(), base[:, 1].mean(), zmin])
+        if pivot_mode(recipe) == "trunk_base":   # single trunk: the trunk foot is the placement point
+            base = co[co[:, 2] < zmin + max(0.05, 0.03 * h)]
+            pivot = np.array([base[:, 0].mean(), base[:, 1].mean(), zmin])
+        else:                                    # clumps, multi-stem shrubs: footprint centre
+            pivot = np.array([(co[:, 0].min() + co[:, 0].max()) / 2, (co[:, 1].min() + co[:, 1].max()) / 2, zmin])
         target_h = knobs.get("height_m") or h
         s = target_h / h
         wx = co[:, 0].max() - co[:, 0].min()
@@ -76,14 +79,23 @@ def normalise(obj, recipe: dict, factors: dict | None) -> dict:
             sxy = float(np.clip(knobs["crown_width_m"] / w, s * 0.8, s * 1.2))
         s *= knobs.get("scale", 1.0)
         sxy *= knobs.get("scale", 1.0)
-        factors = {"pivot": pivot.tolist(), "scale_z": float(s), "scale_xy": float(sxy), "yaw_deg": float(knobs.get("yaw_deg", 0.0)),
+        factors = {"pivot_mode": pivot_mode(recipe), "pivot": pivot.tolist(), "scale_z": float(s), "scale_xy": float(sxy), "yaw_deg": float(knobs.get("yaw_deg", 0.0)),
                    "source_height_m": float(h), "source_width_m": float(w)}
     M = (Matrix.Rotation(math.radians(factors["yaw_deg"]), 4, "Z")
          @ Matrix.Diagonal((factors["scale_xy"], factors["scale_xy"], factors["scale_z"], 1.0))
          @ Matrix.Translation([-x for x in factors["pivot"]]))
     obj.data.transform(M)
+    # ground clamp: nothing below the base plane (enlarged LOD cards, drooping blades)
+    co = _bbox(obj)
+    if co[:, 2].min() < 0:
+        co[:, 2] = np.maximum(co[:, 2], 0.0)
+        obj.data.vertices.foreach_set("co", co.ravel())
     obj.data.update()
     return factors
+
+
+def pivot_mode(recipe: dict) -> str:
+    return recipe["vegetation"]["pivot_mode"]
 
 
 def geometry(recipe: dict, tex: dict, mats: dict, lod_cfg: dict):

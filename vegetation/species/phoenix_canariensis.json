@@ -1,0 +1,241 @@
+{
+  "schema": "vyracto.vegetation.species/1",
+  "version": "0.1.0",
+  "id": "phoenix_canariensis",
+  "display_name": "Canary Island date palm",
+  "botanical_name": "Phoenix canariensis",
+  "category": "palm",
+  "tags": [
+    "palm",
+    "subtropical",
+    "coastal",
+    "boulevard",
+    "malaga",
+    "california"
+  ],
+  "botany": {
+    "habit": "Massive single trunk topped by a dense, rounded crown of 50-100+ arching pinnate fronds.",
+    "leaf": "Pinnate fronds 4-6 m, 80-100 pairs of stiff, folded leaflets; lowest leaflets reduced to spines.",
+    "flowering": "Orange infructescences under the crown (not modelled in v0.1).",
+    "bark": "Diamond-shaped leaf-base scars arranged in spirals; often trimmed into a pineapple-like boot below the crown.",
+    "native_range": "Canary Islands; signature palm of Malaga's Paseo del Parque and Californian boulevards."
+  },
+  "dimensions": {
+    "height_m": [
+      7,
+      18
+    ],
+    "crown_width_m": [
+      7,
+      13
+    ],
+    "trunk_diameter_m": [
+      0.6,
+      1.1
+    ]
+  },
+  "strategy": {
+    "type": "procedural",
+    "archetype": "palm",
+    "params": {
+      "trunk": {
+        "height_m": 7.0,
+        "radius_base_m": 0.46,
+        "radius_top_m": 0.42,
+        "swell": 0.25,
+        "bulge": 0.04,
+        "curve": 0.03,
+        "segments": 24
+      },
+      "crown": {
+        "fronds": 72,
+        "frond_length_m": 5.0,
+        "frond_width_m": 1.7,
+        "elevation_deg": [
+          8,
+          118
+        ],
+        "droop": 1.05,
+        "keel_deg": 32,
+        "segments": 14,
+        "dead_fronds": 0
+      }
+    }
+  },
+  "materials": {
+    "bark": {
+      "style": "palm_leafbase",
+      "color": [
+        0.47,
+        0.4,
+        0.31
+      ],
+      "contrast": 1.2,
+      "tile_m": [
+        1.0,
+        1.0
+      ],
+      "normal_map_strength": 1.5
+    },
+    "foliage": {
+      "rough": 0.5,
+      "atlas": {
+        "grid": [
+          4,
+          1
+        ],
+        "size": [
+          2048,
+          2048
+        ],
+        "roughness": [
+          0.45,
+          0.5
+        ],
+        "translucency_lift": 0.02,
+        "normal_strength": 1.8,
+        "palette": [
+          [
+            0.24,
+            0.36,
+            0.13
+          ],
+          [
+            0.29,
+            0.41,
+            0.16
+          ],
+          [
+            0.21,
+            0.32,
+            0.12
+          ],
+          [
+            0.33,
+            0.44,
+            0.2
+          ]
+        ],
+        "leaflets": 78,
+        "leaflet_angle": 0.55,
+        "leaflet_aspect": 0.055,
+        "rachis_color": [
+          0.62,
+          0.58,
+          0.36
+        ],
+        "cells": [
+          {
+            "painter": "palm_pinnae",
+            "kind": "frond"
+          },
+          {
+            "painter": "palm_pinnae",
+            "kind": "frond"
+          },
+          {
+            "painter": "palm_pinnae",
+            "kind": "frond"
+          },
+          {
+            "painter": "palm_pinnae",
+            "kind": "dead_frond",
+            "palette": [
+              [
+                0.55,
+                0.45,
+                0.3
+              ],
+              [
+                0.6,
+                0.5,
+                0.34
+              ],
+              [
+                0.48,
+                0.4,
+                0.27
+              ]
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "variation": {
+    "height_m": {
+      "dist": "normal",
+      "mean": 10.5,
+      "sd": 1.6
+    },
+    "crown_width_m": {
+      "dist": "normal",
+      "mean": 9.5,
+      "sd": 0.9
+    },
+    "yaw_deg": {
+      "dist": "uniform",
+      "min": 0,
+      "max": 360
+    },
+    "leaf_density": {
+      "dist": "uniform",
+      "min": 0.9,
+      "max": 1.1
+    },
+    "leaf_hue_shift": {
+      "dist": "normal",
+      "mean": 0,
+      "sd": 0.008,
+      "clamp": [
+        -0.02,
+        0.02
+      ]
+    },
+    "leaf_value": {
+      "dist": "uniform",
+      "min": 0.94,
+      "max": 1.06
+    },
+    "trunk_lean_deg": {
+      "dist": "normal",
+      "mean": 0,
+      "sd": 2,
+      "clamp": [
+        -5,
+        5
+      ]
+    },
+    "trunk_sinuosity": {
+      "dist": "uniform",
+      "min": 0.6,
+      "max": 1.4
+    }
+  },
+  "lod_profile": "palm",
+  "budget_class": "veg_palm",
+  "texture_px": {
+    "foliage": 2048,
+    "bark": 512
+  },
+  "source": {
+    "type": "procedural",
+    "origin": "factory/vegetation (palm archetype) + procedural atlas, this repository",
+    "references": [
+      "Botanical descriptions (habit, leaf, flower) summarised in botany; no third-party images are shipped or traced."
+    ],
+    "license_requirements": "None: fully procedural."
+  },
+  "license": {
+    "spdx": "LicenseRef-VYRACTO-Proprietary",
+    "attribution": null,
+    "third_party": []
+  },
+  "variants": {
+    "count": 1,
+    "base_seed": 303
+  },
+  "engine": {
+    "suggested_id": "veg.palm_canary"
+  }
+}

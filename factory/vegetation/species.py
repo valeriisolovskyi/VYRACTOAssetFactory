@@ -149,6 +149,7 @@ def resolve(species_id: str, index: int) -> dict:
             "species_sha256": hashlib.sha256(species_path(spec["id"]).read_bytes()).hexdigest(),
             "variant": index,
             "category": spec["category"],
+            "pivot_mode": pivot_mode(spec["strategy"]),
             "botanical_name": spec["botanical_name"],
             "dimensions_expected": spec["dimensions"],
             "variation": knobs,
@@ -159,6 +160,17 @@ def resolve(species_id: str, index: int) -> dict:
         },
         "preview": spec.get("preview", {}),
     }
+
+
+def pivot_mode(strategy: dict) -> str:
+    """trunk_base for single-trunk trees and palms (placement point = trunk foot, crown may be
+    asymmetric); footprint_centre for clumps, multi-stem shrubs and sources without a trunk."""
+    arch = strategy.get("archetype")
+    if strategy.get("pivot"):
+        return strategy["pivot"]
+    if arch == "palm" or (arch == "branching" and strategy.get("params", {}).get("trunk", {}).get("stems", 1) == 1):
+        return "trunk_base"
+    return "footprint_centre"
 
 
 def expand_batch(batch: dict) -> list[str]:

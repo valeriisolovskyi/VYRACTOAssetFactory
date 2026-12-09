@@ -1,0 +1,274 @@
+{
+  "schema": "vyracto.vegetation.species/1",
+  "version": "0.1.0",
+  "id": "pittosporum_tobira",
+  "display_name": "Japanese mock orange",
+  "botanical_name": "Pittosporum tobira",
+  "category": "shrub",
+  "tags": [
+    "evergreen",
+    "shrub",
+    "hedge",
+    "coastal",
+    "salt_tolerant"
+  ],
+  "botany": {
+    "habit": "Dense, rounded to mounded multi-stemmed evergreen shrub, often clipped; foliage to the ground.",
+    "leaf": "Obovate, leathery, glossy dark green 5-10 cm, crowded in whorls at branch tips.",
+    "flowering": "Spring: small clusters of creamy-white, orange-blossom-scented star flowers at the tips.",
+    "bark": "Smooth grey-brown stems.",
+    "native_range": "Japan, China, Korea; ubiquitous in Mediterranean and Californian coastal plantings."
+  },
+  "dimensions": {
+    "height_m": [
+      0.8,
+      3.0
+    ],
+    "crown_width_m": [
+      1.0,
+      3.2
+    ]
+  },
+  "strategy": {
+    "type": "procedural",
+    "archetype": "branching",
+    "params": {
+      "trunk": {
+        "height_m": 0.3,
+        "radius_m": 0.03,
+        "stems": 7,
+        "stem_spread_deg": 32,
+        "stem_ring_m": 0.12,
+        "sinuosity": 0.02,
+        "flare": 0.15,
+        "step_m": 0.07
+      },
+      "crown": {
+        "shape": "dome",
+        "centre_z": 0.05,
+        "radii": [
+          1.0,
+          1.0,
+          1.45
+        ],
+        "attractors": 1800,
+        "influence_m": 0.55,
+        "kill_m": 0.11,
+        "step_m": 0.07,
+        "tropism": [
+          0,
+          0,
+          0.05
+        ],
+        "shell_bias": 0.85,
+        "lobes": 2,
+        "iterations": 140
+      },
+      "pipe": {
+        "exponent": 2.3,
+        "tip_radius_m": 0.003,
+        "min_radius_m": 0.003
+      },
+      "foliage": {
+        "cards": 1500,
+        "card_m": 0.4,
+        "fold_deg": 24,
+        "tip_depth": 3,
+        "normal_bend": 0.78,
+        "flower_fraction": 0.07,
+        "flower_card_m": 0.22,
+        "flower_shell": 2.0,
+        "tint_jitter": 0.06,
+        "ao_floor": 0.3,
+        "min_height_frac": 1.2
+      }
+    }
+  },
+  "materials": {
+    "bark": {
+      "style": "smooth_stem",
+      "color": [
+        0.4,
+        0.36,
+        0.31
+      ],
+      "tile_m": [
+        0.2,
+        0.5
+      ]
+    },
+    "foliage": {
+      "rough": 0.35,
+      "atlas": {
+        "grid": [
+          2,
+          2
+        ],
+        "size": [
+          1024,
+          1024
+        ],
+        "roughness": [
+          0.32,
+          0.5
+        ],
+        "translucency_lift": 0.02,
+        "normal_strength": 2.2,
+        "palette": [
+          [
+            0.12,
+            0.25,
+            0.08
+          ],
+          [
+            0.16,
+            0.3,
+            0.1
+          ],
+          [
+            0.1,
+            0.21,
+            0.07
+          ],
+          [
+            0.2,
+            0.33,
+            0.12
+          ]
+        ],
+        "leaf_shape": "obovate",
+        "leaf_len": 0.27,
+        "leaf_aspect": 0.4,
+        "leaves_per_whorl": [
+          9,
+          13
+        ],
+        "flower_palette": [
+          [
+            0.95,
+            0.93,
+            0.82
+          ],
+          [
+            0.98,
+            0.96,
+            0.86
+          ],
+          [
+            0.92,
+            0.88,
+            0.74
+          ]
+        ],
+        "florets": 34,
+        "flower_size": 0.16,
+        "pedicel_color": [
+          0.3,
+          0.38,
+          0.2
+        ],
+        "cells": [
+          {
+            "painter": "rosette",
+            "kind": "leaf"
+          },
+          {
+            "painter": "rosette",
+            "kind": "leaf"
+          },
+          {
+            "painter": "rosette",
+            "kind": "leaf"
+          },
+          {
+            "painter": "umbel",
+            "kind": "flower"
+          }
+        ]
+      }
+    }
+  },
+  "variation": {
+    "height_m": {
+      "dist": "normal",
+      "mean": 1.6,
+      "sd": 0.4
+    },
+    "crown_width_m": {
+      "dist": "normal",
+      "mean": 1.9,
+      "sd": 0.4
+    },
+    "yaw_deg": {
+      "dist": "uniform",
+      "min": 0,
+      "max": 360
+    },
+    "crown_shape": {
+      "dist": "uniform",
+      "min": 0.8,
+      "max": 1.15
+    },
+    "leaf_density": {
+      "dist": "uniform",
+      "min": 0.9,
+      "max": 1.15
+    },
+    "leaf_hue_shift": {
+      "dist": "normal",
+      "mean": 0,
+      "sd": 0.01,
+      "clamp": [
+        -0.025,
+        0.025
+      ]
+    },
+    "leaf_value": {
+      "dist": "uniform",
+      "min": 0.9,
+      "max": 1.08
+    },
+    "flower_density": {
+      "dist": "uniform",
+      "min": 0.0,
+      "max": 1.4
+    },
+    "branch_density": {
+      "dist": "uniform",
+      "min": 0.85,
+      "max": 1.15
+    }
+  },
+  "lod_profile": "shrub",
+  "budget_class": "veg_shrub",
+  "texture_px": {
+    "foliage": 1024,
+    "bark": 256
+  },
+  "source": {
+    "type": "procedural",
+    "origin": "factory/vegetation (branching archetype) + procedural atlas, this repository",
+    "references": [
+      "Botanical descriptions (habit, leaf, flower) summarised in botany; no third-party images are shipped or traced."
+    ],
+    "license_requirements": "None: fully procedural."
+  },
+  "license": {
+    "spdx": "LicenseRef-VYRACTO-Proprietary",
+    "attribution": null,
+    "third_party": []
+  },
+  "variants": {
+    "count": 3,
+    "base_seed": 404,
+    "overrides": {
+      "3": {
+        "height_m": 2.4,
+        "crown_width_m": 2.6
+      }
+    }
+  },
+  "engine": {
+    "suggested_id": "veg.pittosporum"
+  }
+}

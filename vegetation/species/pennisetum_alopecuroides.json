@@ -1,0 +1,222 @@
+{
+  "schema": "vyracto.vegetation.species/1",
+  "version": "0.1.0",
+  "id": "pennisetum_alopecuroides",
+  "display_name": "Fountain grass",
+  "botanical_name": "Pennisetum alopecuroides (Cenchrus alopecuroides)",
+  "category": "ornamental_grass",
+  "tags": [
+    "grass",
+    "perennial",
+    "deciduous",
+    "ornamental",
+    "drift_planting"
+  ],
+  "botany": {
+    "habit": "Dense fountain-shaped clump of fine arching leaves with bottlebrush flower plumes arching above.",
+    "leaf": "Linear, 4-8 mm wide, 40-90 cm, mid green, tips arching.",
+    "flowering": "Late summer-autumn: cylindrical bristly plumes 8-20 cm, buff to pinkish-cream.",
+    "native_range": "East Asia, Australia; non-invasive alternative to P. setaceum in California and Spain."
+  },
+  "dimensions": {
+    "height_m": [
+      0.5,
+      1.2
+    ],
+    "crown_width_m": [
+      0.6,
+      1.3
+    ]
+  },
+  "strategy": {
+    "type": "procedural",
+    "archetype": "clump",
+    "params": {
+      "blades": {
+        "count": 150,
+        "length_m": [
+          0.5,
+          0.9
+        ],
+        "width_m": 0.008,
+        "base_radius_m": 0.1,
+        "tilt_deg": [
+          4,
+          72
+        ],
+        "arch": 0.95,
+        "twist_deg": 30,
+        "segments": 7,
+        "tint_jitter": 0.09
+      },
+      "stalks": {
+        "count": 24,
+        "height_m": [
+          0.6,
+          0.95
+        ],
+        "tilt_deg": [
+          8,
+          45
+        ],
+        "mode": "full_card",
+        "head_cards": 2,
+        "base_radius_m": 0.08
+      }
+    }
+  },
+  "materials": {
+    "foliage": {
+      "rough": 0.6,
+      "atlas": {
+        "grid": [
+          2,
+          2
+        ],
+        "size": [
+          1024,
+          1024
+        ],
+        "roughness": [
+          0.6,
+          0.7
+        ],
+        "translucency_lift": 0.04,
+        "normal_strength": 1.2,
+        "palette": [
+          [
+            0.25,
+            0.38,
+            0.14
+          ],
+          [
+            0.3,
+            0.42,
+            0.17
+          ],
+          [
+            0.22,
+            0.34,
+            0.12
+          ]
+        ],
+        "veins": 3,
+        "taper_start": 0.6,
+        "tip_color": [
+          0.55,
+          0.5,
+          0.3
+        ],
+        "flower_palette": [
+          [
+            0.78,
+            0.71,
+            0.6
+          ],
+          [
+            0.82,
+            0.74,
+            0.66
+          ],
+          [
+            0.72,
+            0.64,
+            0.55
+          ]
+        ],
+        "bristles": 420,
+        "bristle_len": 0.11,
+        "plume_frac": 0.22,
+        "stem_color": [
+          0.5,
+          0.5,
+          0.32
+        ],
+        "cells": [
+          {
+            "painter": "blade",
+            "kind": "blade"
+          },
+          {
+            "painter": "plume",
+            "kind": "flower"
+          },
+          {
+            "painter": "plume",
+            "kind": "flower"
+          },
+          {
+            "painter": "blade",
+            "kind": "blade"
+          }
+        ]
+      }
+    }
+  },
+  "variation": {
+    "height_m": {
+      "dist": "normal",
+      "mean": 0.85,
+      "sd": 0.1
+    },
+    "crown_width_m": {
+      "dist": "normal",
+      "mean": 0.95,
+      "sd": 0.12
+    },
+    "yaw_deg": {
+      "dist": "uniform",
+      "min": 0,
+      "max": 360
+    },
+    "leaf_density": {
+      "dist": "uniform",
+      "min": 0.9,
+      "max": 1.1
+    },
+    "flower_density": {
+      "dist": "uniform",
+      "min": 0.7,
+      "max": 1.3
+    },
+    "leaf_hue_shift": {
+      "dist": "normal",
+      "mean": 0,
+      "sd": 0.01,
+      "clamp": [
+        -0.03,
+        0.03
+      ]
+    },
+    "flower_value": {
+      "dist": "uniform",
+      "min": 0.92,
+      "max": 1.08
+    }
+  },
+  "lod_profile": "perennial",
+  "budget_class": "veg_perennial",
+  "texture_px": {
+    "foliage": 1024
+  },
+  "source": {
+    "type": "procedural",
+    "origin": "factory/vegetation (clump archetype) + procedural atlas, this repository",
+    "references": [
+      "Botanical descriptions (habit, leaf, flower) summarised in botany; no third-party images are shipped or traced."
+    ],
+    "license_requirements": "None: fully procedural."
+  },
+  "license": {
+    "spdx": "LicenseRef-VYRACTO-Proprietary",
+    "attribution": null,
+    "third_party": []
+  },
+  "variants": {
+    "count": 1,
+    "base_seed": 707
+  },
+  "engine": {
+    "suggested_id": "veg.fountain_grass"
+  }
+}
