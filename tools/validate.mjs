@@ -28,6 +28,19 @@ function ktx2Size(bytes) {
 }
 const pow2 = (n) => n > 0 && (n & (n - 1)) === 0;
 
+// glTF-Validator 2.0.0-dev.3.10 predates KHR_texture_basisu: it flags the image/ktx2 MIME type and
+// cannot parse KTX2 payloads. Those two notices are dropped (KTX2 headers are checked separately
+// below); every other message is kept.
+export const isKtx2Notice = (m) => (m.code === 'VALUE_NOT_IN_LIST' && /image\/ktx2/.test(m.message ?? '')) || m.code === 'IMAGE_UNRECOGNIZED_FORMAT';
+
+/** Filters validator issues and recounts every severity (0 error, 1 warning, 2 info, 3 hint) from the
+ *  filtered list, so the summary and the pass/fail decision always use the same issue set. */
+export function summarizeIssues(issues) {
+  const messages = (issues?.messages ?? []).filter((m) => !isKtx2Notice(m));
+  const count = (sev) => messages.filter((m) => m.severity === sev).length;
+  return { ...issues, messages, numErrors: count(0), numWarnings: count(1), numInfos: count(2), numHints: count(3) };
+}
+
 export async function validateAsset(id, { root = ROOT } = {}) {
   await MeshoptDecoder.ready;
   const recipe = JSON.parse(await readFile(join(root, 'assets', id, 'asset.json'), 'utf8'));
@@ -51,21 +64,19 @@ export async function validateAsset(id, { root = ROOT } = {}) {
     const bytes = await readFile(join(dir, f));
     // 1. Khronos validator
     const rep = await validator.validateBytes(new Uint8Array(bytes), { maxIssues: 0, externalResourceFunction: () => Promise.reject(new Error('no external resources')) });
-    const ist = rep.issues;
-    // glTF-Validator 2.0.0-dev.3.10 predates KHR_texture_basisu: it flags the image/ktx2 MIME type and
-    // cannot parse KTX2 payloads. Those two codes are re-classified as info; KTX2 headers are checked below.
-    const ktx2Noise = (m) => (m.code === 'VALUE_NOT_IN_LIST' && /image\/ktx2/.test(m.message)) || m.code === 'IMAGE_UNRECOGNIZED_FORMAT';
-    ist.messages = ist.messages.filter((m) => !ktx2Noise(m));
-    // Recount every severity from the filtered set so the summary and the pass/fail use the same issues.
-    ist.numErrors = ist.messages.filter((m) => m.severity === 0).length;
-    ist.numWarnings = ist.messages.filter((m) => m.severity === 1).length;
-    ist.numInfos = ist.messages.filter((m) => m.severity === 2).length;
-    ist.numHints = ist.messages.filter((m) => m.severity === 3).length;
+    const ist = summarizeIssues(rep.issues);
     add(lod, 'gltf_validator.errors', ist.numErrors === 0, `${ist.numErrors} errors, ${ist.numWarnings} warnings, ${ist.numInfos} infos${ist.numErrors ? ': ' + ist.messages.filter((m) => m.severity === 0).slice(0, 5).map((m) => `${m.code} ${m.pointer ?? ''}`).join('; ') : ''}`);
     if (ist.numWarnings) add(lod, 'gltf_validator.warnings', false, ist.messages.filter((m) => m.severity === 1).slice(0, 5).map((m) => `${m.code}: ${m.message}`).join('; '), 'warning');
 
     // 2. structure
-    const doc = await io.readBinary(new Uint8Array(bytes));
+    let doc;
+    try {
+      doc = await io.readBinary(new Uint8Array(bytes));
+    } catch (e) {
+      add(lod, 'structure.readable', false, `glTF-Transform could not read the file: ${e.message}`);
+      lods.push({ lod, file: f, bytes: bytes.byteLength, triangles: 0, primitives: 0, unreadable: true, size_m: [0, 0, 0] });
+      continue;
+    }
     const root = doc.getRoot();
     const used = root.listExtensionsUsed().map((e) => e.extensionName);
     const unsupported = used.filter((e) => !RUNTIME_EXTENSIONS.has(e));
