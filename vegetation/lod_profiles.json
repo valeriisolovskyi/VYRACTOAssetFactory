@@ -71,11 +71,11 @@
         {
           "lod": 2,
           "foliage": 0.6,
-          "segments": 0.25,
+          "segments": 0.4,
           "ring_sides": 0.4,
           "fold": false,
           "material": "base_only",
-          "texture_px": 512
+          "texture_px": 1024
         }
       ]
     },
