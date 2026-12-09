@@ -65,6 +65,7 @@
         6
       ]
     },
+<<<<<<< HEAD
     "veg_tree_large": {
       "triangles": [
         30000,
@@ -143,6 +144,21 @@
       "footprint_m": [
         0.3,
         12
+=======
+    "street_section": {
+      "triangles": [
+        30000,
+        8000
+      ],
+      "max_bytes": 8388608,
+      "height_m": [
+        0.05,
+        2
+      ],
+      "footprint_m": [
+        5,
+        200
+>>>>>>> bada6ba912b85164c41c47dc1cb155982831827a
       ]
     }
   },

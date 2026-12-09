@@ -1,0 +1,240 @@
+{
+ "name": "d02_street_demo",
+ "description": "District 02 vertical slice: two coastal buildings from one generator, broadleaf street trees in pits, street kit, cobble plaza. Coordinates are glTF/three.js (metres, +Y up).",
+ "sun": [
+  -0.8,
+  0.55,
+  0.25
+ ],
+ "place": [
+  {
+   "asset": "env.d02.street_section_a",
+   "at": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "asset": "bld.d02.coastal_a",
+   "at": [
+    -9,
+    0.15,
+    -15.825
+   ]
+  },
+  {
+   "asset": "bld.d02.coastal_b",
+   "at": [
+    9,
+    0.15,
+    -15.325
+   ]
+  },
+  {
+   "asset": "veg.tree.d02_broadleaf_a",
+   "at": [
+    -12,
+    0.06999999999999999,
+    -4.525
+   ],
+   "rotY": 20
+  },
+  {
+   "asset": "veg.tree.d02_broadleaf_a",
+   "at": [
+    -3,
+    0.06999999999999999,
+    -4.525
+   ],
+   "rotY": 140
+  },
+  {
+   "asset": "veg.tree.d02_broadleaf_a",
+   "at": [
+    5.5,
+    0.06999999999999999,
+    -4.525
+   ],
+   "rotY": 260
+  },
+  {
+   "asset": "prop.d02.lamp_a",
+   "at": [
+    -16.5,
+    0.15,
+    -3.35
+   ]
+  },
+  {
+   "asset": "prop.d02.lamp_a",
+   "at": [
+    -7.5,
+    0.15,
+    -3.35
+   ]
+  },
+  {
+   "asset": "prop.d02.lamp_a",
+   "at": [
+    1.2,
+    0.15,
+    -3.35
+   ]
+  },
+  {
+   "asset": "prop.d02.lamp_a",
+   "at": [
+    10.0,
+    0.15,
+    -3.35
+   ]
+  },
+  {
+   "asset": "prop.d02.bench_a",
+   "at": [
+    12.0,
+    0.15,
+    -6.6
+   ]
+  },
+  {
+   "asset": "prop.d02.bench_a",
+   "at": [
+    15.5,
+    0.15,
+    -6.6
+   ]
+  },
+  {
+   "asset": "prop.d02.bin_a",
+   "at": [
+    13.75,
+    0.15,
+    -7.0
+   ]
+  },
+  {
+   "asset": "prop.d02.bollard_a",
+   "at": [
+    10.5,
+    0.15,
+    -3.4
+   ]
+  },
+  {
+   "asset": "prop.d02.bollard_a",
+   "at": [
+    12.0,
+    0.15,
+    -3.4
+   ]
+  },
+  {
+   "asset": "prop.d02.bollard_a",
+   "at": [
+    13.5,
+    0.15,
+    -3.4
+   ]
+  },
+  {
+   "asset": "prop.d02.bollard_a",
+   "at": [
+    15.0,
+    0.15,
+    -3.4
+   ]
+  },
+  {
+   "asset": "prop.d02.bollard_a",
+   "at": [
+    16.5,
+    0.15,
+    -3.4
+   ]
+  },
+  {
+   "asset": "prop.d02.planter_a",
+   "at": [
+    -16.2,
+    0.15,
+    -7.9
+   ]
+  },
+  {
+   "asset": "prop.d02.planter_a",
+   "at": [
+    -1.8,
+    0.15,
+    -7.9
+   ]
+  },
+  {
+   "asset": "prop.d02.planter_a",
+   "at": [
+    3.0,
+    0.15,
+    -7.9
+   ]
+  }
+ ],
+ "views": [
+  {
+   "name": "sidewalk",
+   "pos": [
+    -18,
+    1.65,
+    -4.6
+   ],
+   "target": [
+    4,
+    3.2,
+    -8.5
+   ],
+   "fov": 55
+  },
+  {
+   "name": "across",
+   "pos": [
+    -3,
+    1.7,
+    8.0
+   ],
+   "target": [
+    1,
+    5.5,
+    -12
+   ],
+   "fov": 60
+  },
+  {
+   "name": "plaza",
+   "pos": [
+    21,
+    1.7,
+    -1.5
+   ],
+   "target": [
+    5,
+    3.0,
+    -10
+   ],
+   "fov": 55
+  },
+  {
+   "name": "aerial",
+   "pos": [
+    -24,
+    22,
+    18
+   ],
+   "target": [
+    0,
+    2,
+    -6
+   ],
+   "fov": 45
+  }
+ ]
+}

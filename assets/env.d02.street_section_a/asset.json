@@ -1,0 +1,45 @@
+{
+  "id": "env.d02.street_section_a",
+  "name": "District 02 street section A",
+  "category": "environment/street",
+  "district": "D02",
+  "version": "0.1.0",
+  "generator": "street",
+  "seed": 5,
+  "file_stem": "env_d02_street_section_a",
+  "lods": [
+    0
+  ],
+  "params": {
+    "kind": "street_section",
+    "length_m": 36.0,
+    "plaza_x": [
+      9.0,
+      18.0
+    ],
+    "tree_pits_x": [
+      -12.0,
+      -3.0,
+      5.5
+    ]
+  },
+  "budget_class": "street_section",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 512,
+  "source": {
+    "type": "procedural",
+    "origin": "factory/generators/street.py (this repository)"
+  },
+  "license": {
+    "spdx": "LicenseRef-VYRACTO-Proprietary",
+    "attribution": null,
+    "third_party": []
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": "Pivot at the centre of the section footprint; frontage and curb lines are in the catalog info. The engine builds ground from scene data today; this is a demo/kit piece."
+  }
+}

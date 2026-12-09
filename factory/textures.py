@@ -145,7 +145,7 @@ def lime_render(n: int = 1024, seed: int = 11) -> TextureSet:
     trowel = spectral_noise(n, rng, beta=2.4, fmin=8, aniso=(1.0, 2.5))
     h = 0.55 * cloud + 0.3 * trowel + 0.15 * grain
     v = 0.93 + (cloud - 0.5) * 0.06 + (grain - 0.5) * 0.04
-    base = tint(v, (0.90, 0.875, 0.835))
+    base = tint(v, (0.80, 0.775, 0.735))
     rough = 0.82 + (grain - 0.5) * 0.12 - (trowel - 0.5) * 0.08
     base, rough = weather(base, rough, rng, amount=0.5, streaks=0.9, dirt_color=(0.62, 0.58, 0.52))
     return TextureSet("lime_render", 4.0, to_u8(base), orm(rough, ao=1 - (1 - cloud) * 0.08),
@@ -170,7 +170,7 @@ def travertine(n: int = 1024, seed: int = 21, panel=(1.2, 0.6), tile_m: float = 
     joint = np.clip(1 - np.minimum(ju, jv) / 0.004, 0, 1)
     panel_tone = (((row * 7919 + col * 104729) % 97) / 97.0 - 0.5) * 0.06
     v = 0.86 + panel_tone + (band - 0.5) * 0.1 - vein * 0.07 - pores * 0.18
-    base = tint(v, (0.95, 0.89, 0.78))
+    base = tint(v, (0.86, 0.80, 0.69))
     base = base * (1 - joint[..., None] * 0.35)
     rough0 = 0.62 + pores * 0.3 + (band - 0.5) * 0.08 + joint * 0.2
     base, rough0 = weather(base, rough0, rng, amount=0.6, streaks=0.5, joint=joint, dirt_color=(0.55, 0.5, 0.42))

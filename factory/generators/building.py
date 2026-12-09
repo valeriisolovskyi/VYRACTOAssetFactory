@@ -161,7 +161,7 @@ def build(params: dict, tex: dict, lod: int, seed: int):
             mb.poly([front.p(s0, t1, -0.5), front.p(s1, t1, -0.5), front.p(s1, t1, back), front.p(s0, t1, back)], "render", normal=-front.z)
             mb.poly([front.p(s0, 0.01, -0.5), front.p(s1, 0.01, -0.5), front.p(s1, 0.01, back), front.p(s0, 0.01, back)], "paving", normal=front.z)
     # canopy over the two centre bays (white concrete, bronze fascia)
-    c0, c1 = bay_w * 1.0 + 0.1, bay_w * 3.0 - 0.1
+    c0, c1 = bay_w * 1.0 + 0.1, bay_w * (bays - 1) - 0.1
     fbox(mb, front, c0, c1, shop_top + 0.05, shop_top + 0.27, 0, 1.7, "render")
     if detail:
         fbox(mb, front, c0, c1, shop_top + 0.05, shop_top + 0.11, 1.7, 1.74, "bronze")

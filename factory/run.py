@@ -32,7 +32,7 @@ from factory.generators import building, tree, street  # noqa: E402
 GENERATORS = {
     "building": {"module": building, "textures": ["travertine", "lime_render", "cedar", "limestone_paving", "leaf_atlas", "shop_interior", "canvas"]},
     "tree": {"module": tree, "textures": ["bark", "leaf_atlas"]},
-    "street": {"module": street, "textures": ["travertine", "lime_render", "cedar", "limestone_paving", "leaf_atlas", "bark", "asphalt"]},
+    "street": {"module": street, "textures": ["lime_render", "cedar", "limestone_paving", "leaf_atlas", "asphalt", "concrete_sidewalk", "cobble_fan", "granite_curb"]},
 }
 
 log = logging.getLogger("factory")
@@ -225,6 +225,62 @@ def build(asset_id: str, do_preview: bool) -> dict:
     return record
 
 
+def render_scene(scene_path: Path, samples: int, views: list | None) -> list[str]:
+    """Assemble a scene from built assets (work/<id>/<stem>_LOD0.glb) and render its views in
+    Cycles. Placements and cameras are in glTF/three.js coordinates, like the browser check."""
+    from mathutils import Vector
+    scene = json.loads(scene_path.read_text(encoding="utf-8"))
+    bl.reset_scene()
+    lib = {}
+    for p in scene["place"]:
+        aid = p["asset"]
+        if aid in lib:
+            continue
+        recipe = load_recipe(aid)
+        glb = ROOT / "work" / aid / f"{stem_for(recipe)}_LOD0.glb"
+        col = bpy.data.collections.new(aid)
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=str(glb))
+        for o in set(bpy.data.objects) - before:
+            for c in list(o.users_collection):
+                c.objects.unlink(o)
+            col.objects.link(o)
+        lib[aid] = col
+    for i, p in enumerate(scene["place"]):
+        x, y, z = p["at"]
+        inst = bpy.data.objects.new(f"{p['asset']}#{i}", None)
+        inst.instance_type = "COLLECTION"
+        inst.instance_collection = lib[p["asset"]]
+        inst.location = (x, -z, y)
+        inst.rotation_euler = (0, 0, math.radians(p.get("rotY", 0)))
+        bpy.context.scene.collection.objects.link(inst)
+    sx, sy, sz = scene.get("sun", [-0.5, 0.5, 0.7])
+    sun_b = Vector((sx, -sz, sy)).normalized()
+    bl.setup_world(sun_elev_deg=math.degrees(math.asin(sun_b.z)), sun_azim_deg=math.degrees(math.atan2(sun_b.y, sun_b.x)) + 90)
+    ground = bpy.data.objects.new("far_ground", bpy.data.meshes.new("far_ground"))
+    ground.data.from_pydata([(-300, -300, -0.01), (300, -300, -0.01), (300, 300, -0.01), (-300, 300, -0.01)], [], [(0, 1, 2, 3)])
+    ground.data.materials.append(bl.make_material(bl.MatSpec("far_ground", color=(0.32, 0.31, 0.29, 1), rough=0.9)))
+    bpy.context.scene.collection.objects.link(ground)
+    out = ROOT / "work" / "scenes" / scene["name"]
+    files = []
+    for v in scene["views"]:
+        if views and v["name"] not in views:
+            continue
+        px, py, pz = v["pos"]
+        tx, ty, tz = v["target"]
+        cam = bl.camera((px, -pz, py), (tx, -tz, ty))
+        cam.data.sensor_fit = "VERTICAL"
+        cam.data.angle = math.radians(v.get("fov", 50))
+        t0 = time.time()
+        p = out / f"{v['name']}.png"
+        bl.render(p, v.get("w", 1600), v.get("h", 900), samples=samples)
+        from PIL import Image
+        Image.open(p).convert("RGB").save(p.with_suffix(".jpg"), quality=88, optimize=True)
+        log.info("scene view %s (%.0fs)", v["name"], time.time() - t0)
+        files.append(str(p.with_suffix(".jpg").relative_to(ROOT)))
+    return files
+
+
 def main(argv=None):
     if argv is None:
         argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
@@ -233,7 +289,15 @@ def main(argv=None):
     b = sub.add_parser("build")
     b.add_argument("asset_ids", nargs="+")
     b.add_argument("--no-preview", action="store_true")
+    sc = sub.add_parser("scene")
+    sc.add_argument("scene_json")
+    sc.add_argument("--samples", type=int, default=64)
+    sc.add_argument("--views", nargs="*")
     args = ap.parse_args(argv)
+    if args.cmd == "scene":
+        logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+        render_scene(Path(args.scene_json).resolve(), args.samples, args.views)
+        return
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     failed = []
     for aid in args.asset_ids:
