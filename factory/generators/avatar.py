@@ -215,6 +215,30 @@ def add_card(V, F, UV, W, pts, side_vecs, widths, uv_rect, bone_w):
         UV.append([(u0, v0 + (v1 - v0) * ta), (u1, v0 + (v1 - v0) * ta), (u1, v0 + (v1 - v0) * tb), (u0, v0 + (v1 - v0) * tb)])
 
 
+def add_lock(V, F, UV, W, pts, side_vecs, up_vecs, widths, thick_ratio, uv_rect, bone_w, ring=6):
+    """Solid sculpted lock: a flattened tube (ellipse ring) along pts, tapering to a point at the
+    tip. Opaque, smooth-shaded: a clean silhouette (stylised-realistic hair, no alpha cards)."""
+    u0, u1, v0, v1 = uv_rect
+    k = len(pts)
+    base = len(V)
+    for i in range(k):
+        for j in range(ring + 1):                       # duplicate seam column for UVs
+            a = 2 * math.pi * j / ring
+            off = side_vecs[i] * math.cos(a) * widths[i] * 0.5 + up_vecs[i] * math.sin(a) * widths[i] * 0.5 * thick_ratio
+            V.append(pts[i] + off)
+            W.append(bone_w)
+    for i in range(k - 1):
+        for j in range(ring):
+            a = base + i * (ring + 1) + j
+            b = a + 1
+            c = b + (ring + 1)
+            d = a + (ring + 1)
+            F.append([a, b, c, d])
+            ua, ub = u0 + (u1 - u0) * j / ring, u0 + (u1 - u0) * (j + 1) / ring
+            va, vb = v0 + (v1 - v0) * i / (k - 1), v0 + (v1 - v0) * (i + 1) / (k - 1)
+            UV.append([(ua, va), (ub, va), (ub, vb), (ua, vb)])
+
+
 # ------------------------------------------------------------------ hair cards
 
 def hair_cards(B: human.Body, spec: dict, rng) -> tuple:
@@ -250,13 +274,17 @@ def hair_cards(B: human.Body, spec: dict, rng) -> tuple:
         root = np.array(loc)
         rel_front = c[1] - root[1]                 # >0 towards the face
         on_top = smoothstep(c[2] + 0.07, c[2] + 0.12, root[2])
+        if spec.get("top_only"):
+            in_top = root[2] > c[2] + spec.get("top_min", 0.085) or (rel_front > 0.0 and abs(root[0]) < spec.get("front_half_w", 0.055))
+            if not in_top:
+                continue
         side = 1 - on_top
         L = rng.uniform(*spec["len_top"]) * on_top + rng.uniform(*spec["len_side"]) * side
         layer = rng.random()
         off0 = (0.0012 + 0.004 * layer) * (0.35 + 0.65 * on_top)
         vol = spec.get("volume", 0.012) * (0.4 + 0.6 * layer) * (0.35 + 0.65 * on_top)
         segs = spec.get("segments", 5)
-        pts, sides = [], []
+        pts, sides, ups = [], [], []
         p = root.copy()
         # combing field: away from the whorl, top sweeps back/sideways (or forward for a fringe)
         sweep = np.array(spec.get("sweep", [0.0, 0.6, 0.15]))
@@ -269,13 +297,15 @@ def hair_cards(B: human.Body, spec: dict, rng) -> tuple:
             d = d / (np.linalg.norm(d) + 1e-9)
             d2 = sweep - n * (sweep @ n)
             d2 = d2 / (np.linalg.norm(d2) + 1e-9)
-            d = d * (1 - on_top * spec.get("sweep_mix", 0.7)) + d2 * on_top * spec.get("sweep_mix", 0.7)
+            mix = spec.get("sweep_mix", 0.7) * (1.0 if spec.get("top_only") else on_top)
+            d = d * (1 - mix) + d2 * mix
             d += np.array([0, 0, -1]) * 0.12 * side * t          # gravity on the sides
             d = d - n * (d @ n)
             d /= np.linalg.norm(d) + 1e-9
             q = np.array(loc) + n * (off0 + vol * math.sin(min(t, 0.7) / 0.7 * math.pi / 2) * (1 - 0.3 * t))
             pts.append(q)
             sides.append(np.cross(n, d))
+            ups.append(n)
             p = np.array(loc) + d * (L / (segs - 1))
         pts = np.array(pts)
         # hairline guard: front strands must not fall onto the forehead
@@ -285,19 +315,26 @@ def hair_cards(B: human.Body, spec: dict, rng) -> tuple:
                 continue
             pts = pts[keep]
             sides = [s for s, k in zip(sides, keep) if k]
+            ups = [u for u, k in zip(ups, keep) if k]
         nape = c[2] + spec["shell"].get("back", -0.075) - 0.004
         keep = pts[:, 2] >= nape
         if keep.sum() < 2:
             continue
         pts = pts[keep]
         sides = [s for s, k in zip(sides, keep) if k]
+        ups = [u for u, k in zip(ups, keep) if k]
         sides = np.array(sides)
         sides /= np.linalg.norm(sides, axis=1, keepdims=True) + 1e-9
         wid = rng.uniform(*spec.get("width", [0.012, 0.02]))
         widths = wid * np.linspace(1.0, 0.55, len(pts))
         k = rng.integers(0, 8)
         u0 = k / 16
-        add_card(V, F, UV, W, pts, sides, widths, (u0, u0 + 1 / 16, 0.0, 0.97), head_w)
+        if spec.get("mode") == "locks":
+            widths = wid * np.clip(1.0 - np.linspace(0, 1, len(pts)) ** 1.6, 0.02, 1) ** 0.7
+            add_lock(V, F, UV, W, pts, sides, np.array(ups), widths, spec.get("thick_ratio", 0.4),
+                     (u0 + 0.01, u0 + 1 / 16 - 0.01, 0.0, 0.6), head_w, spec.get("ring", 6))
+        else:
+            add_card(V, F, UV, W, pts, sides, widths, (u0, u0 + 1 / 16, 0.0, 0.97), head_w)
         made += 1
     return V, F, UV, W, made
 
@@ -512,6 +549,177 @@ def fabric_material(name, tex: dict, tile: float, rough=0.85):
     return m
 
 
+# ------------------------------------------------------------------ head texture (face texel density)
+
+def head_uv_split(A, B: human.Body, spec: dict):
+    """Move the head (skin, hair shell, eyes) to its own UV space / texture. MakeHuman's atlas gives
+    the face only ~350 px of a 2048 map; here a warped cylindrical unwrap spends about half the
+    width on the front 120 degrees, and each eye gets its own box. Returns the head face ids."""
+    V = np.asarray(A.verts, float)
+    hidx = B.names.index("head")
+    nidx = B.names.index("neck_01")
+    c = (B.lm["eye_l"] + B.lm["eye_r"]) / 2
+    z_lo = B.lm["neck_base"][2] + spec.get("neck_extra", 0.03)
+    z_hi = B.lm["head_top"][2] + 0.03
+    ax = np.array([0.0, c[1] + 0.07, 0.0])           # head axis (vertical through the skull centre)
+    head = []
+    inward = set()
+    for fi, (f, r) in enumerate(zip(A.faces, A.face_region)):
+        if r not in ("skin", "hair", "hair_lip", "eye"):
+            continue
+        ok = True
+        for v in f:
+            src = A.vsrc[v]
+            if src < 0 or B.W[src, hidx] + B.W[src, nidx] < 0.5 or V[v, 2] < z_lo:
+                ok = False
+                break
+        if ok and r != "eye":
+            # keep only outward-facing surface: inner mouth, eye sockets, nostrils and the backs of the
+            # ears would fold onto the skull in a cylindrical unwrap (overlapping texels)
+            P = V[f]
+            nrm = np.cross(P[1] - P[0], P[2] - P[0])
+            if len(f) == 4:
+                nrm = nrm + np.cross(P[2] - P[0], P[3] - P[0])
+            nrm /= np.linalg.norm(nrm) + 1e-12
+            cen = P.mean(0)
+            rad = cen - np.array([0.0, ax[1], c[2] + 0.01])
+            rad[2] *= 0.6
+            rad /= np.linalg.norm(rad) + 1e-12
+            if float(nrm @ rad) <= spec.get("min_facing", 0.35):
+                inward.add(fi)
+        if ok:
+            head.append(fi)
+    hv = 0.86
+    warp = spec.get("warp", 0.6)
+    eyes = {"l": B.lm["eye_l"], "r": B.lm["eye_r"]}
+    # pass 1: warped cylinder / eye boxes for every head face
+    orig = {fi: list(A.uvs[fi]) for fi in head}
+    for fi in head:
+        f = A.faces[fi]
+        P = V[f]
+        if A.face_region[fi] == "eye":
+            side = "l" if P[:, 0].mean() * np.sign(B.lm["eye_l"][0]) > 0 else "r"
+            e = eyes[side]
+            d = P - e
+            d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-9
+            if d[:, 1].mean() < 0:
+                cx = 0.07 if side == "l" else 0.21
+                uv = [(cx + 0.06 * dd[0], 0.93 + 0.06 * dd[2]) for dd in d]
+            else:
+                uv = [(0.3 + 0.01 * dd[0], 0.93 + 0.01 * dd[2]) for dd in d]
+        else:
+            th = np.arctan2(P[:, 0] - ax[0], -(P[:, 1] - ax[1]))          # 0 = front (-Y)
+            if th.max() - th.min() > math.pi:                              # straddles the back seam
+                th = np.where(th < 0, th + 2 * math.pi, th)
+                th = np.minimum(th, math.pi)
+            u = 0.5 + 0.5 * np.sign(th) * (np.abs(th) / math.pi) ** warp
+            v = (P[:, 2] - z_lo) / (z_hi - z_lo) * hv
+            uv = list(zip(u, v))
+        A.uvs[fi] = [tuple(map(float, t)) for t in uv]
+
+    # pass 2: folds. Faces whose UV winding is flipped, or that face inwards, would overlap other
+    # texels (inner lids, lid creases, nostrils, ear backs). They keep their own MakeHuman UVs,
+    # scaled into a strip at the top of the texture: no overlaps, still painted and baked.
+    def area(uv):
+        uv = np.asarray(uv)
+        x, y = uv[:, 0], uv[:, 1]
+        return 0.5 * float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))
+    skin_faces = [fi for fi in head if A.face_region[fi] != "eye"]
+    sgn = np.sign(np.median([area(A.uvs[fi]) for fi in skin_faces]))
+    for fi in skin_faces:
+        if area(A.uvs[fi]) * sgn <= 0:
+            inward.add(fi)
+    # any remaining overlap (id-buffer at 1024 px): the less outward-facing face of a pair moves
+    facing = {}
+    for fi in skin_faces:
+        P = V[A.faces[fi]]
+        nrm = np.cross(P[1] - P[0], P[2] - P[0])
+        if len(P) == 4:
+            nrm = nrm + np.cross(P[2] - P[0], P[3] - P[0])
+        nrm /= np.linalg.norm(nrm) + 1e-12
+        rad = P.mean(0) - np.array([0.0, ax[1], c[2] + 0.01])
+        rad /= np.linalg.norm(rad) + 1e-12
+        facing[fi] = float(nrm @ rad)
+    R = 1024
+    owner = np.full((R, R), -1, np.int64)
+    for fi in sorted(skin_faces, key=lambda k: -facing[k]):       # most outward first
+        if fi in inward:
+            continue
+        uv = np.asarray(A.uvs[fi]) * R
+        x0, y0 = np.floor(uv.min(0)).astype(int)
+        x1, y1 = np.ceil(uv.max(0)).astype(int)
+        x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, R - 1), min(y1, R - 1)
+        if x1 < x0 or y1 < y0:
+            continue
+        ys, xs = np.mgrid[y0:y1 + 1, x0:x1 + 1]
+        pts = np.stack([xs + 0.5, ys + 0.5], -1)
+        inside = np.zeros(xs.shape, bool)
+        for tri in ((0, 1, 2), (0, 2, 3)) if len(uv) == 4 else ((0, 1, 2),):
+            a, b, cc = uv[list(tri)]
+            d = (b[1] - cc[1]) * (a[0] - cc[0]) + (cc[0] - b[0]) * (a[1] - cc[1])
+            if abs(d) < 1e-12:
+                continue
+            l1 = ((b[1] - cc[1]) * (pts[..., 0] - cc[0]) + (cc[0] - b[0]) * (pts[..., 1] - cc[1])) / d
+            l2 = ((cc[1] - a[1]) * (pts[..., 0] - cc[0]) + (a[0] - cc[0]) * (pts[..., 1] - cc[1])) / d
+            inside |= (l1 > 0.05) & (l2 > 0.05) & (1 - l1 - l2 > 0.05)
+        cells = owner[ys[inside], xs[inside]]
+        if (cells >= 0).sum() > 0.3 * max(inside.sum(), 1) and inside.sum() > 0:
+            inward.add(fi)                                            # overlaps a more outward face
+        else:
+            owner[ys[inside], xs[inside]] = fi
+    if inward:
+        ouv = np.array([t for fi in inward for t in orig[fi]])
+        lo, hi = ouv.min(0), ouv.max(0)
+        span = np.maximum(hi - lo, 1e-6)
+        for fi in inward:
+            t = (np.array(orig[fi]) - lo) / span
+            A.uvs[fi] = [(0.34 + 0.64 * a, 0.875 + 0.12 * b) for a, b in t]
+    return head
+
+
+class _Sub:
+    def __init__(self, A, ids):
+        self.verts = A.verts
+        self.faces = [A.faces[i] for i in ids]
+        self.uvs = [A.uvs[i] for i in ids]
+        self.face_region = [A.face_region[i] for i in ids]
+
+
+def bake_ao_multi(obj, outs: list, n: int, samples=24, distance=0.08):
+    """AO bake into one image per material (material order)."""
+    scn = bpy.context.scene
+    scn.render.engine = "CYCLES"
+    scn.cycles.device = "CPU"
+    scn.cycles.samples = samples
+    scn.world = scn.world or bpy.data.worlds.new("w")
+    scn.world.light_settings.distance = distance
+    imgs, nodes = [], []
+    for mat, out in zip(obj.data.materials, outs):
+        img = bpy.data.images.new("ao_" + mat.name, n, n, alpha=False)
+        img.colorspace_settings.name = "Non-Color"
+        node = mat.node_tree.nodes.new("ShaderNodeTexImage")
+        node.image = img
+        mat.node_tree.nodes.active = node
+        imgs.append(img)
+        nodes.append((mat, node))
+    mods = [(md, md.show_render) for md in obj.modifiers]
+    for md, _ in mods:
+        md.show_render = False
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    scn.render.bake.margin = 40
+    bpy.ops.object.bake(type="AO")
+    for md, sr in mods:
+        md.show_render = sr
+    for img, out, (mat, node) in zip(imgs, outs, nodes):
+        img.filepath_raw = str(out)
+        img.file_format = "PNG"
+        img.save()
+        mat.node_tree.nodes.remove(node)
+        bpy.data.images.remove(img)
+
+
 # ------------------------------------------------------------------ entry point
 
 def build(params: dict, tex: dict, lod: int, seed: int):
@@ -525,23 +733,58 @@ def build(params: dict, tex: dict, lod: int, seed: int):
     B = human.analyse(params["macro"], params.get("details", {}))
     outfit = params["outfit"]
     A, ginfo = human.assemble(B, outfit)
+    orig_uvs = list(A.uvs)
+    head_ids = head_uv_split(A, B, params.get("head_uv", {})) if params.get("head_texture_px") else []
+    saved_regions = list(A.face_region)
+    for i in head_ids:
+        A.face_region[i] = A.face_region[i] + "@head"     # tag survives mesh validation (face attribute)
     obj, rig, z0 = human.build_objects(B, A, params["name"])
+    A.face_region[:] = saved_regions
+    head_poly = []
+    if head_ids:
+        names = list(obj["regions"])
+        ra = obj.data.attributes["region"]
+        head_poly = [pi for pi, d in enumerate(ra.data) if names[d.value].endswith("@head")]
     ank = (B.bones["foot_l"]["head"] + B.bones["foot_r"]["head"]) / 2
     off = np.array([0.0, ank[1], z0])
 
     tex_px = params.get("texture_px", 2048)
-    paths = human_tex.paint(A, B, {**params, "outfit": outfit}, seed, tex_px, tdir, stem)
-    obj.data.materials.append(human.make_material(stem, paths["base"], None, paths["normal"]))
-    ao = tdir / f"{stem}_ao.png"
-    human.bake_ao(obj, ao, tex_px // 2, params.get("ao_samples", 24))
-    orm = human_tex.finish_orm(paths, ao, tdir / f"{stem}_orm.png")
-    human_tex.bake_cavity(paths["base"], ao, params.get("cavity", 0.45))
+    pspec = {**params, "outfit": outfit}
+    if head_ids:
+        hs = set(head_ids)
+        body_ids = [i for i in range(len(A.faces)) if i not in hs]
+        hsub = _Sub(A, head_ids)
+        hsub.orig_uvs = [orig_uvs[i] for i in head_ids]
+        hsub.dilate_px = 40
+        sets = [(stem, _Sub(A, body_ids), tex_px), (stem + "_head", hsub, params["head_texture_px"])]
+    else:
+        sets = [(stem, A, tex_px)]
+    paths = [human_tex.paint(sub, B, pspec, seed, px, tdir, nm) for nm, sub, px in sets]
+    for (nm, _, _), pth in zip(sets, paths):
+        obj.data.materials.append(human.make_material(nm, pth["base"], None, pth["normal"]))
+    if head_ids:
+        mi = np.zeros(len(obj.data.polygons), int)
+        mi[head_poly] = 1
+        obj.data.polygons.foreach_set("material_index", mi.tolist())
+    aos = [tdir / f"{nm}_ao.png" for nm, _, _ in sets]
+    bake_ao_multi(obj, aos, tex_px // 2, params.get("ao_samples", 24))
+    orms = []
+    for (nm, _, _), pth, ao in zip(sets, paths, aos):
+        orms.append(human_tex.finish_orm(pth, ao, tdir / f"{nm}_orm.png"))
+        human_tex.bake_cavity(pth["base"], ao, params.get("cavity", 0.45))
     obj.data.materials.clear()
-    obj.data.materials.append(human.make_material(stem, paths["base"], orm, paths["normal"]))
+    for (nm, _, _), pth, orm in zip(sets, paths, orms):
+        obj.data.materials.append(human.make_material(nm, pth["base"], orm, pth["normal"]))
+    if head_poly:                                   # materials.clear() resets the indices
+        mi = np.zeros(len(obj.data.polygons), int)
+        mi[head_poly] = 1
+        obj.data.polygons.foreach_set("material_index", mi.tolist())
+        obj.data.update()
 
-    human._detail_group(obj, B, A)
-    human.decimate(obj, params.get("lod_tris", {}).get(str(lod), 16000), 1.0)
-    obj.vertex_groups.remove(obj.vertex_groups["lod_keep"])
+    if lod > 0:   # LOD0 keeps full resolution: collapse-decimation across the head/body UV seams smears UVs
+        human._detail_group(obj, B, A)
+        human.decimate(obj, params.get("lod_tris", {}).get(str(lod), 16000), 1.0)
+        obj.vertex_groups.remove(obj.vertex_groups["lod_keep"])
     objs = [rig, obj]
     info = {"garments": ginfo}
 
@@ -561,11 +804,25 @@ def build(params: dict, tex: dict, lod: int, seed: int):
         HV[3] += hv[3]
         info["hair_cards"] += hv[4]
     cards["hair"] = tuple(HV)
-    cards["brows"] = eyebrows(B, params.get("brows", {}), rng)
+    cards["brows"] = eyebrows(B, params.get("brows", {}), rng) if params.get("brows", {}).get("tufts", 1) else ([], [], [], [])
     cards["lashes"] = eyelashes(B)
+    hmat = cmat
+    if hc.get("mode") == "locks":
+        hmat = bpy.data.materials.new(f"{stem}_hair")
+        hmat.use_nodes = True
+        nt = hmat.node_tree
+        bs = nt.nodes["Principled BSDF"]
+        ti = nt.nodes.new("ShaderNodeTexImage")
+        ti.image = bpy.data.images.load(str(atlas), check_existing=True)
+        nt.links.new(ti.outputs["Color"], bs.inputs["Base Color"])
+        bs.inputs["Roughness"].default_value = hc.get("roughness", 0.42)
+        if "Specular IOR Level" in bs.inputs:
+            bs.inputs["Specular IOR Level"].default_value = 0.6
+    if params.get("brows", {}).get("tufts", 1) == 0:
+        cards.pop("brows")
     for name, (V, F, UV, W) in cards.items():
         o = new_mesh_obj(f"{stem}_{name}", np.array(V) - off, F, UV)
-        o.data.materials.append(cmat)
+        o.data.materials.append(hmat if name == "hair" else cmat)
         bind(o, rig, W)
         objs.append(o)
 

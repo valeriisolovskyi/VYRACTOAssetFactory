@@ -27,15 +27,25 @@
     "details": {
       "nose/nose-volume-incr": 0.0,
       "chin/chin-prominent-incr": 0.25,
-      "head/head-square": 0.15,
-      "eyes/l-eye-scale-incr": 0.3,
-      "eyes/r-eye-scale-incr": 0.3,
+      "head/head-square": 0.25,
+      "eyes/l-eye-scale-incr": 0.2,
+      "eyes/r-eye-scale-incr": 0.2,
       "eyes/l-eye-bag-decr": 0.5,
       "eyes/r-eye-bag-decr": 0.5,
       "nose/nose-scale-horiz-decr": 0.25,
       "nose/nose-point-width-decr": 0.35,
       "head/head-oval": 0.35,
-      "mouth/mouth-cupidsbow-incr": 0.3
+      "mouth/mouth-cupidsbow-incr": 0.3,
+      "eyes/l-eye-height2-incr": 0.35,
+      "eyes/l-eye-corner2-up": 0.2,
+      "cheek/l-cheek-bones-incr": 0.3,
+      "eyes/r-eye-height2-incr": 0.35,
+      "eyes/r-eye-corner2-up": 0.2,
+      "cheek/r-cheek-bones-incr": 0.3,
+      "mouth/mouth-upperlip-volume-incr": 0.35,
+      "mouth/mouth-lowerlip-volume-incr": 0.4,
+      "mouth/mouth-angles-up": 0.2,
+      "chin/chin-width-incr": 0.15
     },
     "skin": [
       0.76,
@@ -43,9 +53,9 @@
       0.46
     ],
     "hair_color": [
-      0.09,
-      0.065,
-      0.05
+      0.17,
+      0.115,
+      0.08
     ],
     "stubble": 0.8,
     "iris": [
@@ -140,7 +150,13 @@
         "top_extra": 0.0,
         "front": 0.058,
         "back": -0.05,
-        "ear": 0.032
+        "ear": 0.032,
+        "fade": 0.25,
+        "shell_color": [
+          0.14,
+          0.1,
+          0.075
+        ]
       }
     },
     "texture_px": 2048,
@@ -156,7 +172,13 @@
         "top_extra": 0.0,
         "front": 0.058,
         "back": -0.05,
-        "ear": 0.032
+        "ear": 0.032,
+        "fade": 0.45,
+        "shell_color": [
+          0.14,
+          0.1,
+          0.075
+        ]
       },
       "cards": 1600,
       "len_top": [
@@ -172,61 +194,58 @@
         0.008,
         0.014
       ],
-      "segments": 5,
+      "segments": 7,
       "sweep": [
         0.0,
         1.0,
-        0.45
+        0.35
       ],
-      "sweep_mix": 0.9,
-      "fringe_floor": 0.05,
+      "sweep_mix": 0.95,
+      "fringe_floor": 0.06,
       "whorl_back": 0.07,
       "passes": [
         {
-          "cards": 900,
+          "cards": 170,
           "len_top": [
-            0.03,
-            0.045
+            0.07,
+            0.1
           ],
           "len_side": [
-            0.012,
-            0.02
+            0.04,
+            0.06
           ],
-          "volume": 0.003,
+          "volume": 0.004,
           "width": [
-            0.014,
-            0.02
+            0.026,
+            0.034
           ]
         },
         {
-          "cards": 600,
+          "cards": 110,
           "len_top": [
-            0.05,
-            0.075
+            0.08,
+            0.11
           ],
           "len_side": [
-            0.012,
-            0.018
+            0.05,
+            0.07
           ],
-          "volume": 0.01,
+          "volume": 0.014,
           "width": [
-            0.012,
-            0.018
+            0.022,
+            0.03
           ]
         }
-      ]
+      ],
+      "mode": "locks",
+      "thick_ratio": 0.35,
+      "ring": 6,
+      "roughness": 0.4,
+      "top_only": true,
+      "top_min": 0.08
     },
     "brows": {
-      "tufts": 80,
-      "height": 0.019,
-      "length": [
-        0.004,
-        0.007
-      ],
-      "width": [
-        0.0012,
-        0.0018
-      ]
+      "tufts": 0
     },
     "cloth_top": {
       "region": {
@@ -270,10 +289,20 @@
       "shrink": 0.0,
       "edge_smooth": 30
     },
-    "brow_paint": 0.6,
+    "brow_paint": 0.95,
     "card_cutoff": 0.5,
-    "lip_strength": 0.55,
-    "anim_source": "ual"
+    "lip_strength": 0.75,
+    "anim_source": "ual",
+    "skin_noise": 0.35,
+    "blush_amount": 1.3,
+    "sclera": [
+      0.93,
+      0.91,
+      0.89
+    ],
+    "eye_rough": 0.05,
+    "cavity": 0.75,
+    "head_texture_px": 2048
   },
   "budget_class": "character",
   "pivot": "base_centre",
