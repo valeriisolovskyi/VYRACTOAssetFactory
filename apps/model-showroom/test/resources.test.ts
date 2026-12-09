@@ -2,6 +2,7 @@ import { AnimationClip, BoxGeometry, Group, Mesh, MeshStandardMaterial, Texture,
 import { describe, expect, it } from 'vitest';
 import { isGlb } from '../src/loaders/AssetLoader';
 import { AnimationController, orderClips } from '../src/viewer/AnimationController';
+import { CONTACT_LAYER, ContactShadow } from '../src/viewer/ContactShadow';
 import { disposeObject } from '../src/viewer/dispose';
 import { resolveInside } from '../tools/runtime-plugin';
 
@@ -48,6 +49,19 @@ describe('animation', () => {
     expect(root.position.x).toBeCloseTo(0.7);
     ctrl.dispose();
     expect(ctrl.current).toBeNull();
+  });
+});
+
+describe('contact shadow', () => {
+  it('everything the contact camera renders is on the contact layer', () => {
+    const cs = new ContactShadow(1, 1, 1);
+    const camera = cs.group.children.find((o) => (o as { isCamera?: boolean }).isCamera)!;
+    expect(camera.layers.isEnabled(CONTACT_LAYER)).toBe(true);
+    // The blur plane is drawn by that camera in both blur passes; the visible shadow plane is drawn by the main camera.
+    const offscreen = cs.group.children.filter((o) => (o as { isMesh?: boolean }).isMesh && o.name !== 'contact-shadow');
+    expect(offscreen).toHaveLength(1);
+    expect(offscreen[0]!.layers.test(camera.layers)).toBe(true);
+    cs.dispose();
   });
 });
 

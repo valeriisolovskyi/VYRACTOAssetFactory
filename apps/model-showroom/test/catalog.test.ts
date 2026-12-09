@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { checkPackagePath, normalizeArtReviewStatus, normalizeValidationStatus, parseCatalog } from '../src/catalog/parse';
+import { checkPackagePath, normalizeArtReviewStatus, normalizeValidationStatus, parseCatalog, resolvePackageUrl } from '../src/catalog/parse';
 
 const CATALOG_URL = 'http://localhost:5180/runtime/catalog.json';
 const fixture = () => JSON.parse(readFileSync(new URL('./fixtures/catalog.m1-excerpt.json', import.meta.url), 'utf8'));
@@ -91,6 +91,10 @@ describe('asset paths', () => {
     ['//cdn.example/x.glb', /absolute URL/],
     ['/etc/x.glb', /root-relative/],
     ['assets/../../secret.glb', /"\.\."/],
+    ['assets/%2e%2e/%2e%2e/secret.glb', /"\.\."/],
+    ['assets/%2E%2E/x.glb', /"\.\."/],
+    ['assets/./x.glb', /"\.\."/],
+    ['assets/%E0%A4%A/x.glb', /percent-encoding/],
     ['assets\\x.glb', /backslash/],
     ['assets/x.gltf', /expected \.glb/],
   ])('rejects %s', (path, msg) => {
@@ -105,6 +109,16 @@ describe('asset paths', () => {
     const c = parseCatalog(catalogOf(entry({ lods: [{ lod: 0, url: '../outside.glb' }] })), CATALOG_URL);
     expect(c.assets).toEqual([]);
     expect(c.issues.map((i) => i.message).join(' ')).toMatch(/LOD0/);
+  });
+
+  it('never resolves a URL outside the catalog directory', () => {
+    expect(() => resolvePackageUrl('assets/%2e%2e/%2e%2e/x.glb', CATALOG_URL)).toThrow(/outside/);
+    expect(resolvePackageUrl('assets/a/b.glb', CATALOG_URL)).toBe('http://localhost:5180/runtime/assets/a/b.glb');
+  });
+
+  it('skips an asset whose LOD0 path escapes through percent-encoded dots', () => {
+    const c = parseCatalog(catalogOf(entry({ lods: [{ lod: 0, url: 'assets/%2e%2e/%2e%2e/secret.glb' }] })), CATALOG_URL);
+    expect(c.assets).toEqual([]);
   });
 
   it('keeps the asset but drops an invalid preview path', () => {

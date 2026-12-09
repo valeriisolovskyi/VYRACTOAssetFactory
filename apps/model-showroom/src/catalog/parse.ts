@@ -69,14 +69,27 @@ export function checkPackagePath(path: unknown, extensions: readonly string[]): 
   if (/^[a-z][a-z0-9+.-]*:/i.test(path) || path.startsWith('//')) return `absolute URL not allowed: ${path}`;
   if (path.startsWith('/')) return `root-relative path not allowed: ${path}`;
   if (path.includes('\\')) return `backslash in path: ${path}`;
-  if (path.split('/').some((s) => s === '..')) return `".." segment not allowed: ${path}`;
+  // URL resolution treats percent-encoded dots (%2e%2e) as "..", so decode before checking.
+  const segments = path.split('?')[0]!.split('/').map((seg) => {
+    try {
+      return decodeURIComponent(seg);
+    } catch {
+      return null;
+    }
+  });
+  if (segments.includes(null)) return `invalid percent-encoding in path: ${path}`;
+  if (segments.some((seg) => seg === '..' || seg === '.')) return `"." or ".." segment not allowed: ${path}`;
   const lower = path.toLowerCase().split('?')[0] ?? '';
   if (!extensions.some((e) => lower.endsWith(e))) return `expected ${extensions.join(' / ')} file: ${path}`;
   return null;
 }
 
+/** Resolves a checked package path; throws if the result is outside the catalog's directory. */
 export function resolvePackageUrl(path: string, catalogUrl: string): string {
-  return new URL(path, catalogUrl).href;
+  const href = new URL(path, catalogUrl).href;
+  const base = new URL('.', catalogUrl).href;
+  if (!href.startsWith(base)) throw new Error(`path resolves outside the runtime package: ${path}`);
+  return href;
 }
 
 function parseTextures(v: unknown): TextureInfo[] {
@@ -113,6 +126,16 @@ export function parseAsset(raw: unknown, index: number, catalogUrl: string, issu
     return null;
   };
   const warn = (message: string) => issues.push({ level: 'warning', entry: label, message });
+  /** Checks and resolves a package path; returns the problem text or the resolved URL. */
+  const resolveChecked = (path: unknown, ext: readonly string[]): { url: string } | { problem: string } => {
+    const problem = checkPackagePath(path, ext);
+    if (problem) return { problem };
+    try {
+      return { url: resolvePackageUrl(path as string, catalogUrl) };
+    } catch (e) {
+      return { problem: (e as Error).message };
+    }
+  };
 
   if (!isObj(raw)) return err('entry is not an object');
   const id = str(raw.id);
@@ -123,20 +146,19 @@ export function parseAsset(raw: unknown, index: number, catalogUrl: string, issu
     for (const l of raw.lods) {
       if (!isObj(l)) continue;
       const lod = num(l.lod);
-      const problem = checkPackagePath(l.url, ['.glb']);
       if (lod === undefined) {
         warn('LOD entry without a "lod" number skipped');
         continue;
       }
-      if (problem) {
-        warn(`LOD${lod}: ${problem}`);
+      const r = resolveChecked(l.url, ['.glb']);
+      if ('problem' in r) {
+        warn(`LOD${lod}: ${r.problem}`);
         continue;
       }
-      const path = l.url as string;
       lods.push({
         lod,
-        path,
-        url: resolvePackageUrl(path, catalogUrl),
+        path: l.url as string,
+        url: r.url,
         bytes: num(l.bytes),
         triangles: num(l.triangles),
         drawCalls: num(l.draw_calls),
@@ -150,10 +172,9 @@ export function parseAsset(raw: unknown, index: number, catalogUrl: string, issu
 
   let thumbnailUrl: string | undefined;
   if (Array.isArray(raw.previews) && raw.previews.length > 0) {
-    const p = raw.previews[0];
-    const problem = checkPackagePath(p, ['.jpg', '.jpeg', '.png', '.webp']);
-    if (problem) warn(`preview: ${problem}`);
-    else thumbnailUrl = resolvePackageUrl(p as string, catalogUrl);
+    const r = resolveChecked(raw.previews[0], ['.jpg', '.jpeg', '.png', '.webp']);
+    if ('problem' in r) warn(`preview: ${r.problem}`);
+    else thumbnailUrl = r.url;
   }
 
   const name = str(raw.name);
