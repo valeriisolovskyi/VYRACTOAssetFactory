@@ -27,11 +27,12 @@ import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 
 from factory import bl, textures  # noqa: E402
-from factory.generators import building, tree, street  # noqa: E402
+from factory.generators import building, tree, street, human  # noqa: E402
 
 GENERATORS = {
     "building": {"module": building, "textures": ["travertine", "lime_render", "cedar", "limestone_paving", "leaf_atlas"]},
     "tree": {"module": tree, "textures": ["bark", "leaf_atlas"]},
+    "human": {"module": human, "textures": [], "animations": True},
     "street": {"module": street, "textures": ["travertine", "lime_render", "cedar", "limestone_paving", "leaf_atlas", "bark", "asphalt"]},
 }
 
@@ -101,7 +102,14 @@ def preview(recipe: dict, objs, out: Path) -> list[str]:
     shots = recipe.get("preview", {}).get("shots") or {
         "building": [{"name": "hero", "loc": [-17, -30, 3.0], "target": [0, 0, 6.5], "lens": 26}],
         "tree": [{"name": "hero", "loc": [0, -16, 2.0], "target": [0, 0, 4.0], "lens": 32}],
+        "character": [{"name": "hero", "loc": [1.1, -3.6, 1.25], "target": [0, 0, 0.95], "lens": 50, "w": 900, "h": 1200},
+                      {"name": "face", "loc": [0.25, -1.0, 1.62], "target": [0, 0, 1.55], "lens": 85, "w": 900, "h": 900},
+                      {"name": "back", "loc": [-1.2, 3.6, 1.3], "target": [0, 0, 0.95], "lens": 50, "w": 900, "h": 1200}],
     }.get(cat.split("/")[0], [{"name": "hero", "loc": [-20, -30, 8], "target": [0, 0, 4], "lens": 30}])
+    if cat.startswith("character"):   # scale shot heights to the character's height (recipes assume 1.75 m)
+        hgt = bl.mesh_stats(objs)["dimensions_m"]["height_y"]
+        k = hgt / 1.75
+        shots = [{**s, "loc": [s["loc"][0], s["loc"][1], s["loc"][2] * k], "target": [s["target"][0], s["target"][1], s["target"][2] * k]} for s in shots]
     files = []
     for s in shots:
         bl.camera(s["loc"], s["target"], lens=s.get("lens", 30))
@@ -139,13 +147,13 @@ def build(asset_id: str, do_preview: bool) -> dict:
             side, _ = extra["impostor_size"]
             objs = tree.impostor_mesh(imp_png, side, side, name=f"{stem}_LOD2")
         else:
-            res = gen["module"].build({**recipe.get("params", {}), "name": f"{stem}_LOD{lod}"}, tex, lod, recipe.get("seed", 0))
+            res = gen["module"].build({**recipe.get("params", {}), "name": f"{stem}_LOD{lod}", "_work": str(work)}, tex, lod, recipe.get("seed", 0))
             objs, info = res if isinstance(res, tuple) else (res, {})
             if info:
                 extra[f"lod{lod}_info"] = info
         path = work / f"{stem}_LOD{lod}.glb"
         st = bl.mesh_stats(objs)
-        bl.export_glb(objs, path)
+        bl.export_glb(objs, path, animations=gen.get("animations", False))
         lods[lod] = {"file": str(path.relative_to(ROOT)), "bytes": path.stat().st_size, "sha256": sha256(path),
                      "seconds": round(time.time() - t0, 2), **st}
         log.info("LOD%d: %d tris, %d materials, %s", lod, st["triangles"], len(st["materials"]), st["dimensions_m"])
