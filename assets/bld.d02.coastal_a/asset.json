@@ -7,7 +7,10 @@
   "generator": "building",
   "seed": 7,
   "file_stem": "bld_d02_coastal_a",
-  "lods": [0, 1],
+  "lods": [
+    0,
+    1
+  ],
   "params": {
     "width_m": 20.0,
     "depth_m": 14.0,
@@ -18,12 +21,55 @@
     "bays": 4,
     "penthouse_setback_m": 2.6,
     "penthouse_m": 3.3,
-    "balconies": [[0, 2], [1]]
+    "balconies": [
+      [
+        0,
+        2
+      ],
+      [
+        1
+      ]
+    ]
   },
   "budget_class": "hero_building",
   "pivot": "base_centre",
   "front": "+Z",
-  "source": { "type": "procedural", "origin": "factory/generators/building.py (this repository)" },
-  "license": { "spdx": "LicenseRef-VYRACTO-Proprietary", "attribution": null, "third_party": [] },
-  "engine": { "suggested_id": "building.d02.coastal_a", "replaces": null, "notes": "City Engine builds buildings in code today; loading a building GLB needs an engine integration task." }
+  "source": {
+    "type": "procedural",
+    "origin": "factory/generators/building.py (this repository)"
+  },
+  "license": {
+    "spdx": "LicenseRef-VYRACTO-Proprietary",
+    "attribution": null,
+    "third_party": []
+  },
+  "engine": {
+    "suggested_id": "building.d02.coastal_a",
+    "replaces": null,
+    "notes": "City Engine builds buildings in code today; loading a building GLB needs an engine integration task."
+  },
+  "texture_params": {
+    "canvas": {
+      "color": [
+        0.93,
+        0.9,
+        0.84
+      ],
+      "stripe": [
+        0.13,
+        0.34,
+        0.38
+      ]
+    }
+  },
+  "bake_ao": {
+    "px": [
+      2048,
+      1024
+    ],
+    "samples": 96,
+    "distance_m": 1.6
+  },
+  "texture_max_px": 1024,
+  "normal_max_px": 512
 }

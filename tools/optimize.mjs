@@ -54,7 +54,7 @@ function classify(slots) {
   return 'data';
 }
 
-export async function optimizeFile(src, dst, { maxTexturePx = 1024, maxNormalPx = 1024 } = {}) {
+export async function optimizeFile(src, dst, { maxTexturePx = 1024, maxNormalPx = 1024, aoPng = null, aoExclude = /glass|leaf|impostor|interior/i } = {}) {
   await MeshoptEncoder.ready;
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
   const doc = await io.read(src);
@@ -66,6 +66,17 @@ export async function optimizeFile(src, dst, { maxTexturePx = 1024, maxNormalPx 
     report.materials.push({ name: m.getName(), alphaMode: m.getAlphaMode(), doubleSided: m.getDoubleSided() });
   }
 
+  // Baked ambient occlusion (UV1) from the Blender stage -> occlusionTexture on opaque materials.
+  if (aoPng) {
+    const aoTex = doc.createTexture('ao').setImage(new Uint8Array(await readFile(aoPng))).setMimeType('image/png');
+    for (const m of doc.getRoot().listMaterials()) {
+      if (aoExclude.test(m.getName()) || m.getAlphaMode() === 'BLEND') continue;
+      m.setOcclusionTexture(aoTex).setOcclusionStrength(1.0);
+      m.getOcclusionTextureInfo().setTexCoord(1);
+    }
+    report.ao = aoPng;
+  }
+
   await doc.transform(dedup(), prune(), weld());
 
   for (const tex of doc.getRoot().listTextures()) {
@@ -74,7 +85,7 @@ export async function optimizeFile(src, dst, { maxTexturePx = 1024, maxNormalPx 
     const before = tex.getImage().byteLength;
     let img = decodePng(tex.getImage());
     const srcSize = [img.width, img.height];
-    img = downsample(img, kind === 'normal' ? Math.min(maxNormalPx, maxTexturePx) : maxTexturePx);
+    img = downsample(img, kind === 'normal' ? Math.min(maxNormalPx, maxTexturePx) : (tex.getName() === 'ao' ? 2048 : maxTexturePx));
     const opts = { ...TEXTURE_POLICY[kind], imageDecoder: async () => img };
     const t0 = performance.now();
     const ktx = await encodeToKTX2(new Uint8Array(1), opts);
@@ -101,13 +112,16 @@ async function main() {
     const work = join(ROOT, 'work', id);
     const recipe = JSON.parse(await readFile(join(ROOT, 'assets', id, 'asset.json'), 'utf8'));
     const files = (await readdir(work)).filter((f) => f.endsWith('.glb')).sort();
+    const build = JSON.parse(await readFile(join(work, 'build.json'), 'utf8'));
     const reports = [];
     for (const f of files) {
       const t0 = performance.now();
       const lod = Number(/_LOD(\d+)\.glb$/.exec(f)?.[1] ?? 0);
       const lodPx = recipe.lod_texture_max_px?.[String(lod)];   // far LODs can carry smaller textures
       const maxTex = Math.min(recipe.texture_max_px ?? 1024, lodPx ?? Infinity);
-      const r = await optimizeFile(join(work, f), join(work, 'opt', f), { maxTexturePx: maxTex, maxNormalPx: Math.min(recipe.normal_max_px ?? 1024, maxTex) });
+      const r = await optimizeFile(join(work, f), join(work, 'opt', f), { maxTexturePx: maxTex, maxNormalPx: Math.min(recipe.normal_max_px ?? 1024, maxTex),
+        aoPng: (() => { const l = Object.values(build.lods).find((x) => x.file.endsWith(f)); return l?.ao ? join(ROOT, l.ao) : null; })(),
+        aoMaxPx: null });
       r.seconds = +((performance.now() - t0) / 1000).toFixed(1);
       r.source = r.source.replace(ROOT + '/', '');
       r.output = r.output.replace(ROOT + '/', '');

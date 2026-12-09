@@ -1,0 +1,39 @@
+{
+  "id": "prop.d02.planter_a",
+  "name": "Precast planter with shrub",
+  "category": "street_prop/planter",
+  "district": "D02",
+  "version": "0.1.0",
+  "generator": "street",
+  "seed": 15,
+  "file_stem": "prop_d02_planter_a",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "kind": "planter",
+    "width_m": 1.2,
+    "height_m": 0.55,
+    "shrub_m": 0.9
+  },
+  "budget_class": "street_prop",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "texture_max_px": 512,
+  "normal_max_px": 512,
+  "source": {
+    "type": "procedural",
+    "origin": "factory/generators/street.py (this repository)"
+  },
+  "license": {
+    "spdx": "LicenseRef-VYRACTO-Proprietary",
+    "attribution": null,
+    "third_party": []
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": ""
+  }
+}

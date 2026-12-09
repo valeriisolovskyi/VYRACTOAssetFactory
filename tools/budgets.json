@@ -65,6 +65,21 @@
         6
       ]
     },
+    "street_section": {
+      "triangles": [
+        30000,
+        8000
+      ],
+      "max_bytes": 8388608,
+      "height_m": [
+        0.05,
+        2
+      ],
+      "footprint_m": [
+        5,
+        200
+      ]
+    },
     "character": {
       "triangles": [
         18000,

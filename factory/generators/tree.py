@@ -139,7 +139,7 @@ def sides_for(r, lod):
     return max(3, s - (3 if lod else 0) if s > 5 else s - (1 if lod else 0))
 
 
-def bark_mesh(mb: MeshBuilder, N, R, chains, lod):
+def bark_mesh(mb: MeshBuilder, N, R, chains, lod, crown=None):
     for chain in chains:
         pts = N[chain]
         rad = R[chain]
@@ -172,9 +172,21 @@ def bark_mesh(mb: MeshBuilder, N, R, chains, lod):
                 k1 = (k + 1) % sides
                 uv = [(k / sides * u_rep, vs[i] / 0.9), ((k + 1) / sides * u_rep, vs[i] / 0.9),
                       ((k + 1) / sides * u_rep, vs[i + 1] / 0.9), (k / sides * u_rep, vs[i + 1] / 0.9)]
-                mb.poly([ra[k], ra[k1], rb[k1], rb[k]], "bark", uv=uv, smooth=True,
+                quad = [ra[k], ra[k1], rb[k1], rb[k]]
+                cols = None
+                if crown is not None:
+                    cols = [(g, g, g) for g in (max(0.45, crown_ao(q, *crown, floor=0.45)) for q in quad)]
+                mb.poly(quad, "bark", uv=uv, smooth=True,
                         loop_normals=[tuple(na[k]), tuple(na[k1]), tuple(nb[k1]), tuple(nb[k])],
-                        normal=na[k] + na[k1])
+                        normal=na[k] + na[k1], colors=cols)
+
+
+def crown_ao(p, crown_c, crown_r, floor=0.32):
+    """Cheap baked occlusion for a crown: dark in the core and underside, bright on the sunlit shell."""
+    d = np.linalg.norm((p - crown_c) / crown_r)
+    up = np.clip(((p[2] - crown_c[2]) / crown_r[2] + 1) / 2, 0, 1)
+    ao = floor + (1 - floor) * np.clip(d, 0, 1) ** 1.6
+    return float(np.clip(ao * (0.72 + 0.28 * up), floor, 1.0))
 
 
 def leaf_cards(mb: MeshBuilder, N, P, R, children, crown_c, crown_r, rng, count, size, normal_bend=0.75):
@@ -204,6 +216,8 @@ def leaf_cards(mb: MeshBuilder, N, P, R, children, crown_c, crown_r, rng, count,
         q = int(rng.integers(0, 4))
         u0, v0 = (q % 2) * 0.5, (0.5 if q < 2 else 0.0)
         uv = [(u0, v0), (u0 + 0.5, v0), (u0 + 0.5, v0 + 0.5), (u0, v0 + 0.5)]
+        tint_ = np.array([1.0, 1.0, 1.0]) * rng.uniform(0.85, 1.1) + np.array([0.06, 0.04, -0.04]) * rng.uniform(-1, 1)
+        cols = [tuple(np.clip(tint_ * crown_ao(v, crown_c, crown_r), 0, 1)) for v in (a, b, c, e)]
         lns = []
         face_n = np.cross(side, axis)
         if np.dot(face_n, out) < 0:
@@ -213,14 +227,14 @@ def leaf_cards(mb: MeshBuilder, N, P, R, children, crown_c, crown_r, rng, count,
             sph /= np.linalg.norm(sph) + 1e-9
             nn = sph * normal_bend + face_n * (1 - normal_bend)
             lns.append(tuple(nn / np.linalg.norm(nn)))
-        mb.poly([a, b, c, e], "leaf", uv=uv, loop_normals=lns, normal=face_n)
+        mb.poly([a, b, c, e], "leaf", uv=uv, loop_normals=lns, normal=face_n, colors=cols)
 
 
 def materials(tex: dict, params: dict) -> dict:
     M = bl.MatSpec
     return {
-        "bark": M("vyr_bark", tex=tex["bark"], tile_m=1.0, rough=0.9),
-        "leaf": M("vyr_leaf_broadleaf", tex=tex["leaf_atlas"], tile_m=1.0, rough=0.55, alpha_clip=True, double_sided=True),
+        "bark": M("vyr_bark", tex=tex["bark"], tile_m=1.0, rough=0.9, vertex_color=True),
+        "leaf": M("vyr_leaf_broadleaf", tex=tex["leaf_atlas"], tile_m=1.0, rough=0.55, alpha_clip=True, double_sided=True, vertex_color=True),
     }
 
 
@@ -232,11 +246,11 @@ def build(params: dict, tex: dict, lod: int, seed: int):
     lrng = np.random.default_rng(seed + 1000)
     if lod == 0:
         chains = branches(N, P, R, children, min_r=params.get("lod0_min_branch_r", 0.02), stride=2)
-        bark_mesh(mb, N, R, chains, 0)
+        bark_mesh(mb, N, R, chains, 0, crown=(cc, cr))
         leaf_cards(mb, N, P, R, children, cc, cr, lrng, params.get("lod0_cards", 650), params.get("card_m", 0.95))
     else:
         chains = branches(N, P, R, children, min_r=params.get("lod1_min_branch_r", 0.035), stride=4)
-        bark_mesh(mb, N, R, chains, 1)
+        bark_mesh(mb, N, R, chains, 1, crown=(cc, cr))
         n = params.get("lod1_cards", 200)
         leaf_cards(mb, N, P, R, children, cc, cr, lrng, n, params.get("card_m", 0.95) * math.sqrt(params.get("lod0_cards", 650) / n) * 0.8)
     obj = mb.build(params.get("name", "tree"), {k: bl.make_material(v) for k, v in mats.items()})

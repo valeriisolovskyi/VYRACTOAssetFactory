@@ -1,0 +1,37 @@
+{
+  "id": "prop.d02.bench_a",
+  "name": "Cedar and precast bench",
+  "category": "street_prop/bench",
+  "district": "D02",
+  "version": "0.1.0",
+  "generator": "street",
+  "seed": 11,
+  "file_stem": "prop_d02_bench_a",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "kind": "bench",
+    "width_m": 2.0
+  },
+  "budget_class": "street_prop",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "texture_max_px": 512,
+  "normal_max_px": 512,
+  "source": {
+    "type": "procedural",
+    "origin": "factory/generators/street.py (this repository)"
+  },
+  "license": {
+    "spdx": "LicenseRef-VYRACTO-Proprietary",
+    "attribution": null,
+    "third_party": []
+  },
+  "engine": {
+    "suggested_id": "prop.bench",
+    "replaces": "prop.bench (temporary placeholder)",
+    "notes": ""
+  }
+}
