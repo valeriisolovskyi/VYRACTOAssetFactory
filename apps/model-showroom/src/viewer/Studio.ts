@@ -279,6 +279,17 @@ export class Studio {
     this.controls.update();
   }
 
+  /** Places the camera at an explicit position/target (metres, world space), e.g. for close-up review views. */
+  lookAt(position: [number, number, number], target: [number, number, number]) {
+    this.controls.enableDamping = false;
+    this.controls.update();
+    this.camera.position.set(...position);
+    this.controls.target.set(...target);
+    this.controls.minDistance = Math.min(this.controls.minDistance, 0.05);
+    this.controls.update();
+    this.controls.enableDamping = true;
+  }
+
   private syncBounds() {
     for (const h of this.boundsHelpers) {
       h.removeFromParent();

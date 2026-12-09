@@ -339,6 +339,8 @@ export class App {
       state: () => ({ mode: this.mode, selected: this.selectedId, compare: [...this.compareIds], exhibits: this.exhibits.map((e) => e.label) }),
       select: (id: string) => this.select(id),
       camera: () => ({ position: this.studio.camera.position.toArray(), target: this.studio.controls.target.toArray() }),
+      lookAt: (position: [number, number, number], target: [number, number, number]) => this.studio.lookAt(position, target),
+      frame: () => this.studio.frameAll(),
     };
   }
 

@@ -27,13 +27,14 @@ import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 
 from factory import bl, textures  # noqa: E402
-from factory.generators import building, tree, street, human  # noqa: E402
+from factory.generators import building, tree, street, human, midrise  # noqa: E402
 
 GENERATORS = {
     "building": {"module": building, "textures": ["travertine", "lime_render", "cedar", "limestone_paving", "leaf_atlas", "shop_interior", "canvas"]},
+    "midrise": {"module": midrise, "textures": ["brick", "limestone_panel", "bronze_panel", "granite_base", "window_atlas", "shop_interior", "lime_render", "limestone_paving", "leaf_atlas"]},
     "tree": {"module": tree, "textures": ["bark", "leaf_atlas"]},
     "human": {"module": human, "textures": [], "animations": True},
-    "street": {"module": street, "textures": ["lime_render", "cedar", "limestone_paving", "leaf_atlas", "asphalt", "concrete_sidewalk", "cobble_fan", "granite_curb"]},
+    "street": {"module": street, "textures": ["bronze_panel", "limestone_panel", "lime_render", "cedar", "limestone_paving", "leaf_atlas", "asphalt", "concrete_sidewalk", "cobble_fan", "granite_curb"]},
 }
 
 log = logging.getLogger("factory")

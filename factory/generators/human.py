@@ -366,7 +366,142 @@ def assemble(B: Body, outfit: dict) -> tuple[Assembled, dict]:
 
     if outfit.get("hair", {}).get("ponytail"):
         _add_ponytail(A, B, outfit["hair"])
+    if outfit.get("hair", {}).get("locks"):
+        info["hair_locks"] = _add_hair_locks(A, B, outfit["hair"])
     return A, info
+
+
+def _add_hair_locks(A: Assembled, B: Body, spec: dict) -> int:
+    """Hair locks (art pass v0.2): tapered 'tent' ribbons laid over the hair shell along a combing
+    direction, so the hairline, crown and silhouette break up into strands instead of reading as a
+    cap. Each lock reuses the UVs of the shell under its root, so it shows the same painted strand
+    colour; locks are excluded from texture painting (region 'hair_lock'). Weighted to the head."""
+    ls = spec["locks"]
+    rng = np.random.default_rng(spec.get("seed", 11) + 101)
+    hair_f = [i for i, r in enumerate(A.face_region) if r == "hair"]
+    V = np.asarray(A.verts, float)
+    vn = np.zeros_like(V)
+    vuv: dict[int, list] = {}
+    for fi in hair_f:
+        f = A.faces[fi]
+        p = V[f]
+        n = np.cross(p[1] - p[0], p[2] - p[0])
+        if len(f) == 4:
+            n += np.cross(p[2] - p[0], p[3] - p[0])
+        vn[f] += n
+        for vi, uv in zip(f, A.uvs[fi]):
+            vuv.setdefault(vi, []).append(uv)
+    ids = np.array(sorted(vuv))
+    if not len(ids):
+        return 0
+    N = vn[ids] / np.maximum(np.linalg.norm(vn[ids], axis=1, keepdims=True), 1e-9)
+    P = V[ids]
+    c = (B.lm["eye_l"] + B.lm["eye_r"]) / 2
+    top = B.lm["head_top"]
+    O = np.array([0.0, c[1] + 0.02, c[2] + 0.01])          # head centre (MakeHuman: face towards -Y)
+    crown = np.array([0.0, top[1] + 0.035, top[2]])
+    tie = np.array([0.0, P[:, 1].max(), c[2] + spec.get("tie_h", 0.03)])
+    part_x = ls.get("part_x", 0.025)
+    count = ls.get("count", 160)
+    # roots: favour the visible hairline band and the crown, keep some everywhere
+    w = np.ones(len(ids))
+    w *= 0.6 + 0.8 * (P[:, 2] > c[2] + 0.04)
+    sel = rng.choice(len(ids), size=min(count, len(ids)), replace=False, p=w / w.sum())
+    # lock colour: sample the painted strands well inside the hair region (the shell edge fades to scalp)
+    uv_pool = np.nonzero(P[:, 2] > c[2] + 0.07)[0]
+    if not len(uv_pool):
+        uv_pool = np.arange(len(ids))
+    lo_len, hi_len = ls.get("length", [0.04, 0.07])
+    lo_w, hi_w = ls.get("width", [0.012, 0.02])
+    seg = ls.get("segments", 4)
+    lift = ls.get("lift", 0.003)
+    thick = ls.get("thick", 0.004)
+    floor_front = c[2] + ls.get("fringe_floor", 0.03)   # front locks stop above the brows
+    made = 0
+    for k in sel:
+        p0, n0 = P[k], N[k]
+        if ls.get("style", "radial") == "back":
+            target = tie
+            d = target - p0
+        else:
+            d = p0 - crown
+            d[0] += np.sign(p0[0] - part_x) * 0.02
+        d = d - n0 * np.dot(d, n0)
+        if np.linalg.norm(d) < 1e-6:
+            continue
+        d /= np.linalg.norm(d)
+        d = d + rng.normal(0, 0.12, 3)
+        d -= n0 * np.dot(d, n0)
+        d /= np.linalg.norm(d)
+        L = rng.uniform(lo_len, hi_len)
+        wd = rng.uniform(lo_w, hi_w)
+        pts, nrms = [], []
+        q = p0.copy()
+        for i in range(seg + 1):
+            sgm = i / seg
+            off = lift * (0.5 + math.sin(math.pi * min(sgm * 1.2, 1.0))) * (1 - 0.6 * sgm) + 0.0008
+            if i > 0:
+                q = q + d * (L / seg)
+                if ls.get("style", "radial") == "back":
+                    d2 = tie - q
+                    d = (d + 0.6 * d2 / max(np.linalg.norm(d2), 1e-6))
+                    d /= np.linalg.norm(d)
+            # snap onto the shell: inverse-distance blend of the 4 nearest shell vertices
+            dist = np.linalg.norm(P - q, axis=1)
+            nn = np.argpartition(dist, 4)[:4]
+            wgt = 1.0 / np.maximum(dist[nn], 1e-4)
+            wgt /= wgt.sum()
+            sp = (P[nn] * wgt[:, None]).sum(0)
+            sn = (N[nn] * wgt[:, None]).sum(0)
+            sn /= np.linalg.norm(sn)
+            q = sp
+            d = d - sn * np.dot(d, sn)
+            d /= max(np.linalg.norm(d), 1e-9)
+            pts.append(sp + sn * off)
+            nrms.append(sn)
+        pts = np.array(pts)
+        if ls.get("style", "radial") != "back" and pts[-1][1] < c[1] + 0.03 and pts[-1][2] < floor_front:
+            continue  # would hang into the face
+        rings = []
+        for i in range(seg + 1):
+            sgm = i / seg
+            t = pts[min(i + 1, seg)] - pts[max(i - 1, 0)]
+            t /= np.linalg.norm(t)
+            side = np.cross(nrms[i], t)
+            side /= np.linalg.norm(side)
+            ww = wd * 0.5 * (1 - 0.75 * sgm) * (0.75 if i == 0 else 1.0)
+            tt = thick * (1 - 0.6 * sgm)
+            ring = []
+            for pt in (pts[i] - side * ww, pts[i] + nrms[i] * tt, pts[i] + side * ww):
+                ring.append(len(A.verts))
+                A.verts.append(pt)
+                A.vsrc.append(-1)
+                A.extra_weights[ring[-1]] = {"head": 1.0} if pt[2] > c[2] - 0.06 else {"head": 0.6, "neck_01": 0.4}
+            rings.append(ring)
+        uv0 = np.mean(vuv[ids[uv_pool[int(rng.integers(0, len(uv_pool)))]]], axis=0)
+        for i in range(seg):
+            for a, b in ((0, 1), (1, 2)):
+                f = [rings[i][a], rings[i + 1][a], rings[i + 1][b], rings[i][b]]
+                du = 0.0015 * (a - 0.5)
+                uv = [(uv0[0] + du, uv0[1] + 0.004 * i), (uv0[0] + du, uv0[1] + 0.004 * (i + 1)),
+                      (uv0[0] + du + 0.0015, uv0[1] + 0.004 * (i + 1)), (uv0[0] + du + 0.0015, uv0[1] + 0.004 * i)]
+                # outward winding: normal should point away from the head
+                fp = np.asarray([A.verts[j] for j in f])
+                fn = np.cross(fp[1] - fp[0], fp[2] - fp[0])
+                if np.dot(fn, nrms[i]) < 0:
+                    f, uv = f[::-1], uv[::-1]
+                A.faces.append(f)
+                A.uvs.append(uv)
+                A.face_region.append("hair_lock")
+        tip_f = rings[-1]
+        fp = np.asarray([A.verts[j] for j in tip_f])
+        fn = np.cross(fp[1] - fp[0], fp[2] - fp[0])
+        tf = tip_f if np.dot(fn, pts[-1] - pts[-2]) > 0 else tip_f[::-1]
+        A.faces.append(list(tf))
+        A.uvs.append([tuple(uv0)] * 3)
+        A.face_region.append("hair_lock")
+        made += 1
+    return made
 
 
 def _radial_fit(B: Body, fit: dict):
@@ -586,12 +721,14 @@ def _add_ponytail(A: Assembled, B: Body, spec):
     r0, r1 = spec.get("pony_r", 0.03), 0.006
     rings = []
     u0, v0, u1, v1 = 0.012, 0.865, 0.19, 0.99   # free atlas area (top-left)
+    centers = []
     for i in range(seg + 1):
         s = i / seg
         ang = math.radians(25 + 55 * s)        # leaves the head backwards, falls down
         ctr = root + np.array([0.0, L * 0.55 * math.sin(ang) * s, -L * s * math.cos(math.radians(10 + 25 * s))])
         ctr[1] += 0.03 * s
         r = r0 * (1 - s) ** 0.7 + r1 * s + (0.008 if i == 0 else 0) + 0.01 * math.sin(math.pi * min(s * 1.6, 1))
+        centers.append((ctr.copy(), r, 1.0 - 0.5 * smoothstep(0.3, 1.0, s)))
         ring = []
         for k in range(sides):
             a = 2 * math.pi * k / sides
@@ -620,6 +757,66 @@ def _add_ponytail(A: Assembled, B: Body, spec):
         A.faces.append([rings[-1][(k + 1) % sides], rings[-1][k], tip][::-1])
         A.uvs.append([(u0 + 0.01, v0 + 0.01)] * 3)
         A.face_region.append("ponytail")
+    if spec.get("pony_strands", 0):
+        _ponytail_strands(A, centers, spec, (u0, v0, u1, v1))
+
+
+def _ponytail_strands(A: Assembled, centers, spec, uvbox):
+    """Art pass v0.2: wrap the ponytail core in tapered strand ribbons with varied length and spread,
+    so it reads as gathered hair rather than a smooth cone. Same atlas box as the core."""
+    rng = np.random.default_rng(spec.get("seed", 7) + 202)
+    u0, v0, u1, v1 = uvbox
+    n = spec["pony_strands"]
+    C = np.array([c for c, _, _ in centers])
+    for j in range(n):
+        a = rng.uniform(0, 2 * math.pi)
+        rf = rng.uniform(0.75, 1.25)
+        ln = rng.uniform(0.7, 1.05)
+        wd = rng.uniform(0.010, 0.018)
+        spread = rng.uniform(0.0, 0.012)
+        pts, outs = [], []
+        m = len(centers)
+        for i in range(m):
+            s = i / (m - 1) * ln
+            fi = s * (m - 1)
+            i0 = min(int(fi), m - 2)
+            t = fi - i0
+            ctr = C[i0] * (1 - t) + C[i0 + 1] * t
+            r = centers[i0][1] * (1 - t) + centers[i0 + 1][1] * t
+            aa = a + 0.6 * s * rng.normal(0, 0.3)
+            o = np.array([math.cos(aa), 0.6 * math.sin(aa), 0.8 * math.sin(aa)])
+            o /= np.linalg.norm(o)
+            pts.append(ctr + o * (r * rf + spread * s * s))
+            outs.append(o)
+        rings = []
+        for i, (p, o) in enumerate(zip(pts, outs)):
+            sgm = i / (len(pts) - 1)
+            tng = pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]
+            tng /= np.linalg.norm(tng)
+            side = np.cross(o, tng)
+            side /= np.linalg.norm(side)
+            ww = wd * 0.5 * (1 - 0.8 * sgm)
+            ring = []
+            for q in (p - side * ww, p + o * 0.003 * (1 - sgm), p + side * ww):
+                ring.append(len(A.verts))
+                A.verts.append(q)
+                A.vsrc.append(-1)
+                wh = centers[min(int(sgm * (len(centers) - 1)), len(centers) - 1)][2]
+                A.extra_weights[ring[-1]] = {"head": wh, "neck_01": 1 - wh}
+            rings.append(ring)
+        uc = rng.uniform(u0 + 0.02, u1 - 0.02)
+        for i in range(len(rings) - 1):
+            for a_, b_ in ((0, 1), (1, 2)):
+                f = [rings[i][a_], rings[i + 1][a_], rings[i + 1][b_], rings[i][b_]]
+                vv0, vv1 = v1 - (v1 - v0) * i / (len(rings) - 1), v1 - (v1 - v0) * (i + 1) / (len(rings) - 1)
+                uv = [(uc, vv0), (uc, vv1), (uc + 0.01, vv1), (uc + 0.01, vv0)]
+                fp = np.asarray([A.verts[k] for k in f])
+                fn = np.cross(fp[1] - fp[0], fp[2] - fp[0])
+                if np.dot(fn, outs[i]) < 0:
+                    f, uv = f[::-1], uv[::-1]
+                A.faces.append(f)
+                A.uvs.append(uv)
+                A.face_region.append("hair_lock")
 
 
 # ------------------------------------------------------------------ Blender objects
@@ -772,7 +969,7 @@ def _detail_group(obj, B: Body, A: Assembled):
     for f, r in zip(A.faces, A.face_region):
         if r.endswith("_lip"):
             edge.update(f)
-    hair = {v for f, r in zip(A.faces, A.face_region) if r in ("hair", "ponytail") for v in f}
+    hair = {v for f, r in zip(A.faces, A.face_region) if r in ("hair", "ponytail", "hair_lock") for v in f}
     c = (B.lm["eye_l"] + B.lm["eye_r"]) / 2
     for vi, src in enumerate(A.vsrc):
         if src < 0:

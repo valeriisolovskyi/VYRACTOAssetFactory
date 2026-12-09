@@ -1,0 +1,58 @@
+{
+  "id": "bld.d02.midrise_b",
+  "name": "Manhattan mid-rise B (limestone)",
+  "category": "building/residential",
+  "district": "D02",
+  "version": "0.2.0",
+  "generator": "midrise",
+  "seed": 23,
+  "file_stem": "bld_d02_midrise_b",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "width_m": 20.0,
+    "depth_m": 16.0,
+    "ground_floor_m": 5.4,
+    "mezzanine_m": 4.2,
+    "shaft_floors": 8,
+    "floor_m": 3.3,
+    "crown_floors": 2,
+    "crown_floor_m": 3.6,
+    "crown_setback_m": 2.6,
+    "bays_front": 5,
+    "bays_side": 4,
+    "shaft_material": "limestone_panel",
+    "lot_line_side": "right",
+    "lobby_bay": 1
+  },
+  "budget_class": "hero_building",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "source": {
+    "type": "procedural",
+    "origin": "factory/generators/midrise.py (this repository)"
+  },
+  "license": {
+    "spdx": "LicenseRef-VYRACTO-Proprietary",
+    "attribution": null,
+    "third_party": []
+  },
+  "engine": {
+    "suggested_id": "building.d02.midrise_b",
+    "replaces": null,
+    "notes": "City Engine builds buildings in code today; loading a building GLB needs an engine integration task."
+  },
+  "bake_ao": {
+    "px": [
+      2048,
+      1024
+    ],
+    "samples": 96,
+    "distance_m": 2.0
+  },
+  "texture_max_px": 2048,
+  "normal_max_px": 1024,
+  "description": "Variant of the Manhattan mid-rise generator: all-limestone shaft, narrower 5-bay front, 8 storeys, lot-line wall on the right. Original design."
+}

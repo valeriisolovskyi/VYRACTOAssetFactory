@@ -26,12 +26,15 @@ def materials(tex: dict) -> dict:
         "asphalt": M("vyr_asphalt", tex=tex["asphalt"], tile_m=4.0, rough=0.88),
         "marking": M("vyr_road_marking", color=(0.86, 0.85, 0.80, 1), rough=0.6),
         "bronze": M("vyr_bronze", color=(0.17, 0.13, 0.10, 1), rough=0.32, metal=1.0),
-        "soil": M("vyr_mulch", color=(0.16, 0.12, 0.09, 1), rough=0.95),
-        "concrete": M("vyr_precast_concrete", tex=tex["lime_render"], color=(0.86, 0.85, 0.83, 1), tile_m=2.0, rough=0.8),
+        "soil": M("vyr_mulch", color=(0.05, 0.038, 0.028, 1), rough=0.95),
+        "concrete": M("vyr_precast_concrete", tex=tex["limestone_panel"], color=(0.86, 0.86, 0.85, 1), tile_m=3.0, rough=0.8),
         "cedar": M("vyr_cedar", tex=tex["cedar"], tile_m=1.92, rough=0.55),
+        "powder": M("vyr_powdercoat_bronze", tex=tex["bronze_panel"], color=(0.42, 0.44, 0.5, 1), tile_m=1.0, rough=0.45, metal=0.9),
+        "alu": M("vyr_cast_aluminium_graphite", color=(0.085, 0.087, 0.09, 1), rough=0.48, metal=0.7),
+        "steel": M("vyr_stainless", color=(0.62, 0.62, 0.62, 1), rough=0.22, metal=1.0),
         "glow": M("vyr_lamp_diffuser", color=(1.0, 0.95, 0.85, 1), rough=0.4, emissive=(1.0, 0.82, 0.6), emissive_strength=3.0),
-        "liner": M("vyr_bin_liner", color=(0.05, 0.05, 0.05, 1), rough=0.6),
-        "leaf": M("vyr_leaf", tex=tex["leaf_atlas"], tile_m=1.0, rough=0.55, alpha_clip=True, double_sided=True),
+        "liner": M("vyr_bin_liner", color=(0.02, 0.02, 0.02, 1), rough=0.95),
+        "leaf": M("vyr_leaf", tex=tex["leaf_atlas"], tile_m=1.0, rough=0.85, alpha_clip=True, double_sided=True),
     }
 
 
@@ -121,77 +124,127 @@ def street_section(mb: MeshBuilder, p: dict, rng, detail: bool):
     return {"tree_pits": [[x, (ypit0 + ypit1) / 2] for x in pits], "curb_y": yg, "frontage_y": yb, "sidewalk_top_m": h}
 
 
-# ------------------------------------------------------------------ props
+# ------------------------------------------------------------------ props (art pass v0.2)
+# v0.1 props were sharp boxes and straight cylinders (56-204 triangles). These are rebuilt from
+# turned profiles, chamfered castings and rounded timber sections so edges catch light and the
+# silhouettes read as manufactured street furniture. Budget: street_prop LOD0 <= 1500 tris.
+
+from . import kit  # noqa: E402
+
 
 def bench(mb, p, rng, detail):
+    """Backed bench: three cast-aluminium frames, rounded hardwood slats, tubular armrests."""
     w = p.get("width_m", 2.0)
-    for sx in (-w / 2 + 0.25, w / 2 - 0.25):  # precast concrete plinths
-        mb.box((sx - 0.09, -0.24, 0), (sx + 0.09, 0.24, 0.40), "concrete")
-    n = 5
-    for k in range(n):  # seat slats
-        y = -0.25 + k * 0.105
-        mb.box((-w / 2, y, 0.40), (w / 2, y + 0.085, 0.44), "cedar")
-    for k in range(3):  # backrest slats (kept in LOD1: silhouette)
-        z = 0.55 + k * 0.12
-        y = 0.24 + (z - 0.5) * 0.18
-        mb.box((-w / 2 + 0.05, y, z), (w / 2 - 0.05, y + 0.035, z + 0.085), "cedar", skip=() if detail else ("-x", "+x"))
-    if detail:
-        for sx in (-w / 2 + 0.25, w / 2 - 0.25):
-            mb.box((sx - 0.02, 0.2, 0.4), (sx + 0.02, 0.26, 0.9), "bronze")
-            mb.box((sx - 0.02, -0.24, 0.44), (sx + 0.02, 0.24, 0.46), "bronze")
+    seat_h, depth = 0.45, 0.52
+    back_tilt = math.radians(16)
+    frame_xs = (-w / 2 + 0.12, 0.0, w / 2 - 0.12) if detail else (-w / 2 + 0.12, w / 2 - 0.12)
+    t = 0.045
+    # side frame silhouette (y forward = -Y is the sitting side, z up): foot, leg, seat arm, back post
+    prof = [(-0.30, 0.0), (-0.18, 0.0), (-0.16, 0.06), (0.04, 0.06), (0.06, 0.0), (0.24, 0.0), (0.22, 0.05),
+            (0.12, 0.38), (0.24, 0.42), (0.24 + 0.46 * math.sin(back_tilt), 0.42 + 0.46 * math.cos(back_tilt)),
+            (0.20 + 0.46 * math.sin(back_tilt), 0.42 + 0.46 * math.cos(back_tilt)), (0.20, 0.44), (-0.26, seat_h - 0.05),
+            (-0.28, seat_h - 0.09), (-0.24, 0.10)]
+    prof = [(y, z) for (y, z) in prof]
+    for fx in frame_xs:
+        kit.extrude_x(mb, prof[::-1], fx - t / 2, fx + t / 2, "alu", smooth=False)
+    # seat slats: 5 rounded hardwood sections
+    n_seat = 5
+    for k in range(n_seat):
+        y = -0.27 + k * (depth - 0.04) / (n_seat - 1) * 0.92
+        z = seat_h - 0.02 - 0.012 * k
+        kit.extrude_x(mb, kit.rounded_rect(0.085, 0.034, 0.012, seg=2 if detail else 1, cy=y, cz=z)[::-1], -w / 2, w / 2, "cedar")
+    # back slats: 3 sections tilted with the back post
+    for k in range(4):
+        d = 0.08 + k * 0.105
+        y = 0.22 + d * math.sin(back_tilt) + 0.03
+        z = 0.44 + d * math.cos(back_tilt)
+        pr = kit.rounded_rect(0.034, 0.095, 0.012, seg=2 if detail else 1)
+        ca, sa = math.cos(-back_tilt), math.sin(-back_tilt)
+        pr = [(y + py * ca - pz * sa, z + py * sa + pz * ca) for (py, pz) in pr]
+        kit.extrude_x(mb, pr[::-1], -w / 2 + 0.04, w / 2 - 0.04, "cedar")
+    if detail:  # tubular armrests on the end frames
+        for fx in (frame_xs[0], frame_xs[-1]):
+            kit.tube(mb, [(fx, -0.28, seat_h + 0.18), (fx, -0.1, seat_h + 0.21), (fx, 0.12, seat_h + 0.2), (fx, 0.22, seat_h + 0.02)], 0.018, 8, "alu", cap_start=True)
+            kit.tube(mb, [(fx, -0.27, seat_h - 0.06), (fx, -0.28, seat_h + 0.18)], 0.016, 8, "alu", cap_end=False)
 
 
 def lamp(mb, p, rng, detail):
-    h = p.get("height_m", 5.2)
+    """Contemporary street light: turned cast base with access door, tapered pole, swept mast arm
+    and a slim LED luminaire with a lit diffuser."""
+    h = p.get("height_m", 6.0)
+    arm = p.get("arm_m", 1.3)
     sides = 16 if detail else 8
-    mb.cylinder((0, 0, 0), 0.03, 0.17, 0.17, sides, "bronze")            # base plate
-    mb.cylinder((0, 0, 0.03), 0.35, 0.11, 0.09, sides, "bronze")         # base sleeve
-    mb.cylinder((0, 0, 0.38), h - 0.38, 0.065, 0.045, sides, "bronze")   # tapered pole
-    arm = p.get("arm_m", 0.9)
-    mb.box((-0.03, -arm, h - 0.1), (0.03, 0.0, h - 0.04), "bronze")
-    mb.box((-0.14, -arm - 0.5, h - 0.16), (0.14, -arm + 0.05, h - 0.02), "bronze", skip=("-z",))
-    mb.poly([(-0.12, -arm - 0.48, h - 0.161), (0.12, -arm - 0.48, h - 0.161), (0.12, -arm + 0.03, h - 0.161), (-0.12, -arm + 0.03, h - 0.161)], "glow", normal=(0, 0, -1))
+    base = [(0.19, 0.0), (0.19, 0.035), (0.165, 0.055), (0.15, 0.09), (0.135, 0.42), (0.125, 0.5), (0.112, 0.53),
+            (0.112, 0.56), (0.095, 0.6)]
+    kit.lathe(mb, base, sides, "powder", hard=(1, 2, 6, 7), cap_top=False)
+    kit.lathe(mb, [(0.095, 0.6), (0.082, 0.62), (0.058, h - 0.25), (0.052, h - 0.1), (0.04, h - 0.04), (0.0, h)], sides, "powder", hard=(1,))
+    if detail:  # access door on the base
+        mb.poly([(-0.045, -0.142, 0.18), (0.045, -0.142, 0.18), (0.045, -0.132, 0.36), (-0.045, -0.132, 0.36)], "alu", normal=(0, -1, 0.1))
+        kit.lathe(mb, [(0.065, 2.6), (0.07, 2.62), (0.07, 2.68), (0.062, 2.7)], sides, "alu", cap_top=False, hard=(1, 2))  # banner collar
+    # swept arm: rises from the pole and curves out to horizontal
+    pts = []
+    for k in range(9 if detail else 5):
+        a = k / (8 if detail else 4) * math.pi / 2
+        pts.append((0.0, -(1 - math.cos(a)) * 0.55, h - 0.55 + math.sin(a) * 0.5))
+    pts.append((0.0, -arm, h - 0.05))
+    kit.tube(mb, pts, 0.032, 10 if detail else 6, "powder")
+    # luminaire: flattened lozenge housing with chamfered edges, diffuser underneath
+    hy0, hy1 = -arm - 0.62, -arm + 0.06
+    kit.chamfer_box(mb, (-0.13, hy0, h - 0.13), (0.13, hy1, h - 0.03), 0.03 if detail else 0.0, "powder")
+    mb.poly([(-0.105, hy0 + 0.05, h - 0.132), (0.105, hy0 + 0.05, h - 0.132), (0.105, hy1 - 0.08, h - 0.132), (-0.105, hy1 - 0.08, h - 0.132)], "glow", normal=(0, 0, -1))
+    if detail:
+        kit.chamfer_box(mb, (-0.03, hy0 + 0.12, h - 0.03), (0.03, hy1 - 0.15, h), 0.01, "powder", skip_bottom=True)  # cooling fin
 
 
 def bollard(mb, p, rng, detail):
-    sides = 16 if detail else 8
-    mb.cylinder((0, 0, 0), 0.82, 0.1, 0.1, sides, "bronze", caps=False)
-    mb.cylinder((0, 0, 0.82), 0.06, 0.1, 0.07, sides, "bronze")
+    """Cast security bollard: footed base ring, slightly tapered body, recessed reflective band,
+    chamfered domed cap."""
+    sides = 20 if detail else 10
+    prof = [(0.125, 0.0), (0.125, 0.025), (0.112, 0.045), (0.105, 0.06), (0.1, 0.66), (0.094, 0.665), (0.094, 0.705),
+            (0.1, 0.71), (0.098, 0.85), (0.09, 0.87), (0.07, 0.9), (0.04, 0.913), (0.0, 0.917)]
+    kit.lathe(mb, prof, sides, "powder", hard=(1, 2, 4, 5, 6, 7, 8))
     if detail:
-        mb.cylinder((0, 0, 0.7), 0.04, 0.102, 0.102, sides, "glow", caps=False)
+        kit.lathe(mb, [(0.0945, 0.67), (0.0945, 0.70)], sides, "steel", cap_top=False)
 
 
 def litter_bin(mb, p, rng, detail):
-    r, h = 0.27, 0.92
-    n = 18 if detail else 10
-    mb.cylinder((0, 0, 0.05), h - 0.1, r - 0.03, r - 0.03, 12, "liner", caps=False)
+    """Steel litter bin: rolled base ring, vertical flat-bar cage, dark liner, hooded domed lid."""
+    r, h = 0.27, 0.86
+    sides = 20 if detail else 10
+    kit.lathe(mb, [(r + 0.02, 0.0), (r + 0.02, 0.06), (r + 0.005, 0.08), (r, 0.085)], sides, "powder", hard=(1, 2), cap_top=False)
+    kit.lathe(mb, [(r - 0.02, 0.07), (r - 0.02, h - 0.03)], 12 if detail else 8, "liner", cap_top=False)
+    n = 28 if detail else 14
+    bw, bt = 0.022, 0.008
     for k in range(n):
         a = 2 * math.pi * k / n
         c, s = math.cos(a), math.sin(a)
-        t = np.array([-s, c, 0.0])
-        ctr = np.array([c * r, s * r, 0.0])
-        w = 2 * math.pi * r / n * 0.38
-        pts = lambda z, d: [ctr - t * w + np.array([c, s, 0]) * d + [0, 0, z], ctr + t * w + np.array([c, s, 0]) * d + [0, 0, z]]
-        a0, a1 = pts(0.06, 0.0)
-        b0, b1 = pts(h - 0.06, 0.0)
-        mb.poly([a0, a1, b1, b0], "cedar", normal=(c, s, 0), uv=[(0, 0), (0.08, 0), (0.08, 0.9), (0, 0.9)])
-    for z in (0.0, h - 0.07):
-        mb.cylinder((0, 0, z), 0.07, r + 0.012, r + 0.012, 18 if detail else 10, "bronze")
+        rad, tan = np.array([c, s, 0.0]), np.array([-s, c, 0.0])
+        o = rad * r
+        for (z0, z1) in ((0.085, h - 0.05),):
+            corners = [o - tan * bw / 2, o + tan * bw / 2, o + tan * bw / 2 + rad * bt, o - tan * bw / 2 + rad * bt]
+            # outer face, two sides (inner face hidden by the liner)
+            q = [(corners[3], corners[2]), (corners[2], corners[1]), (corners[0], corners[3])]
+            nrm = [rad, tan, -tan]
+            for (pa, pb), nn in zip(q, nrm):
+                mb.poly([pa + [0, 0, z0], pb + [0, 0, z0], pb + [0, 0, z1], pa + [0, 0, z1]], "powder", normal=nn)
+    for z in (0.3, h - 0.2):  # stiffening hoops
+        kit.lathe(mb, [(r + 0.012, z), (r + 0.016, z + 0.012), (r + 0.016, z + 0.03), (r + 0.012, z + 0.042)], sides, "powder", cap_top=False, hard=(1, 2))
+    lid = [(r + 0.025, h - 0.06), (r + 0.03, h - 0.04), (r + 0.03, h), (r + 0.01, h + 0.04), (r - 0.06, h + 0.09), (0.12, h + 0.12), (0.0, h + 0.13)]
+    kit.lathe(mb, lid, sides, "powder", hard=(1, 2), cap_bottom=True)
 
 
 def planter(mb, p, rng, detail):
+    """Precast concrete planter with chamfered arrises and a drip rim, soil, and a dense clipped
+    shrub (many small leaf clusters on a dome instead of a few large crossed cards)."""
     w, h = p.get("width_m", 1.2), p.get("height_m", 0.55)
-    t = 0.08
-    mb.box((-w / 2, -w / 2, 0), (w / 2, w / 2, h), "concrete", skip=("+z",))
-    for (a, b, c, d) in ((-w / 2, w / 2, -w / 2, -w / 2 + t), (-w / 2, w / 2, w / 2 - t, w / 2), (-w / 2, -w / 2 + t, -w / 2, w / 2), (w / 2 - t, w / 2, -w / 2, w / 2)):
-        mb.poly([(a, c, h), (b, c, h), (b, d, h), (a, d, h)], "concrete", normal=(0, 0, 1))
-    mb.poly([(-w / 2 + t, -w / 2 + t, h - 0.06), (w / 2 - t, -w / 2 + t, h - 0.06), (w / 2 - t, w / 2 - t, h - 0.06), (-w / 2 + t, w / 2 - t, h - 0.06)], "soil", normal=(0, 0, 1))
-    for (a, b, c, d, n) in ((-w / 2 + t, w / 2 - t, -w / 2 + t, -w / 2 + t, (0, 1, 0)), (-w / 2 + t, w / 2 - t, w / 2 - t, w / 2 - t, (0, -1, 0))):
-        mb.poly([(a, c, h - 0.06), (b, d, h - 0.06), (b, d, h), (a, c, h)], "concrete", normal=n)
-    for (a, b, n) in ((-w / 2 + t, -w / 2 + t, (1, 0, 0)), (w / 2 - t, w / 2 - t, (-1, 0, 0))):
-        mb.poly([(a, -w / 2 + t, h - 0.06), (b, w / 2 - t, h - 0.06), (b, w / 2 - t, h), (a, -w / 2 + t, h)], "concrete", normal=n)
+    t = 0.07
+    kit.chamfer_box(mb, (-w / 2 + 0.02, -w / 2 + 0.02, 0.0), (w / 2 - 0.02, w / 2 - 0.02, h - 0.06), 0.02, "concrete", skip_bottom=True)
+    for (a0, a1, b0, b1) in ((-w / 2, w / 2, -w / 2, -w / 2 + t), (-w / 2, w / 2, w / 2 - t, w / 2),
+                             (-w / 2, -w / 2 + t, -w / 2 + t, w / 2 - t), (w / 2 - t, w / 2, -w / 2 + t, w / 2 - t)):
+        kit.chamfer_box(mb, (a0, b0, h - 0.08), (a1, b1, h), 0.016, "concrete")
+    mb.poly([(-w / 2 + t, -w / 2 + t, h - 0.05), (w / 2 - t, -w / 2 + t, h - 0.05), (w / 2 - t, w / 2 - t, h - 0.05), (-w / 2 + t, w / 2 - t, h - 0.05)], "soil", normal=(0, 0, 1))
     if p.get("shrub", True):
-        shrub(mb, (0, 0, h - 0.06), w * 0.42, p.get("shrub_m", 0.9), rng, cards=14 if detail else 6)
+        kit.clipped_shrub(mb, (0, 0, h - 0.06), w * 0.42, p.get("shrub_m", 0.75), rng, cards=160 if detail else 40)
 
 
 KINDS = {"street_section": street_section, "bench": bench, "lamp": lamp, "bollard": bollard, "bin": litter_bin, "planter": planter}

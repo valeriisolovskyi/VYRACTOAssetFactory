@@ -1,9 +1,9 @@
 {
   "id": "prop.d02.bench_a",
-  "name": "Cedar and precast bench",
+  "name": "Backed park bench",
   "category": "street_prop/bench",
   "district": "D02",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "generator": "street",
   "seed": 11,
   "file_stem": "prop_d02_bench_a",
@@ -33,5 +33,6 @@
     "suggested_id": "prop.bench",
     "replaces": "prop.bench (temporary placeholder)",
     "notes": ""
-  }
+  },
+  "description": "Three cast-aluminium frames, rounded hardwood slats, tubular armrests."
 }

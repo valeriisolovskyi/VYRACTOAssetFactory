@@ -3,7 +3,7 @@
   "name": "Casual man C (burgundy tee, dark jeans)",
   "category": "character/npc",
   "district": "any",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "generator": "human",
   "seed": 103,
   "file_stem": "npc_man_casual_c",
@@ -128,12 +128,32 @@
         ]
       },
       "hair": {
-        "thick": 0.008,
+        "thick": 0.011,
         "front": 0.085,
-        "smooth": 6
+        "smooth": 6,
+        "locks": {
+          "count": 150,
+          "length": [
+            0.03,
+            0.05
+          ],
+          "width": [
+            0.012,
+            0.02
+          ],
+          "lift": 0.002,
+          "thick": 0.003,
+          "segments": 3,
+          "fringe_floor": 0.06
+        }
       }
     },
-    "texture_px": 2048
+    "texture_px": 2048,
+    "lod_tris": {
+      "0": 17500,
+      "1": 5500,
+      "2": 1800
+    }
   },
   "budget_class": "character",
   "pivot": "base_centre",

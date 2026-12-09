@@ -428,7 +428,8 @@ def paint(A, B, spec: dict, seed: int, n: int, out_dir: Path, name: str) -> dict
     regions = sorted(set(A.face_region))
     rid = [regions.index(r) for r in A.face_region]
     verts = np.asarray(A.verts, float)
-    pos, nrm, reg = rasterise(verts, A.faces, A.uvs, rid, n)
+    keep = [i for i, r in enumerate(A.face_region) if r != "hair_lock"]  # locks reuse shell UVs; paint the shell only
+    pos, nrm, reg = rasterise(verts, [A.faces[i] for i in keep], [A.uvs[i] for i in keep], [rid[i] for i in keep], n)
     P = Painter(n, pos, nrm, reg, regions, B, seed)
     male = spec.get("male", True)
     P.skin(spec, male)

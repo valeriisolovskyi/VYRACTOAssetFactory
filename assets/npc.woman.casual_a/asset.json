@@ -3,7 +3,7 @@
   "name": "Casual woman A (striped tank, black jeans, ponytail)",
   "category": "character/npc",
   "district": "any",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "generator": "human",
   "seed": 201,
   "file_stem": "npc_woman_casual_a",
@@ -111,14 +111,36 @@
         ]
       },
       "hair": {
-        "thick": 0.014,
+        "thick": 0.016,
         "front": 0.06,
         "ear": -0.01,
         "smooth": 6,
-        "ponytail": true
+        "ponytail": true,
+        "locks": {
+          "count": 150,
+          "style": "back",
+          "length": [
+            0.06,
+            0.1
+          ],
+          "width": [
+            0.012,
+            0.02
+          ],
+          "lift": 0.0018,
+          "thick": 0.003,
+          "segments": 4
+        },
+        "top_extra": 0.006,
+        "pony_strands": 40
       }
     },
-    "texture_px": 2048
+    "texture_px": 2048,
+    "lod_tris": {
+      "0": 17500,
+      "1": 5500,
+      "2": 1800
+    }
   },
   "budget_class": "character",
   "pivot": "base_centre",
