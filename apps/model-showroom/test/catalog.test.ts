@@ -101,6 +101,40 @@ describe('asset paths', () => {
     expect(checkPackagePath(path, ['.glb'])).toMatch(msg);
   });
 
+  // Encoded separators, NUL and nested encodings must not survive inside a decoded segment.
+  it.each([
+    ['assets/%2e%2e%2fsecret.glb', /separator or NUL/],
+    ['assets/%2e%2e%5csecret.glb', /separator or NUL/],
+    ['assets/%2Fsecret.glb', /separator or NUL/],
+    ['assets/%2fsecret.glb', /separator or NUL/],
+    ['assets/%5Csecret.glb', /separator or NUL/],
+    ['assets/%5csecret.glb', /separator or NUL/],
+    ['assets/a%00.glb', /separator or NUL/],
+    ['assets/%2E%2e%2F%2e%2E%2Fsecret.glb', /separator or NUL/],
+    ['assets/%252e%252e/secret.glb', /nested percent-encoding/],
+    ['assets/%252F/secret.glb', /nested percent-encoding/],
+    ['assets/%255c..%255csecret.glb', /nested percent-encoding/],
+    ['assets/%25%32%65%25%32%65/secret.glb', /nested percent-encoding/],
+    ['assets/%2E/x.glb', /"\.\."/],
+    ['assets/%e/x.glb', /percent-encoding/],
+    ['assets/%zz/x.glb', /percent-encoding/],
+    ['assets/x.glb%', /percent-encoding/],
+  ])('rejects encoded traversal %s', (path, msg) => {
+    expect(checkPackagePath(path, ['.glb'])).toMatch(msg);
+    // and the parser never turns it into an asset
+    expect(parseCatalog(catalogOf(entry({ lods: [{ lod: 0, url: path }] })), CATALOG_URL).assets).toEqual([]);
+  });
+
+  it('keeps legitimate percent-encoded file names (spaces, Unicode, a literal percent sign)', () => {
+    for (const path of ['assets/tree%20a/leaf%20atlas.glb', 'assets/%C3%A1rbol/%E6%9C%A8_LOD0.glb', 'assets/a/100%25_LOD0.glb', 'assets/a/%7Etilde.glb']) {
+      expect(checkPackagePath(path, ['.glb'])).toBeNull();
+    }
+    expect(resolvePackageUrl('assets/tree%20a/leaf%20atlas.glb', CATALOG_URL)).toBe('http://localhost:5180/runtime/assets/tree%20a/leaf%20atlas.glb');
+    expect(resolvePackageUrl('assets/%C3%A1rbol/%E6%9C%A8_LOD0.glb', CATALOG_URL)).toBe('http://localhost:5180/runtime/assets/%C3%A1rbol/%E6%9C%A8_LOD0.glb');
+    const c = parseCatalog(catalogOf(entry({ lods: [{ lod: 0, url: 'assets/%C3%A1rbol/%E6%9C%A8_LOD0.glb' }] })), CATALOG_URL);
+    expect(c.assets[0]?.glbUrl).toBe('http://localhost:5180/runtime/assets/%C3%A1rbol/%E6%9C%A8_LOD0.glb');
+  });
+
   it('accepts package-relative GLB paths', () => {
     expect(checkPackagePath('assets/a.b/a_LOD0.0123456789.glb', ['.glb'])).toBeNull();
   });
