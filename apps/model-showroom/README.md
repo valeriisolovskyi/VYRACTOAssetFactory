@@ -28,6 +28,25 @@ node tools/browser-smoke.mjs --url http://localhost:5180/ --out smoke-shots \
      [--local-glb path/to/animated.glb] [--broken-catalog runtime/catalog-broken.json]
 ```
 
+## Static demo bundle
+
+`tools/build-demo.mjs` makes a folder you can run on any machine with a static web server (no
+Node install needed to view it). It holds the production build and a copy of a runtime package,
+plus, optionally, GLBs that haven't been packaged yet:
+
+```bash
+# from the repo root
+npm run showroom:demo -- --out ../showroom-demo --runtime /path/to/runtime \
+  --extra npc.man.casual_a=/path/to/npc_man_casual_a_LOD0.glb   # repeat --extra per GLB
+cd ../showroom-demo && python -m http.server 8000                # open http://localhost:8000
+```
+
+An extra entry copies only what the asset's recipe (`assets/<id>/asset.json`, if it exists) and
+the GLB itself record: name, category, licence, triangles, textures, animation clips and file
+size. It has **no validation and no art review record**, so the showroom shows both as "not
+recorded". It's a viewing aid. The real catalog entry still comes from `tools/package.mjs`. Don't
+commit the generated folder.
+
 ## How it finds assets
 
 The showroom has no list of assets of its own. It reads the catalog that the factory already writes:
