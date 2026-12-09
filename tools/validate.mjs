@@ -168,8 +168,13 @@ export async function validateAsset(id) {
   let reproducible = null;
   try {
     const rp = JSON.parse(await readFile(join(ROOT, 'work', id, 'repro.json'), 'utf8'));
-    reproducible = rp.identical;
-    add(null, 'export.reproducible', rp.identical, `rebuild ${rp.identical ? 'byte-identical' : 'differs'} (${rp.checked_at})`);
+    const build = JSON.parse(await readFile(join(ROOT, 'work', id, 'build.json'), 'utf8'));
+    const current = Object.entries(rp.lods).every(([l, r]) => build.lods[l]?.sha256 === r.reference);
+    if (!current) add(null, 'export.reproducible', false, `repro.json is from an earlier build (${rp.checked_at}): rerun factory/veg.py repro`, 'warning');
+    else {
+      reproducible = rp.identical;
+      add(null, 'export.reproducible', rp.identical, `rebuild ${rp.identical ? 'byte-identical' : 'differs'} (${rp.checked_at})`);
+    }
   } catch { if (recipe.vegetation) add(null, 'export.reproducible', false, 'not checked yet: run factory/veg.py repro', 'warning'); }
   const errors = checks.filter((c) => c.status === 'error').length;
   const warnings = checks.filter((c) => c.status === 'warning').length;

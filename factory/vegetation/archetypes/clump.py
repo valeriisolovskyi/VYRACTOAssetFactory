@@ -49,16 +49,27 @@ def build(recipe: dict, tex: dict, lod_cfg: dict, seed: int):
     b = p.get("blades")
     if b:
         sprites = atlas.of_kind("blade")
+        n0 = max(3, int(b.get("count", 60) * knobs.get("leaf_density", 1.0)))
         n = max(3, int(b.get("count", 60) * dens))
         segs = max(2, int(round(b.get("segments", 6) * lod_cfg.get("segments", 1.0))))
         wmul = lod_cfg.get("card_scale", 1.0) ** 0.5
-        for i in range(n):
-            a = rng.uniform(0, 2 * math.pi)
-            r = b.get("base_radius_m", 0.08) * math.sqrt(rng.uniform())
+        # LOD-stable: draw every LOD0 blade, then keep a subset that always includes the blades
+        # with the widest reach / greatest height, so lower LODs keep the LOD0 silhouette
+        brng = np.random.default_rng(seed + 11)
+        A = brng.uniform(0, 2 * math.pi, n0)
+        Rr = b.get("base_radius_m", 0.08) * np.sqrt(brng.uniform(size=n0))
+        T = np.radians(brng.uniform(*b.get("tilt_deg", [5, 55]), n0))
+        Ls = brng.uniform(*b.get("length_m", [0.4, 0.8]), n0)
+        reach = Ls * np.sin(T)
+        sector = (A / (2 * math.pi) * 6).astype(int) % 6          # widest blade per 60-degree sector
+        extremes = {int(np.flatnonzero(sector == k)[np.argmax(reach[sector == k])]) for k in range(6) if (sector == k).any()}
+        extremes |= set(np.argsort(-(Ls * np.cos(T)))[:1].tolist())   # and the tallest
+        rest = [i for i in brng.permutation(n0) if i not in extremes]
+        keep = sorted(list(extremes) + rest[: max(0, n - len(extremes))])
+        for i in keep:
+            a, r, tilt, L = A[i], Rr[i], T[i], Ls[i]
             base = np.array([math.cos(a) * r, math.sin(a) * r, 0.0])
-            tilt = math.radians(rng.uniform(*b.get("tilt_deg", [5, 55])))
             d = np.array([math.cos(a) * math.sin(tilt), math.sin(a) * math.sin(tilt), math.cos(tilt)])
-            L = rng.uniform(*b.get("length_m", [0.4, 0.8]))
             arch = b.get("arch", 0.5) * (0.5 + tilt / math.radians(60))
             pts = _arc(base, d, L, arch, segs)
             tw = math.radians(b.get("twist_deg", 20)) * rng.normal()
@@ -80,7 +91,7 @@ def build(recipe: dict, tex: dict, lod_cfg: dict, seed: int):
             tint = tuple(np.clip(1 + rng.normal(0, b.get("tint_jitter", 0.07), 3) * np.array([0.6, 1, 0.4]), 0, 1))
             ribbon(mb, pts, widths, np.asarray(sides), pick_sprite(sprites, rng), normals=np.asarray(norms), color=tint, ao=ao_fn,
                    fold_deg=b.get("fold_deg", 0) if lod_cfg.get("fold") else 0)
-        info["blades"] = n
+        info["blades"] = len(keep)
 
     m = p.get("mound")
     if m:
@@ -107,7 +118,7 @@ def build(recipe: dict, tex: dict, lod_cfg: dict, seed: int):
     if s:
         heads = atlas.of_kind("flower")
         stalk_sprite = (atlas.of_kind("blade") or atlas.of_kind("leaf"))[0]
-        n = max(1, int(round(s.get("count", 8) * knobs.get("flower_density", 1.0) * max(0.5, lod_cfg.get("foliage", 1.0) ** 0.5))))
+        n = max(1, int(round(s.get("count", 8) * knobs.get("flower_density", 1.0))))  # same stalks on every LOD (silhouette); LODs thin them geometrically
         for i in range(n):
             a = rng.uniform(0, 2 * math.pi)
             tilt = math.radians(rng.uniform(*s.get("tilt_deg", [0, 20])))

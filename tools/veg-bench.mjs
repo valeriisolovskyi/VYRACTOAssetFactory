@@ -135,7 +135,10 @@ async function assemble() {
   await mkdir(join(OUT, 'three', 'build'), { recursive: true });
   await cp(join(ROOT, 'node_modules/three/build/three.module.js'), join(OUT, 'three/build/three.module.js'));
   await cp(join(ROOT, 'node_modules/three/build/three.core.js'), join(OUT, 'three/build/three.core.js')).catch(() => {});
-  await cp(join(ROOT, 'node_modules/three/examples/jsm'), join(OUT, 'three/examples/jsm'), { recursive: true });
+  // only the modules the engine's loader set-up needs (keeps the bench portable: ~40 files)
+  for (const f of ['loaders/GLTFLoader.js', 'loaders/KTX2Loader.js', 'utils/BufferGeometryUtils.js', 'utils/WorkerPool.js', 'utils/SkeletonUtils.js',
+    'math/ColorSpaces.js', 'libs/ktx-parse.module.js', 'libs/zstddec.module.js', 'libs/meshopt_decoder.module.js', 'libs/basis/basis_transcoder.js',
+    'libs/basis/basis_transcoder.wasm', 'objects/Sky.js']) await cp(join(ROOT, 'node_modules/three/examples/jsm', f), join(OUT, 'three/examples/jsm', f));
   const assets = {};
   for (const a of veg) {
     const lods = a.lods.sort((x, y) => x.lod - y.lod);
