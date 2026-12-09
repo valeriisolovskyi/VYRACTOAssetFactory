@@ -11,12 +11,15 @@ import { ViewerControls } from '../components/ViewerControls';
 import { AssetLoadError, AssetLoader, type LoadedAsset } from '../loaders/AssetLoader';
 import { disposeObject } from '../viewer/dispose';
 import { Exhibit } from '../viewer/Exhibit';
-import { Box3, Vector3 } from 'three';
+import { AnimationMixer, Box3, Group, Vector3 } from 'three';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { computePresentation, layoutRow, normalisedScale, podiumFor } from '../viewer/framing';
 import { Studio } from '../viewer/Studio';
 import { log } from './log';
 
 type Mode = 'single' | 'compare';
+/** Review composition entry: world position in metres, rotation in degrees; clip/t pose a character (frozen frame). */
+interface ComposeItem { id: string; x: number; z: number; y?: number; rotY?: number; clip?: string; t?: number }
 const COMPARE_TARGET_HEIGHT = 2;
 
 export class App {
@@ -32,6 +35,7 @@ export class App {
   private selectedId: string | null = null;
   private exhibits: Exhibit[] = [];
   private compareIds: string[] = [];
+  private composition: Group | null = null;
   private compareLoaded = new Map<string, LoadedAsset>();
   private compareScale: 'true' | 'normalised' = 'true';
   private generation = 0;
@@ -144,6 +148,7 @@ export class App {
     this.exhibits = [];
     this.studio.setExhibits([]);
     this.controls.setAnimation(null);
+    this.clearComposition();
   }
 
   private clearCompareCache() {
@@ -331,6 +336,59 @@ export class App {
     else this.controls.hideOverlay();
   }
 
+  /**
+   * Review-only: replaces the stage with catalogue assets placed at true scale at the given world
+   * positions (metres, y up, rotY in degrees), without podiums, e.g. props on the street section in
+   * front of a building. Models are not modified; repeated ids are cloned. Resolves to the ids shown.
+   */
+  private async compose(items: ComposeItem[]): Promise<string[]> {
+    this.generation++;
+    this.abort?.abort();
+    this.clearStage();
+    const group = new Group();
+    group.name = 'composition';
+    const cache = new Map<string, LoadedAsset>();
+    const shown: string[] = [];
+    for (const it of items) {
+      const a = this.find(it.id);
+      if (!a) continue;
+      let l = cache.get(it.id);
+      if (!l) {
+        l = await this.loader.load(a.glbUrl);
+        cache.set(it.id, l);
+      }
+      const first = !group.children.some((c) => c.userData.assetId === it.id);
+      const obj = first ? l.scene : (cloneSkinned(l.scene) as Group);
+      obj.userData.assetId = it.id;
+      obj.position.set(it.x, it.y ?? 0, it.z);
+      obj.rotation.set(0, ((it.rotY ?? 0) * Math.PI) / 180, 0);
+      obj.traverse((o) => {
+        const m = o as { isMesh?: boolean; castShadow: boolean; receiveShadow: boolean };
+        if (m.isMesh) m.castShadow = m.receiveShadow = true;
+      });
+      const clip = it.clip ? l.animations.find((c) => c.name === it.clip) : undefined;
+      if (clip) {
+        // Freeze one frame of the clip: the mixer poses the skeleton once and is then dropped.
+        const mixer = new AnimationMixer(obj);
+        mixer.clipAction(clip).play();
+        mixer.update(it.t ?? 0);
+      }
+      group.add(obj);
+      shown.push(it.id);
+    }
+    this.composition = group;
+    this.studio.setComposition(group);
+    this.controls.hideOverlay();
+    return shown;
+  }
+
+  private clearComposition() {
+    if (!this.composition) return;
+    this.studio.setComposition(null);
+    disposeObject(this.composition);
+    this.composition = null;
+  }
+
   /** Read-only handle for automated browser checks (see README). */
   private exposeDebugHandle() {
     (window as unknown as { __showroom: unknown }).__showroom = {
@@ -341,6 +399,7 @@ export class App {
       camera: () => ({ position: this.studio.camera.position.toArray(), target: this.studio.controls.target.toArray() }),
       lookAt: (position: [number, number, number], target: [number, number, number]) => this.studio.lookAt(position, target),
       frame: () => this.studio.frameAll(),
+      compose: (items: ComposeItem[]) => this.compose(items),
     };
   }
 

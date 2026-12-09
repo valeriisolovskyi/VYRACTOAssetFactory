@@ -5,6 +5,11 @@ the running Model Showroom (Vite dev server, three.js 0.187, Chromium/SwiftShade
 real Meshopt + KTX2 GLBs. Before/after pairs come from one review package built with
 `tools/compare-package.mjs` (v0.1 entries are `before.<id>`).
 
+**Screenshots are committed** under [`art-review/v0.2/`](../art-review/v0.2/INDEX.md) (121 PNGs, with an
+index listing asset, camera, before/after pair, known defects and art status). The remediation round
+on 2026-12-09 also fixed the KTX2 validator filter, `validateAsset({ root })`, `chamfer_box(skip_bottom)`,
+the planter shrub crown hole and a twist in swept tubes (lamp arm); see the PR description.
+
 **Nothing here is art-approved.** Every catalog entry keeps `art_review: pending`. Passing validation
 is not artistic approval.
 

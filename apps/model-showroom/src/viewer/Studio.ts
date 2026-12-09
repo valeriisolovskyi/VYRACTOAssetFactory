@@ -6,6 +6,7 @@ import {
   Box3,
   Box3Helper,
   CircleGeometry,
+  Group,
   Clock,
   Color,
   DirectionalLight,
@@ -35,6 +36,9 @@ export const BACKGROUNDS = {
   stone: { label: 'Stone', bg: 0x6f6d69, floor: 0x7b7975 },
 } as const;
 export type BackgroundKey = keyof typeof BACKGROUNDS;
+
+/** Orbit limit: keeps the camera just above the target's horizon for normal use. */
+const ORBIT_MAX_POLAR = Math.PI * 0.495;
 
 export const LIGHTING = {
   neutral: { label: 'Neutral studio', key: 0xffffff, fill: 0xdfe6ee, rim: 0xffffff },
@@ -91,6 +95,8 @@ export class Studio {
   private readonly clock = new Clock();
   private readonly resizeObserver: ResizeObserver;
   private exhibits: Exhibit[] = [];
+  /** Review-only street composition (debug handle compose()); counted in the stage like exhibits. */
+  private composition: Group | null = null;
   private boundsHelpers: Box3Helper[] = [];
   private labelObjects: CSS2DObject[] = [];
   private frame = 0;
@@ -135,7 +141,7 @@ export class Studio {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
     this.controls.screenSpacePanning = true;
-    this.controls.maxPolarAngle = Math.PI * 0.495;
+    this.controls.maxPolarAngle = ORBIT_MAX_POLAR;
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
@@ -211,6 +217,18 @@ export class Studio {
     this.syncBounds();
   }
 
+  /**
+   * Shows (or with null, removes) a free composition of models placed at their own world positions,
+   * without podiums: used only to review assets together at true street scale. Lights, shadow camera,
+   * floor and fog are fitted to it like exhibits. The caller owns and disposes the group.
+   */
+  setComposition(group: Group | null) {
+    this.composition?.removeFromParent();
+    this.composition = group;
+    if (group) this.scene.add(group);
+    this.fitStage();
+  }
+
   /** Adds an HTML label in front of an exhibit's podium (comparison mode). */
   addLabel(exhibit: Exhibit, element: HTMLElement) {
     const obj = new CSS2DObject(element);
@@ -224,6 +242,7 @@ export class Studio {
     const box = new Box3();
     const tmp = new Box3();
     for (const e of this.exhibits) box.union(e.worldBox(tmp));
+    if (this.composition) box.union(tmp.setFromObject(this.composition));
     return box;
   }
 
@@ -274,6 +293,7 @@ export class Studio {
     this.camera.far = f.far;
     this.camera.updateProjectionMatrix();
     this.controls.target.copy(f.target);
+    this.controls.maxPolarAngle = ORBIT_MAX_POLAR;
     this.controls.minDistance = f.distance * 0.08;
     this.controls.maxDistance = f.distance * 6;
     this.controls.update();
@@ -286,6 +306,10 @@ export class Studio {
     this.camera.position.set(...position);
     this.controls.target.set(...target);
     this.controls.minDistance = Math.min(this.controls.minDistance, 0.05);
+    this.controls.maxDistance = Math.max(this.controls.maxDistance, this.camera.position.distanceTo(this.controls.target) * 1.5);
+    // Explicit review views may look up from below the target (e.g. eye height at a tall facade);
+    // the orbit limit that keeps users above the floor would otherwise move the camera. frameAll() restores it.
+    this.controls.maxPolarAngle = Math.PI * 0.95;
     this.controls.update();
     this.controls.enableDamping = true;
   }

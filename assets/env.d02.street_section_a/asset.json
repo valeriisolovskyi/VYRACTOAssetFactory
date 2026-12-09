@@ -1,27 +1,30 @@
 {
   "id": "env.d02.street_section_a",
-  "name": "District 02 street section A",
+  "name": "Manhattan street section",
   "category": "environment/street",
   "district": "D02",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "generator": "street",
   "seed": 5,
   "file_stem": "env_d02_street_section_a",
   "lods": [
-    0
+    0,
+    1
   ],
   "params": {
     "kind": "street_section",
+    "style": "manhattan",
     "length_m": 36.0,
-    "plaza_x": [
-      9.0,
-      18.0
+    "crosswalk_x": [
+      10.0,
+      14.0
     ],
     "tree_pits_x": [
       -12.0,
       -3.0,
-      5.5
-    ]
+      5.0
+    ],
+    "road_m": 10.4
   },
   "budget_class": "street_section",
   "pivot": "base_centre",
@@ -41,5 +44,13 @@
     "suggested_id": null,
     "replaces": null,
     "notes": "Pivot at the centre of the section footprint; frontage and curb lines are in the catalog info. The engine builds ground from scene data today; this is a demo/kit piece."
+  },
+  "description": "Manhattan-style street: concrete flags, tree pits with steel guards, granite curb, gutter with storm drains, asphalt with parking lanes, double yellow line, continental crosswalk with curb ramps.",
+  "bake_ao": {
+    "px": [
+      2048
+    ],
+    "samples": 64,
+    "distance_m": 0.6
   }
 }

@@ -17,7 +17,16 @@ from ..bl import MeshBuilder
 
 
 def chamfer_box(mb: MeshBuilder, lo, hi, r: float, mat: str, skip_bottom: bool = False):
-    """Axis-aligned box with every edge chamfered by r (26 faces). r is clamped to the box size."""
+    """Axis-aligned box with every edge chamfered by r (6 faces + 12 edge strips + 8 corner tris).
+    r is clamped to the box size.
+
+    skip_bottom=True makes an open-bottomed shell for parts that sit on something (curb caps, a grate
+    in the pavement, a fin on a lamp head): no bottom face, no bottom edge chamfers and no bottom
+    corner triangles, and the four sides and four vertical edge chamfers run straight down to lo.z,
+    so the bottom rim is one clean open loop (8 boundary edges at z = lo.z) and the top keeps all its
+    chamfers. Before this fix the sides stopped r above lo.z while the bottom chamfer strips were
+    still emitted and the bottom corners were dropped, which left slivers of holes at every corner.
+    """
     lo, hi = np.asarray(lo, float), np.asarray(hi, float)
     c, h = (lo + hi) / 2, (hi - lo) / 2
     r = float(min(r, *(h * 0.45)))
@@ -27,6 +36,8 @@ def chamfer_box(mb: MeshBuilder, lo, hi, r: float, mat: str, skip_bottom: bool =
         """Vertex of the corner (sx, sy, sz) lying on the face whose normal is axis ax."""
         v = np.array([sx * hi_in[0], sy * hi_in[1], sz * hi_in[2]])
         v[ax] = (sx, sy, sz)[ax] * h[ax]
+        if skip_bottom and sz == -1:
+            v[2] = -h[2]  # open bottom: everything that reaches the bottom goes all the way to lo.z
         return c + v
 
     S = (-1, 1)
@@ -50,7 +61,7 @@ def chamfer_box(mb: MeshBuilder, lo, hi, r: float, mat: str, skip_bottom: bool =
         for s1 in S:
             for s2 in S:
                 if skip_bottom and ((a1 == 2 and s1 == -1) or (a2 == 2 and s2 == -1)):
-                    pass
+                    continue  # bottom edge of an open box
                 pts = []
                 for s in (-1, 1):
                     sg = [0, 0, 0]
@@ -174,13 +185,21 @@ def tube(mb: MeshBuilder, path, radius, sides: int, mat: str, cap_end=True, cap_
     """Swept circular tube along a polyline [(x, y, z), ...]; radius may be a float or per-point list."""
     P = [np.asarray(p, float) for p in path]
     R = radius if isinstance(radius, (list, tuple)) else [radius] * len(P)
+    # Rotation-minimising (parallel-transport) frames: each ring's frame is the previous one carried
+    # onto the new tangent. The old per-point choice of reference axis flipped by 90 degrees where a path
+    # turned from vertical to horizontal (lamp arm), which twisted and pinched the tube there.
     frames = []
     up = np.array([0.0, 0.0, 1.0])
     for i, p in enumerate(P):
         t = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)])
         t /= np.linalg.norm(t)
-        ref = up if abs(np.dot(t, up)) < 0.95 else np.array([1.0, 0.0, 0.0])
-        a = np.cross(t, ref)
+        if not frames:
+            ref = up if abs(np.dot(t, up)) < 0.95 else np.array([1.0, 0.0, 0.0])
+            a = np.cross(t, ref)
+        else:
+            a = frames[-1][0] - np.dot(frames[-1][0], t) * t
+            if np.linalg.norm(a) < 1e-9:  # path reversed on itself: fall back to a fresh frame
+                a = np.cross(t, up if abs(np.dot(t, up)) < 0.95 else np.array([1.0, 0.0, 0.0]))
         a /= np.linalg.norm(a)
         b = np.cross(t, a)
         frames.append((a, b))
@@ -205,14 +224,23 @@ def clipped_shrub(mb: MeshBuilder, center, radius: float, height: float, rng, ca
     """Dense clipped shrub (box/privet hedge ball): many small leaf-cluster cards scattered over a
     domed volume, each facing outwards, normals bent to the dome so the mass shades as one form."""
     cx, cy, cz = center
+    # Even coverage: a jittered Fibonacci spiral over the upper hemisphere (equal area per card), from
+    # the pole down to the soil line. The v0.2 build drew uniform random points with the top 18 degrees
+    # excluded, which left an open hole in the crown and random gaps down the sides.
+    golden = math.pi * (3 - math.sqrt(5))
+    th0 = rng.uniform(0, 2 * math.pi)
     for k in range(cards):
-        u, v = rng.uniform(0, 1), rng.uniform(0.05, 1.0)
-        th = 2 * math.pi * u
-        ph = math.acos(1 - v)  # upper hemisphere, denser at the top
+        zc = 1 - (k + rng.uniform(0.25, 0.75)) / cards     # cos(polar angle), uniform in area
+        ph = math.acos(min(max(zc, 0.0), 1.0))
+        th = th0 + k * golden + rng.uniform(-0.15, 0.15)
         dirn = np.array([math.sin(ph) * math.cos(th), math.sin(ph) * math.sin(th), math.cos(ph)])
-        rr = rng.uniform(0.75, 1.0)
+        # shallow depth jitter; crown cards (within ~25 deg of the pole) sit in the lower part of the range
+        # so no single flat card stands proud of the top of the dome
+        rr = rng.uniform(0.9, 1.0) if ph > 0.45 else rng.uniform(0.88, 0.92)
         pos = np.array([cx, cy, cz]) + dirn * np.array([radius, radius, height]) * rr
-        size = radius * rng.uniform(0.45, 0.7)
+        # The dome is taller than it is wide, so the crown is the most curved part: smaller cards there
+        # stay on the surface instead of standing off it as flat plates.
+        size = radius * rng.uniform(0.45, 0.7) * (0.55 + 0.45 * math.sin(ph))
         t1 = np.cross(dirn, [0, 0, 1.0]) if abs(dirn[2]) < 0.95 else np.array([1.0, 0, 0])
         t1 /= np.linalg.norm(t1)
         t2 = np.cross(dirn, t1)

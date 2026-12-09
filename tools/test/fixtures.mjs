@@ -1,0 +1,109 @@
+// Shared fixtures for the Node-stage tests: tiny GLBs built with glTF-Transform in a temporary
+// factory root (assets/<id>/asset.json + work/<id>/opt/*.glb). No Blender needed.
+import { mkdtemp, mkdir, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Document, NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS, KHRTextureBasisu } from '@gltf-transform/extensions';
+import { meshopt } from '@gltf-transform/functions';
+import { MeshoptEncoder } from 'meshoptimizer';
+import { encodeToKTX2 } from 'ktx2-encoder';
+
+let ktx2Cache = null;
+/** A real 16x16 ETC1S KTX2 with mips, encoded once per process. Returns a fresh copy. */
+export async function realKtx2() {
+  if (!ktx2Cache) {
+    const px = new Uint8Array(16 * 16 * 4).fill(200);
+    ktx2Cache = await encodeToKTX2(new Uint8Array(1), { isUASTC: false, qualityLevel: 128, generateMipmap: true, imageDecoder: async () => ({ width: 16, height: 16, data: px }) });
+  }
+  return ktx2Cache.slice();
+}
+
+export async function boxGlb({ offset = [0, 0, 0], size = [0.5, 0.8, 0.5], texture = true, image = null, images = null } = {}) {
+  await MeshoptEncoder.ready;
+  const doc = new Document();
+  const buf = doc.createBuffer();
+  const [sx, sy, sz] = size, [ox, oy, oz] = offset;
+  const pos = [], nor = [], uv = [], idx = [];
+  const faces = [[[1, 0, 0], [0, 1, 0], [0, 0, 1]], [[-1, 0, 0], [0, 1, 0], [0, 0, -1]], [[0, 1, 0], [0, 0, 1], [1, 0, 0]],
+    [[0, -1, 0], [0, 0, -1], [1, 0, 0]], [[0, 0, 1], [-1, 0, 0], [0, 1, 0]], [[0, 0, -1], [1, 0, 0], [0, 1, 0]]];
+  for (const [n, u, v] of faces) {
+    const base = pos.length / 3;
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const p = [0, 1, 2].map((k) => (n[k] + u[k] * a + v[k] * b) * 0.5);
+      pos.push(p[0] * sx + ox, (p[1] + 0.5) * sy + oy, p[2] * sz + oz);
+      nor.push(...n);
+      uv.push((a + 1) / 2, (b + 1) / 2);
+    }
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  const mat = doc.createMaterial('vyr_test').setRoughnessFactor(0.8);
+  // images: several textures on one material, each 'ktx2' (a real encoded KTX2) or { mime, bytes }
+  const list = images ?? (image ? [image] : texture ? ['ktx2'] : []);
+  const slots = ['setBaseColorTexture', 'setNormalTexture', 'setEmissiveTexture', 'setOcclusionTexture'];
+  let basisu = false;
+  for (const [i, im] of list.entries()) {
+    const real = im === 'ktx2';
+    const bytes = real ? await realKtx2() : im.bytes;
+    const mime = real ? 'image/ktx2' : im.mime;
+    basisu ||= mime === 'image/ktx2';
+    mat[slots[i]](doc.createTexture(`tex${i}`).setImage(bytes).setMimeType(mime));
+  }
+  if (basisu) doc.createExtension(KHRTextureBasisu).setRequired(true);
+  const prim = doc.createPrimitive().setMaterial(mat)
+    .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(new Float32Array(pos)).setBuffer(buf))
+    .setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(new Float32Array(nor)).setBuffer(buf))
+    .setAttribute('TEXCOORD_0', doc.createAccessor().setType('VEC2').setArray(new Float32Array(uv)).setBuffer(buf))
+    .setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint16Array(idx)).setBuffer(buf));
+  doc.createScene().addChild(doc.createNode('box').setMesh(doc.createMesh('box').addPrimitive(prim)));
+  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+  return new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder }).writeBinary(doc);
+}
+
+export async function fixture(recipePatch = {}, glbOpts = {}) {
+  const root = await mkdtemp(join(tmpdir(), 'vyr-factory-'));
+  const id = 'prop.test.box';
+  const recipe = { id, version: '0.0.1', budget_class: 'street_prop', pivot: 'base_centre', lods: [0],
+    source: { type: 'procedural', origin: 'test' }, license: { spdx: 'CC0-1.0', third_party: [] }, ...recipePatch };
+  await mkdir(join(root, 'assets', id), { recursive: true });
+  await writeFile(join(root, 'assets', id, 'asset.json'), JSON.stringify(recipe));
+  await mkdir(join(root, 'work', id, 'opt'), { recursive: true });
+  await writeFile(join(root, 'work', id, 'opt', 'prop_test_box_LOD0.glb'), await boxGlb(glbOpts));
+  return { root, id };
+}
+
+
+export async function skinnedGlb({ compress, height = 1.7 }) {
+  await MeshoptEncoder.ready;
+  const doc = new Document();
+  const buf = doc.createBuffer();
+  // one quad standing on y=0, centred, bound to a single joint
+  const pos = new Float32Array([-0.2, 0, 0, 0.2, 0, 0, 0.2, height, 0, -0.2, height, 0]);
+  const acc = (type, arr) => doc.createAccessor().setType(type).setArray(arr).setBuffer(buf);
+  const prim = doc.createPrimitive().setMaterial(doc.createMaterial('vyr_skin'))
+    .setAttribute('POSITION', acc('VEC3', pos))
+    .setAttribute('NORMAL', acc('VEC3', new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1])))
+    .setAttribute('JOINTS_0', acc('VEC4', new Uint8Array(16)))
+    .setAttribute('WEIGHTS_0', acc('VEC4', new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0])))
+    .setIndices(acc('SCALAR', new Uint16Array([0, 1, 2, 0, 2, 3])));
+  const joint = doc.createNode('root_bone');
+  const ibm = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  const skin = doc.createSkin('rig').addJoint(joint).setInverseBindMatrices(acc('MAT4', ibm));
+  const node = doc.createNode('body').setMesh(doc.createMesh('body').addPrimitive(prim)).setSkin(skin);
+  doc.createScene().addChild(joint).addChild(node);
+  if (compress) await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+  return new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder }).writeBinary(doc);
+}
+
+export async function skinnedFixture({ withSource = true } = {}) {
+  const root = await mkdtemp(join(tmpdir(), 'vyr-custom-root-'));
+  const id = 'npc.test.missing';
+  await mkdir(join(root, 'assets', id), { recursive: true });
+  await writeFile(join(root, 'assets', id, 'asset.json'), JSON.stringify({ id, version: '0.0.1', budget_class: 'character', pivot: 'base_centre', lods: [0],
+    source: { type: 'procedural', origin: 'test' }, license: { spdx: 'CC0-1.0', third_party: [] } }));
+  await mkdir(join(root, 'work', id, 'opt'), { recursive: true });
+  await writeFile(join(root, 'work', id, 'opt', 'npc_test_missing_LOD0.glb'), await skinnedGlb({ compress: true }));
+  if (withSource) await writeFile(join(root, 'work', id, 'npc_test_missing_LOD0.glb'), await skinnedGlb({ compress: false }));
+  return { root, id };
+}
+

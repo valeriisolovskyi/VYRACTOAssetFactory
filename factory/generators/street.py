@@ -33,6 +33,11 @@ def materials(tex: dict) -> dict:
         "alu": M("vyr_cast_aluminium_graphite", color=(0.085, 0.087, 0.09, 1), rough=0.48, metal=0.7),
         "steel": M("vyr_stainless", color=(0.62, 0.62, 0.62, 1), rough=0.22, metal=1.0),
         "glow": M("vyr_lamp_diffuser", color=(1.0, 0.95, 0.85, 1), rough=0.4, emissive=(1.0, 0.82, 0.6), emissive_strength=3.0),
+        "warning": M("vyr_detectable_warning", color=(0.30, 0.07, 0.04, 1), rough=0.55),
+        "iron": M("vyr_cast_iron", color=(0.07, 0.065, 0.06, 1), rough=0.6, metal=0.8),
+        "gutter": M("vyr_concrete_gutter", tex=tex["concrete_sidewalk"], color=(0.8, 0.8, 0.8, 1), tile_m=3.0, rough=0.88),
+        "yellow": M("vyr_road_marking_yellow", color=(0.80, 0.58, 0.08, 1), rough=0.6),
+        "joint": M("vyr_curb_joint", color=(0.12, 0.12, 0.12, 1), rough=0.9),
         "liner": M("vyr_bin_liner", color=(0.02, 0.02, 0.02, 1), rough=0.95),
         "leaf": M("vyr_leaf", tex=tex["leaf_atlas"], tile_m=1.0, rough=0.85, alpha_clip=True, double_sided=True),
     }
@@ -122,6 +127,122 @@ def street_section(mb: MeshBuilder, p: dict, rng, detail: bool):
     flat(x0, x1, yr1 - curb_w - far_walk, yr1 - curb_w, h, "sidewalk")
     mb.poly([(x0, yr1 - curb_w - far_walk, 0), (x1, yr1 - curb_w - far_walk, 0), (x1, yr1 - curb_w - far_walk, h), (x0, yr1 - curb_w - far_walk, h)], "sidewalk", normal=(0, -1, 0))
     return {"tree_pits": [[x, (ypit0 + ypit1) / 2] for x in pits], "curb_y": yg, "frontage_y": yb, "sidewalk_top_m": h}
+
+
+# ------------------------------------------------------------------ Manhattan street section (art pass v0.2)
+
+def street_section_manhattan(mb: MeshBuilder, p: dict, rng, detail: bool):
+    """Manhattan-style street: limestone frontage strip, 1.5 m concrete flags, tree pits with
+    mulch, granite edging and low steel guards, a battered granite curb with a chamfered arris, a
+    concrete gutter with storm-drain inlets, asphalt with parking lanes, double yellow centre line,
+    a continental (bar) crosswalk with curb ramps and detectable-warning plates, a manhole cover,
+    and a far-side curb and sidewalk. Street runs along X; the frontage line is y = 0."""
+    L = p.get("length_m", 36.0)
+    x0, x1 = -L / 2, L / 2
+    front_w, walk_w = p.get("frontage_m", 1.0), p.get("sidewalk_m", 4.2)
+    curb_w, h = 0.32, 0.16
+    gutter_w, road_w, far_walk = 0.5, p.get("road_m", 10.4), p.get("far_sidewalk_m", 3.0)
+    yf = -front_w
+    yc = yf - walk_w                 # back of curb (sidewalk edge)
+    yg = yc - curb_w                 # curb face
+    yr0 = yg - gutter_w
+    yr1 = yr0 - road_w
+    cw0, cw1 = p.get("crosswalk_x", [10.0, 14.0])
+    ramp = 1.4
+
+    def flat(xa, xb, ya, yb_, z, mat):
+        mb.poly([(xa, ya, z), (xb, ya, z), (xb, yb_, z), (xa, yb_, z)], mat, normal=(0, 0, 1))
+
+    flat(x0, x1, yf, 0.0, h, "paving")
+    # sidewalk with tree pits and the curb ramp cut out
+    pits = [x for x in p.get("tree_pits_x", [-12.0, -3.0, 5.0]) if not (cw0 - 2 <= x <= cw1 + 2)]
+    pit_l, pit_w = 3.0, 1.5
+    yp0, yp1 = yc + 0.45, yc + 0.45 + pit_w
+    xs = sorted({x0, x1, cw0 - 0.6, cw1 + 0.6, *[x - pit_l / 2 for x in pits], *[x + pit_l / 2 for x in pits]})
+    for xa, xb in zip(xs[:-1], xs[1:]):
+        mid = (xa + xb) / 2
+        if cw0 - 0.6 <= mid <= cw1 + 0.6:          # ramp zone: flat walk behind, ramp in front
+            flat(xa, xb, yc + ramp, yf, h, "sidewalk")
+            continue
+        if any(abs(mid - x) < pit_l / 2 for x in pits):
+            flat(xa, xb, yc, yp0, h, "sidewalk")
+            flat(xa, xb, yp1, yf, h, "sidewalk")
+            continue
+        flat(xa, xb, yc, yf, h, "sidewalk")
+    # curb ramp: sloped run down to gutter level, flared sides, warning plate at the bottom
+    za = 0.02
+    rx0, rx1 = cw0, cw1
+    mb.poly([(rx0, yc, za), (rx1, yc, za), (rx1, yc + ramp, h), (rx0, yc + ramp, h)], "sidewalk", normal=(0, -0.1, 1))
+    for (xa, xb, sgn) in ((cw0 - 0.6, rx0, -1), (rx1, cw1 + 0.6, 1)):
+        outer = xa if sgn < 0 else xb
+        inner = xb if sgn < 0 else xa
+        mb.poly([(outer, yc, h), (inner, yc, za), (inner, yc + ramp, h), (outer, yc + ramp, h)], "sidewalk", normal=(sgn * -0.1, -0.05, 1))
+    flat(rx0 + 0.15, rx1 - 0.15, yc + 0.02, yc + 0.62, za + 0.012, "warning")
+    mb.poly([(rx0 + 0.15, yc + 0.02, za), (rx1 - 0.15, yc + 0.02, za), (rx1 - 0.15, yc + 0.02, za + 0.012), (rx0 + 0.15, yc + 0.02, za + 0.012)], "warning", normal=(0, -1, 0))
+    for x in pits:  # tree pit: mulch, granite edging, low steel guard
+        xa, xb = x - pit_l / 2, x + pit_l / 2
+        flat(xa, xb, yp0, yp1, h - 0.07, "soil")
+        for (a, b, c, d) in ((xa, xb, yp0, yp0 + 0.1), (xa, xb, yp1 - 0.1, yp1), (xa, xa + 0.1, yp0, yp1), (xb - 0.1, xb, yp0, yp1)):
+            kit.chamfer_box(mb, (a, c, h - 0.07), (b, d, h + 0.01), 0.012 if detail else 0.0, "curb", skip_bottom=True)
+        if True:  # low steel tree guard (balusters only in LOD0)
+            gx0, gx1, gy0, gy1 = xa + 0.05, xb - 0.05, yp0 + 0.05, yp1 - 0.05
+            corners = [(gx0, gy0), (gx1, gy0), (gx1, gy1), (gx0, gy1)]
+            for (cx_, cy_) in corners:
+                kit.tube(mb, [(cx_, cy_, h + 0.01), (cx_, cy_, h + 0.46)], 0.022, 8 if detail else 4, "powder")
+            ring = corners + [corners[0]]
+            for (a2, b2) in zip(ring[:-1], ring[1:]):
+                kit.tube(mb, [(a2[0], a2[1], h + 0.45), (b2[0], b2[1], h + 0.45)], 0.016, 6 if detail else 4, "powder", cap_end=False)
+                n_b = int(math.hypot(b2[0] - a2[0], b2[1] - a2[1]) / 0.6) if detail else 0
+                for k in range(1, n_b):
+                    t = k / n_b
+                    bx, by = a2[0] + (b2[0] - a2[0]) * t, a2[1] + (b2[1] - a2[1]) * t
+                    mb.box((bx - 0.008, by - 0.008, h + 0.01), (bx + 0.008, by + 0.008, h + 0.45), "powder", skip=("-z", "+z"))
+    # granite curb: top, chamfered arris, battered face, except along the ramp
+    ch = 0.025
+    for (xa, xb) in ((x0, rx0), (rx1, x1)):
+        mb.poly([(xa, yc, h), (xb, yc, h), (xb, yg + ch, h), (xa, yg + ch, h)], "curb", normal=(0, 0, 1))
+        mb.poly([(xa, yg + ch, h), (xb, yg + ch, h), (xb, yg, h - ch), (xa, yg, h - ch)], "curb", normal=(0, -1, 1))
+        mb.poly([(xa, yg, h - ch), (xb, yg, h - ch), (xb, yg - 0.02, 0.02), (xa, yg - 0.02, 0.02)], "curb", normal=(0, -1, 0.1))
+        for xx in np.arange(xa + 1.8, xb - 0.1, 1.8):  # curb stone joints
+            if detail:
+                mb.box((xx - 0.004, yg - 0.021, 0.02), (xx + 0.004, yc, h + 0.002), "joint", skip=("-z",))
+    flat(rx0, rx1, yg - 0.02, yc, za, "gutter")
+    # gutter (concrete), asphalt, storm drains and a manhole cover
+    flat(x0, x1, yr0, yg - 0.02, 0.02, "gutter")
+    mb.poly([(x0, yr0, 0.02), (x1, yr0, 0.02), (x1, yr0, 0.0), (x0, yr0, 0.0)], "gutter", normal=(0, -1, 0))
+    flat(x0, x1, yr1, yr0, 0.0, "asphalt")
+    if detail:
+        for dx in p.get("drains_x", [-8.0, 7.5]):
+            kit.chamfer_box(mb, (dx - 0.45, yg - 0.48, 0.0), (dx + 0.45, yg - 0.04, 0.026), 0.01, "iron", skip_bottom=True)
+            for k in range(9):
+                bx = dx - 0.38 + k * 0.095
+                mb.box((bx - 0.018, yg - 0.44, 0.026), (bx + 0.018, yg - 0.08, 0.03), "iron", skip=("-z",))
+        mx, my = p.get("manhole", [-4.0, yr0 - 3.0])
+        kit.lathe(mb, [(0.36, 0.0), (0.36, 0.012), (0.33, 0.018), (0.0, 0.022)], 24, "iron", hard=(1,), center=(mx, my))
+    # road markings: double yellow centre line, white parking-lane lines, continental crosswalk
+    zc = (yr0 + yr1) / 2
+    for dy in (-0.09, 0.09):
+        for (xa, xb) in ((x0, cw0 - 1.5), (cw1 + 1.5, x1)):
+            flat(xa, xb, zc + dy - 0.05, zc + dy + 0.05, 0.004, "yellow")
+    for yl in (yr0 - 2.4, yr1 + 2.4):
+        for (xa, xb) in ((x0, cw0 - 1.5), (cw1 + 1.5, x1)):
+            flat(xa, xb, yl - 0.05, yl + 0.05, 0.004, "marking")
+    yb = yr0 - 0.3
+    while yb - 0.6 > yr1 + 0.3:
+        flat(cw0, cw1, yb - 0.6, yb, 0.005, "marking")
+        yb -= 1.2
+    for (xa, xb) in ((cw0 - 1.2, cw0 - 0.9),):  # stop bar
+        flat(xa, xb, zc + 0.15, yr0 - 0.2, 0.005, "marking")
+    # far side: curb and sidewalk
+    mb.box((x0, yr1 - curb_w, 0), (x1, yr1, h), "curb", skip=("-z", "+y"))
+    mb.poly([(x0, yr1, 0), (x1, yr1, 0), (x1, yr1, h), (x0, yr1, h)], "curb", normal=(0, 1, 0))
+    flat(x0, x1, yr1 - curb_w - far_walk, yr1 - curb_w, h, "sidewalk")
+    mb.poly([(x0, yr1 - curb_w - far_walk, 0), (x1, yr1 - curb_w - far_walk, 0), (x1, yr1 - curb_w - far_walk, h), (x0, yr1 - curb_w - far_walk, h)], "sidewalk", normal=(0, -1, 0))
+    for xa in (x0, x1):  # end caps of the raised sidewalk
+        n = (-1, 0, 0) if xa == x0 else (1, 0, 0)
+        mb.poly([(xa, 0.0, 0), (xa, yc, 0), (xa, yc, h), (xa, 0.0, h)], "sidewalk", normal=n)
+    return {"tree_pits": [[x, (yp0 + yp1) / 2] for x in pits], "curb_y": yg, "frontage_y": 0.0, "sidewalk_top_m": h,
+            "crosswalk_x": [cw0, cw1]}
 
 
 # ------------------------------------------------------------------ props (art pass v0.2)
@@ -247,7 +368,7 @@ def planter(mb, p, rng, detail):
         kit.clipped_shrub(mb, (0, 0, h - 0.06), w * 0.42, p.get("shrub_m", 0.75), rng, cards=160 if detail else 40)
 
 
-KINDS = {"street_section": street_section, "bench": bench, "lamp": lamp, "bollard": bollard, "bin": litter_bin, "planter": planter}
+KINDS = {"street_section": lambda mb, p, rng, d: (street_section_manhattan if p.get("style") == "manhattan" else street_section)(mb, p, rng, d), "bench": bench, "lamp": lamp, "bollard": bollard, "bin": litter_bin, "planter": planter}
 
 
 def build(params: dict, tex: dict, lod: int, seed: int):

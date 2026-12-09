@@ -7,7 +7,7 @@
 // textures, no unsupported extensions), geometry (triangles per LOD budget, normals, UVs where
 // textured), textures (power of two, max size), materials (alpha modes), scale and pivot
 // (base centre, metres, plausible size), LOD consistency, file size budget, licence metadata.
-import { readFile, writeFile, readdir } from 'node:fs/promises';
+import { readFile, writeFile, readdir, mkdir } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NodeIO } from '@gltf-transform/core';
@@ -28,16 +28,111 @@ function ktx2Size(bytes) {
 }
 const pow2 = (n) => n > 0 && (n & (n - 1)) === 0;
 
+const KTX2_MAGIC = [0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a];
+
+// Per-image facts read straight from the GLB container (independent of glTF-Transform): the declared
+// mimeType and whether the embedded bytes really start with the KTX2 identifier.
+export function glbImageInfo(bytes) {
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  if (u8.byteLength < 20 || dv.getUint32(0, true) !== 0x46546c67) return [];
+  let off = 12, json = null, bin = null;
+  while (off + 8 <= u8.byteLength) {
+    const len = dv.getUint32(off, true), type = dv.getUint32(off + 4, true);
+    const body = u8.subarray(off + 8, off + 8 + len);
+    if (type === 0x4e4f534a) json = JSON.parse(new TextDecoder().decode(body));
+    else if (type === 0x004e4942) bin = body;
+    off += 8 + len;
+  }
+  if (!json) return [];
+  return (json.images ?? []).map((img) => {
+    const bv = img.bufferView != null ? json.bufferViews?.[img.bufferView] : null;
+    let data = null;
+    if (bv && bin && (bv.buffer ?? 0) === 0) data = bin.subarray(bv.byteOffset ?? 0, (bv.byteOffset ?? 0) + bv.byteLength);
+    const ktx2Bytes = !!data && data.length >= 12 && KTX2_MAGIC.every((b, i) => data[i] === b);
+    const ktx2Problem = ktx2Bytes ? ktx2Structure(data) : 'not KTX2';
+    return { mimeType: img.mimeType ?? null, ktx2Bytes, ktx2Valid: ktx2Problem === null, ktx2Problem };
+  });
+}
+
+// Structural check of a KTX2 container (spec section 3): header, index and level index must be
+// self-consistent and every referenced byte range must lie inside the image. Returns null when the
+// container is sound, else a short reason. It does not decode the Basis payload.
+export function ktx2Structure(data) {
+  if (data.length < 80) return `truncated header (${data.length} bytes)`;
+  const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const u32 = (o) => dv.getUint32(o, true);
+  const u64 = (o) => Number(dv.getBigUint64(o, true));
+  const [w, h, layers, faces, levels] = [u32(20), u32(24), u32(32), u32(36), u32(40)];
+  if (w === 0) return 'pixelWidth is 0';
+  if (h === 0) return 'pixelHeight is 0 (1D textures are not used here)';
+  if (faces !== 1 && faces !== 6) return `faceCount ${faces}`;
+  if (layers > 2048) return `layerCount ${layers}`;
+  const n = Math.max(levels, 1);
+  if (n > 32 || 2 ** (n - 1) > Math.max(w, h)) return `levelCount ${levels} does not fit ${w}x${h}`;
+  if (80 + n * 24 > data.length) return 'level index runs past the end of the file';
+  const inside = (off, len) => off >= 0 && len >= 0 && off + len <= data.length;
+  if (!inside(u32(48), u32(52)) || u32(52) === 0) return 'data format descriptor out of range';
+  if (!inside(u32(56), u32(60))) return 'key/value data out of range';
+  if (!inside(u64(64), u64(72))) return 'supercompression global data out of range';
+  for (let i = 0; i < n; i++) {
+    const off = u64(80 + i * 24), len = u64(88 + i * 24);
+    if (len === 0 || !inside(off, len)) return `mip level ${i} out of range (offset ${off}, length ${len}, file ${data.length})`;
+  }
+  return null;
+}
+
+// glTF-Validator 2.0.0-dev.3.10 (the installed version) predates KHR_texture_basisu. For every
+// sound KTX2 image it emits exactly two compatibility notices, both severity 1 (warning):
+//   VALUE_NOT_IN_LIST          at /images/N/mimeType  "Invalid value 'image/ktx2'. Valid values are ('image/jpeg', 'image/png')."
+//   IMAGE_UNRECOGNIZED_FORMAT  at /images/N           "Image format not recognized."
+// (plus UNUSED_OBJECT info on the image, which is left alone). Only those two, only on an image that
+// is declared image/ktx2 AND whose bytes are a structurally sound KTX2 container (ktx2Structure), are
+// dropped. Everything else stays and counts: a PNG/JPEG that fails to parse, image/ktx2 over non-KTX2
+// or malformed KTX2 bytes, the same codes on another pointer.
+export function isKtx2Notice(m, images) {
+  const hit = /^\/images\/(\d+)(\/mimeType)?$/.exec(m.pointer ?? '');
+  if (!hit) return false;
+  const img = images[Number(hit[1])];
+  if (!img || img.mimeType !== 'image/ktx2' || !img.ktx2Bytes || !img.ktx2Valid) return false;
+  if (m.code === 'VALUE_NOT_IN_LIST') return hit[2] === '/mimeType' && /image\/ktx2/.test(m.message ?? '');
+  if (m.code === 'IMAGE_UNRECOGNIZED_FORMAT') return !hit[2];
+  return false;
+}
+
+// Filter the known KTX2 notices and recount every severity from the remaining set, so the summary
+// and the pass/fail decision use the same issues.
+export function summarizeIssues(issues, images) {
+  const messages = issues.messages.filter((m) => !isKtx2Notice(m, images));
+  const n = (sev) => messages.filter((m) => m.severity === sev).length;
+  return { ...issues, messages, numErrors: n(0), numWarnings: n(1), numInfos: n(2), numHints: n(3) };
+}
+
 export async function validateAsset(id, { root = ROOT } = {}) {
   await MeshoptDecoder.ready;
-  const recipe = JSON.parse(await readFile(join(root, 'assets', id, 'asset.json'), 'utf8'));
-  const budget = BUDGETS.classes[recipe.budget_class];
-  const dir = join(root, 'work', id, 'opt');
-  const files = (await readdir(dir)).filter((f) => f.endsWith('.glb')).sort();
-  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
   const checks = [];
   const add = (lod, check, ok, detail, severity = 'error') => checks.push({ lod, check, status: ok ? 'pass' : severity, detail });
   const lods = [];
+  // Every path below is derived from `root` (default: this repository). A missing input is reported
+  // as a failed check, not thrown, so a broken asset never looks like a crash of the tool.
+  const recipePath = join(root, 'assets', id, 'asset.json');
+  let recipe = {};
+  try {
+    recipe = JSON.parse(await readFile(recipePath, 'utf8'));
+    add(null, 'files.recipe', true, recipePath);
+  } catch (e) {
+    add(null, 'files.recipe', false, `cannot read ${recipePath}: ${e.code ?? e.message}`);
+  }
+  const budget = BUDGETS.classes[recipe.budget_class];
+  const dir = join(root, 'work', id, 'opt');
+  let files = [];
+  try {
+    files = (await readdir(dir)).filter((f) => f.endsWith('.glb')).sort();
+    add(null, 'files.optimised_glb', files.length > 0, files.length ? `${files.length} file(s) in ${dir}` : `no .glb in ${dir}`);
+  } catch (e) {
+    add(null, 'files.optimised_glb', false, `cannot read ${dir}: ${e.code ?? e.message}`);
+  }
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
 
   // licence and provenance (per asset)
   const lic = recipe.license ?? {};
@@ -51,29 +146,25 @@ export async function validateAsset(id, { root = ROOT } = {}) {
     const bytes = await readFile(join(dir, f));
     // 1. Khronos validator
     const rep = await validator.validateBytes(new Uint8Array(bytes), { maxIssues: 0, externalResourceFunction: () => Promise.reject(new Error('no external resources')) });
-    const ist = rep.issues;
-    // glTF-Validator 2.0.0-dev.3.10 predates KHR_texture_basisu: it flags the image/ktx2 MIME type and
-    // cannot parse KTX2 payloads. Those two codes are re-classified as info; KTX2 headers are checked below.
-    const ktx2Noise = (m) => (m.code === 'VALUE_NOT_IN_LIST' && /image\/ktx2/.test(m.message)) || m.code === 'IMAGE_UNRECOGNIZED_FORMAT';
-    ist.messages = ist.messages.filter((m) => !ktx2Noise(m));
-    // Recount every severity from the filtered set so the summary and the pass/fail use the same issues.
-    ist.numErrors = ist.messages.filter((m) => m.severity === 0).length;
-    ist.numWarnings = ist.messages.filter((m) => m.severity === 1).length;
-    ist.numInfos = ist.messages.filter((m) => m.severity === 2).length;
-    ist.numHints = ist.messages.filter((m) => m.severity === 3).length;
+    const images = glbImageInfo(bytes);
+    const ist = summarizeIssues(rep.issues, images);
     add(lod, 'gltf_validator.errors', ist.numErrors === 0, `${ist.numErrors} errors, ${ist.numWarnings} warnings, ${ist.numInfos} infos${ist.numErrors ? ': ' + ist.messages.filter((m) => m.severity === 0).slice(0, 5).map((m) => `${m.code} ${m.pointer ?? ''}`).join('; ') : ''}`);
     if (ist.numWarnings) add(lod, 'gltf_validator.warnings', false, ist.messages.filter((m) => m.severity === 1).slice(0, 5).map((m) => `${m.code}: ${m.message}`).join('; '), 'warning');
+    // An image the validator cannot read (other than the known KTX2 notices above) is a broken texture
+    // for the runtime, whatever severity the validator gives it, so it fails the asset.
+    const badImages = ist.messages.filter((m) => /^IMAGE_/.test(m.code) && /^\/images\//.test(m.pointer ?? ''));
+    add(lod, 'images.readable', badImages.length === 0, badImages.length ? badImages.slice(0, 5).map((m) => `${m.code} ${m.pointer}`).join('; ') : `${images.length} image(s)`);
 
     // 2. structure
     const doc = await io.readBinary(new Uint8Array(bytes));
-    const root = doc.getRoot();
-    const used = root.listExtensionsUsed().map((e) => e.extensionName);
+    const gltfRoot = doc.getRoot();
+    const used = gltfRoot.listExtensionsUsed().map((e) => e.extensionName);
     const unsupported = used.filter((e) => !RUNTIME_EXTENSIONS.has(e));
     add(lod, 'runtime.extensions', unsupported.length === 0, `used: ${used.join(', ') || 'none'}${unsupported.length ? `; unsupported: ${unsupported.join(', ')}` : ''}`);
     add(lod, 'runtime.meshopt', used.includes('EXT_meshopt_compression'), 'geometry compressed with Meshopt (ADR-0024)');
 
     let tris = 0, prims = 0;
-    for (const mesh of root.listMeshes()) for (const p of mesh.listPrimitives()) {
+    for (const mesh of gltfRoot.listMeshes()) for (const p of mesh.listPrimitives()) {
       prims++;
       const idx = p.getIndices();
       const n = idx ? idx.getCount() : p.getAttribute('POSITION').getCount();
@@ -91,15 +182,18 @@ export async function validateAsset(id, { root = ROOT } = {}) {
     // 3. textures
     let texOk = true;
     const texInfo = [];
-    for (const t of root.listTextures()) {
+    for (const t of gltfRoot.listTextures()) {
       const mime = t.getMimeType();
-      const [w, h] = mime === 'image/ktx2' ? ktx2Size(t.getImage()) : [0, 0];
-      const ok = mime === 'image/ktx2' && pow2(w) && pow2(h) && Math.max(w, h) <= BUDGETS.max_texture_px;
+      const img = t.getImage();
+      const magic = !!img && img.byteLength >= 12 && KTX2_MAGIC.every((b, k) => img[k] === b);
+      const problem = mime === 'image/ktx2' ? (magic ? ktx2Structure(img) : 'bytes are not KTX2') : null;
+      const [w, h] = mime === 'image/ktx2' && magic && img.byteLength >= 28 ? ktx2Size(img) : [0, 0];
+      const ok = mime === 'image/ktx2' && !problem && pow2(w) && pow2(h) && Math.max(w, h) <= BUDGETS.max_texture_px;
       texOk &&= ok;
-      texInfo.push(`${t.getName()} ${mime} ${w}x${h}`);
+      texInfo.push(`${t.getName()} ${mime}${problem ? ` (${problem})` : ''} ${w}x${h}`);
     }
     add(lod, 'textures.ktx2_pow2_max', texOk, texInfo.join('; ') || 'no textures');
-    for (const m of root.listMaterials()) {
+    for (const m of gltfRoot.listMaterials()) {
       const missing = [m.getBaseColorTexture(), m.getNormalTexture(), m.getMetallicRoughnessTexture()].some((t) => t && !t.getImage());
       if (missing) add(lod, `materials.missing_texture.${m.getName()}`, false, 'texture without image data');
       if (/leaf|impostor/i.test(m.getName())) add(lod, `materials.alpha.${m.getName()}`, m.getAlphaMode() === 'MASK' && m.getDoubleSided(), `alphaMode=${m.getAlphaMode()}, doubleSided=${m.getDoubleSided()}`);
@@ -107,21 +201,30 @@ export async function validateAsset(id, { root = ROOT } = {}) {
     }
 
     // 4. scale and pivot
-    const scene = root.listScenes()[0];
+    const scene = gltfRoot.listScenes()[0];
     // Skinned meshes: Meshopt quantisation moves the dequantisation transform into the inverse
     // bind matrices, so node-based bounds are meaningless; measure the unquantised Blender export
     // (bind pose) instead. Skin/clip checks below.
-    const skinned = root.listSkins().length > 0;
-    const boundsDoc = skinned ? await io.read(join(ROOT, 'work', id, f)) : doc;
+    const skinned = gltfRoot.listSkins().length > 0;
+    let boundsDoc = doc;
+    if (skinned) {
+      const src = join(root, 'work', id, f); // unquantised Blender export next to opt/
+      try {
+        boundsDoc = await io.read(src);
+      } catch (e) {
+        add(lod, 'files.bind_pose_source', false, `cannot read ${src}: ${e.code ?? e.message}`);
+        continue;
+      }
+    }
     const { min, max } = getBounds(boundsDoc.getRoot().listScenes()[0]);
     if (skinned) {
-      const skins = root.listSkins();
+      const skins = gltfRoot.listSkins();
       const joints = Math.max(...skins.map((s) => s.listJoints().length));
       add(lod, 'skin.joints', joints <= 64, `${skins.length} skin(s), ${joints} joints (limit 64 for GPU skinning uniforms)`);
       const req = recipe.animations?.required ?? [];
-      const clips = root.listAnimations().map((a) => a.getName());
+      const clips = gltfRoot.listAnimations().map((a) => a.getName());
       add(lod, 'animation.clips', req.every((c) => clips.includes(c)), `clips: ${clips.join(', ') || 'none'}; required: ${req.join(', ') || 'none'}`);
-      for (const mesh of root.listMeshes()) for (const p of mesh.listPrimitives()) {
+      for (const mesh of gltfRoot.listMeshes()) for (const p of mesh.listPrimitives()) {
         const ok = p.getAttribute('JOINTS_0') && p.getAttribute('WEIGHTS_0') && !p.getAttribute('JOINTS_1');
         add(lod, `skin.influences.${mesh.getName()}`, !!ok, ok ? 'JOINTS_0/WEIGHTS_0 only (<= 4 influences)' : 'missing or more than 4 influences');
       }
@@ -140,8 +243,8 @@ export async function validateAsset(id, { root = ROOT } = {}) {
       add(lod, 'scale.footprint', footprint >= budget.footprint_m[0] && footprint <= budget.footprint_m[1], `footprint ${size[0].toFixed(2)} x ${size[2].toFixed(2)} m`);
       add(lod, 'budget.file_size', bytes.byteLength <= budget.max_bytes, `${(bytes.byteLength / 1048576).toFixed(2)} MiB (limit ${(budget.max_bytes / 1048576).toFixed(0)} MiB)`);
     }
-    lods.push({ lod, file: f, bytes: bytes.byteLength, triangles: tris, primitives: prims, materials: root.listMaterials().map((m) => m.getName()),
-      textures: root.listTextures().map((t) => ({ name: t.getName(), mime: t.getMimeType(), px: t.getMimeType() === 'image/ktx2' ? ktx2Size(t.getImage()) : null, bytes: t.getImage().byteLength })),
+    lods.push({ lod, file: f, bytes: bytes.byteLength, triangles: tris, primitives: prims, materials: gltfRoot.listMaterials().map((m) => m.getName()),
+      textures: gltfRoot.listTextures().map((t) => ({ name: t.getName(), mime: t.getMimeType(), px: t.getMimeType() === 'image/ktx2' && t.getImage().byteLength >= 28 ? ktx2Size(t.getImage()) : null, bytes: t.getImage().byteLength })),
       bbox: { min: min.map((v) => +v.toFixed(3)), max: max.map((v) => +v.toFixed(3)) }, size_m: size.map((v) => +v.toFixed(3)), extensions: used });
   }
 
@@ -159,6 +262,7 @@ export async function validateAsset(id, { root = ROOT } = {}) {
   const warnings = checks.filter((c) => c.status === 'warning').length;
   const result = { asset_id: id, version: recipe.version, status: errors ? 'fail' : 'pass', errors, warnings, validated_at: new Date().toISOString(),
     note: 'Technical validation only. Artistic approval is a separate human review.', lods, checks };
+  await mkdir(join(root, 'work', id), { recursive: true });
   await writeFile(join(root, 'work', id, 'validation.json'), JSON.stringify(result, null, 2) + '\n');
   return result;
 }
