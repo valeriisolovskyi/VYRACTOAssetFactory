@@ -43,6 +43,48 @@ export function isGlb(buffer: ArrayBuffer): boolean {
   return buffer.byteLength >= 12 && new DataView(buffer).getUint32(0, true) === GLB_MAGIC;
 }
 
+type TextureDef = { name?: string; source?: number; extensions?: Record<string, { source?: number }> };
+type ParsedGltf = Pick<GLTF, 'scene'> & { parser: { json: GLTF['parser']['json']; getDependencies(type: 'texture'): Promise<unknown[]> } };
+
+const isAbort = (e: unknown) => (e as { name?: string } | null)?.name === 'AbortError';
+
+/**
+ * Resolves every texture the GLB declares and returns them (index-aligned with json.textures).
+ * GLTFLoader turns a texture that failed to load into `null` and only logs it, so any null fails
+ * the load. On every failure the parsed scene is disposed exactly once here and a typed error is
+ * thrown: 'aborted' when the load was cancelled meanwhile, otherwise 'texture'.
+ */
+export async function resolveTextures(gltf: ParsedGltf, url: string, signal?: AbortSignal): Promise<unknown[]> {
+  const fail = (err: AssetLoadError): never => {
+    disposeObject(gltf.scene);
+    throw err;
+  };
+  const aborted = () => new AssetLoadError('aborted', 'Load cancelled', url);
+  const declared = (gltf.parser.json.textures ?? []) as TextureDef[];
+  let resolved: unknown[] = [];
+  if (declared.length > 0) {
+    try {
+      resolved = await gltf.parser.getDependencies('texture');
+    } catch (e) {
+      if (signal?.aborted || isAbort(e)) return fail(aborted());
+      const message = e instanceof Error ? e.message : String(e);
+      return fail(new AssetLoadError('texture', `Textures could not be loaded: ${message}`, url, [message]));
+    }
+  }
+  if (signal?.aborted) return fail(aborted());
+  const images = (gltf.parser.json.images ?? []) as { name?: string; uri?: string }[];
+  const label = (i: number) => {
+    const def = declared[i];
+    // KTX2 images are referenced through KHR_texture_basisu.source.
+    const src = def?.extensions?.KHR_texture_basisu?.source ?? def?.source ?? -1;
+    const img = images[src];
+    return def?.name ?? img?.name ?? img?.uri ?? `texture #${i}`;
+  };
+  const missing = declared.map((_, i) => (resolved[i] ? null : label(i))).filter((n): n is string => n !== null);
+  if (missing.length > 0) return fail(new AssetLoadError('texture', `${missing.length} texture(s) failed to load or decode.`, url, missing));
+  return resolved;
+}
+
 export class AssetLoader {
   private readonly gltf: GLTFLoader;
   private readonly ktx2: KTX2Loader;
@@ -71,26 +113,7 @@ export class AssetLoader {
       throw new AssetLoadError('aborted', 'Load cancelled', url);
     }
 
-    // GLTFLoader turns a texture that failed to load into `null` and only logs it. Ask the parser
-    // for every declared texture (cached promises) and fail on any that resolved to null.
-    type TextureDef = { name?: string; source?: number; extensions?: Record<string, { source?: number }> };
-    const declared = (gltf.parser.json.textures ?? []) as TextureDef[];
-    const resolved = declared.length > 0 ? await gltf.parser.getDependencies('texture') : [];
-    const images = (gltf.parser.json.images ?? []) as { name?: string; uri?: string }[];
-    const label = (i: number) => {
-      const def = declared[i];
-      // KTX2 images are referenced through KHR_texture_basisu.source.
-      const src = def?.extensions?.KHR_texture_basisu?.source ?? def?.source ?? -1;
-      const img = images[src];
-      return def?.name ?? img?.name ?? img?.uri ?? `texture #${i}`;
-    };
-    const missing = resolved
-      .map((t, i) => (t ? null : label(i)))
-      .filter((n): n is string => n !== null);
-    if (missing.length > 0) {
-      disposeObject(gltf.scene);
-      throw new AssetLoadError('texture', `${missing.length} texture(s) failed to load or decode.`, url, missing);
-    }
+    const resolved = await resolveTextures(gltf, url, signal);
 
     let compressed = 0;
     const used = new Set<unknown>();
