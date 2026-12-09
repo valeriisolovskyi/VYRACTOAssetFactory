@@ -145,18 +145,27 @@
         ]
       },
       "hair": {
-        "thick": 0.003,
+        "thick": 0.007,
         "smooth": 6,
-        "top_extra": 0.0,
+        "top_extra": 0.016,
         "front": 0.058,
         "back": -0.05,
         "ear": 0.032,
-        "fade": 0.25,
+        "fade": 0.0,
         "shell_color": [
           0.14,
           0.1,
           0.075
-        ]
+        ],
+        "tousle": 0.25,
+        "post_smooth": 1,
+        "grooves": {
+          "n": 40,
+          "amp": 0.5,
+          "whorl_back": 0.07
+        },
+        "lic_len": 40,
+        "lic_grain": 2
       }
     },
     "texture_px": 2048,
@@ -194,7 +203,7 @@
         0.008,
         0.014
       ],
-      "segments": 7,
+      "segments": 9,
       "sweep": [
         0.0,
         1.0,
@@ -205,44 +214,28 @@
       "whorl_back": 0.07,
       "passes": [
         {
-          "cards": 170,
+          "cards": 900,
           "len_top": [
-            0.07,
-            0.1
-          ],
-          "len_side": [
-            0.04,
+            0.035,
             0.06
           ],
-          "volume": 0.004,
-          "width": [
-            0.026,
-            0.034
-          ]
-        },
-        {
-          "cards": 110,
-          "len_top": [
-            0.08,
-            0.11
-          ],
           "len_side": [
-            0.05,
-            0.07
-          ],
-          "volume": 0.014,
-          "width": [
-            0.022,
+            0.015,
             0.03
+          ],
+          "volume": 0.002,
+          "width": [
+            0.006,
+            0.012
           ]
         }
       ],
-      "mode": "locks",
-      "thick_ratio": 0.35,
-      "ring": 6,
+      "mode": "cards",
+      "thick_ratio": 0.3,
+      "ring": 8,
       "roughness": 0.4,
-      "top_only": true,
-      "top_min": 0.08
+      "top_min": 0.08,
+      "on_shell": true
     },
     "brows": {
       "tufts": 0
@@ -302,7 +295,13 @@
     ],
     "eye_rough": 0.05,
     "cavity": 0.75,
-    "head_texture_px": 2048
+    "head_texture_px": 2048,
+    "head_uv": {
+      "mode": "mh"
+    },
+    "card_core": 0.25,
+    "clump_strands": 45,
+    "card_tint": 0.8
   },
   "budget_class": "character",
   "pivot": "base_centre",

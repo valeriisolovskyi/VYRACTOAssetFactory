@@ -30,7 +30,7 @@ from factory.generators.human import smoothstep
 
 # ------------------------------------------------------------------ strand atlas
 
-def strand_atlas(path: Path, color, n: int = 1024, seed: int = 7) -> Path:
+def strand_atlas(path: Path, color, n: int = 1024, seed: int = 7, core=0.95, clump_strands=170, tint=1.0) -> Path:
     """RGBA atlas, 4 columns: 0-1 hair clumps (long), 2 brow strands (short, fine), 3 lashes.
     Strands are splatted as thin wavy lines; alpha tapers to the tip (v = 1 at the top of the image
     is the root, image row 0 = v 1)."""
@@ -59,6 +59,7 @@ def strand_atlas(path: Path, color, n: int = 1024, seed: int = 7) -> Path:
     # Each lock has a soft solid core (clean, readable silhouette: tapered lock shape) with
     # individual strands drawn over it for detail and a few stray strands outside.
     cl = n // 16
+    core_k = core
     core = np.zeros((n, n), np.float32)
     yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
     tt = 1 - yy / (n - 1)                                  # 0 root (bottom row) .. 1 tip
@@ -72,11 +73,11 @@ def strand_atlas(path: Path, color, n: int = 1024, seed: int = 7) -> Path:
         d = np.abs(xx - cx) - half
         lock = np.clip(0.5 - d / 2.5, 0, 1) * ((xx >= c0) & (xx < c1))
         core = np.maximum(core, lock)
-        for _ in range(170):
+        for _ in range(clump_strands):
             x0 = mid + rng.normal(0, cl * 0.2)
             x1 = mid + bend + (x0 - mid) * rng.uniform(0.2, 0.6)
             strand(x0, x1, rng.uniform(0.75, 1.0) * tip_len, rng.uniform(1.0, 1.6), rng.uniform(0.75, 1.25), rng.uniform(0.2, 0.8), c0 + 1, c1 - 1)
-    acc[:, : n // 2] = np.maximum(acc[:, : n // 2], core[:, : n // 2] * 0.95)
+    acc[:, : n // 2] = np.maximum(acc[:, : n // 2], core[:, : n // 2] * core_k)
     shade[:, : n // 2] += (core[:, : n // 2] * 0.95 - np.minimum(core[:, : n // 2] * 0.95, 0)) * 0.0
     # brows: column 2, short strands
     for _ in range(700):
@@ -96,7 +97,7 @@ def strand_atlas(path: Path, color, n: int = 1024, seed: int = 7) -> Path:
     srgb = np.array(color, np.float32)          # recipe colours are sRGB
     rows = np.linspace(1, 0, n)[:, None]                 # v: 0 root (bottom) .. 1 tip (top)
     root_dark = 0.7 + 0.3 * smoothstep(0.0, 0.35, 1 - rows)   # darker towards the root
-    rgb = srgb[None, None, :] * (br * root_dark)[..., None]
+    rgb = srgb[None, None, :] * (br * root_dark * tint)[..., None]
     # columns 2-3 (brows, lashes) a touch darker
     img = np.dstack([np.clip(rgb, 0, 1), cov])
     Image.fromarray((img * 255).astype(np.uint8), "RGBA").save(path)
@@ -241,9 +242,11 @@ def add_lock(V, F, UV, W, pts, side_vecs, up_vecs, widths, thick_ratio, uv_rect,
 
 # ------------------------------------------------------------------ hair cards
 
-def hair_cards(B: human.Body, spec: dict, rng) -> tuple:
+def hair_cards(B: human.Body, spec: dict, rng, shell=None) -> tuple:
+    """`shell`: BVH of the hair-mass garment; cards then root on (and follow) its surface."""
     bm = mh.basemesh()
-    tree = skin_bvh(B)
+    skin = skin_bvh(B)
+    tree = shell or skin
     masks = human.region_masks(B, {"hair": spec["shell"]})
     hm = masks["hair"]
     faces = [bm.faces[i] for i in B.body_faces if min(hm[bm.faces[i]]) > 0.5]
@@ -268,10 +271,15 @@ def hair_cards(B: human.Body, spec: dict, rng) -> tuple:
         f = tri_c[ci]
         bc = rng.dirichlet(np.ones(len(f)))
         root = (P[f] * bc[:, None]).sum(0)
-        loc, nrm, _, _ = tree.find_nearest(Vector(root))
+        loc, nrm, _, _ = skin.find_nearest(Vector(root))
         if loc is None:
             continue
         root = np.array(loc)
+        if shell is not None:
+            hit = shell.ray_cast(Vector(root + np.array(nrm) * 0.06), -Vector(nrm), 0.08)
+            if hit[0] is None:
+                continue
+            root = np.array(hit[0])
         rel_front = c[1] - root[1]                 # >0 towards the face
         on_top = smoothstep(c[2] + 0.07, c[2] + 0.12, root[2])
         if spec.get("top_only"):
@@ -298,7 +306,10 @@ def hair_cards(B: human.Body, spec: dict, rng) -> tuple:
             d2 = sweep - n * (sweep @ n)
             d2 = d2 / (np.linalg.norm(d2) + 1e-9)
             mix = spec.get("sweep_mix", 0.7) * (1.0 if spec.get("top_only") else on_top)
-            d = d * (1 - mix) + d2 * mix
+            if d @ d2 >= 0:
+                d = d * (1 - mix) + d2 * mix
+            else:                                    # opposed (front of a swept-back top): no cancelling blend
+                d = d2 if mix > 0.35 else d
             d += np.array([0, 0, -1]) * 0.12 * side * t          # gravity on the sides
             d = d - n * (d @ n)
             d /= np.linalg.norm(d) + 1e-9
@@ -617,6 +628,32 @@ def head_uv_split(A, B: human.Body, spec: dict):
             uv = list(zip(u, v))
         A.uvs[fi] = [tuple(map(float, t)) for t in uv]
 
+    if spec.get("mode") == "mh":
+        # MakeHuman's own head unwrap (no folds, no overlaps), repacked: the main head island fills
+        # the left half at full height, ears / mouth interior / small bits and the eye boxes go right.
+        skin = [fi for fi in head if A.face_region[fi] != "eye"]
+        groups = {"main": [], "ears": [], "mouth": [], "bits": []}
+        for fi in skin:
+            cu, cv = np.mean(orig[fi], axis=0)
+            g = "ears" if cu < 0.3 else "mouth" if cv < 0.13 else "bits" if cv > 0.88 else "main"
+            groups[g].append(fi)
+        slots = {"main": (0.005, 0.005, 0.49, 0.99), "ears": (0.53, 0.47, 0.46, 0.34),
+                 "mouth": (0.53, 0.1, 0.3, 0.34), "bits": (0.53, 0.01, 0.3, 0.07)}
+        for g, ids in groups.items():
+            if not ids:
+                continue
+            ouv = np.array([t for fi in ids for t in orig[fi]])
+            lo, hi = ouv.min(0), ouv.max(0)
+            x, y, w, h = slots[g]
+            sc = min(w / max(hi[0] - lo[0], 1e-6), h / max(hi[1] - lo[1], 1e-6))
+            for fi in ids:
+                A.uvs[fi] = [(float(x + (a - lo[0]) * sc), float(y + (b - lo[1]) * sc)) for a, b in orig[fi]]
+            print("head_uv mh", g, len(ids), "scale", round(float(sc), 2))
+        for fi in head:                                   # eye boxes: move to the right column
+            if A.face_region[fi] == "eye":
+                A.uvs[fi] = [(u + 0.55, v) for u, v in A.uvs[fi]]
+        return head
+
     # pass 2: folds. Faces whose UV winding is flipped, or that face inwards, would overlap other
     # texels (inner lids, lid creases, nostrils, ear backs). They keep their own MakeHuman UVs,
     # scaled into a strip at the top of the texture: no overlaps, still painted and baked.
@@ -709,6 +746,7 @@ def bake_ao_multi(obj, outs: list, n: int, samples=24, distance=0.08):
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
     scn.render.bake.margin = 40
+    scn.render.bake.margin_type = "EXTEND"   # ADJACENT_FACES copies from the strip islands and leaves holes black
     bpy.ops.object.bake(type="AO")
     for md, sr in mods:
         md.show_render = sr
@@ -789,14 +827,18 @@ def build(params: dict, tex: dict, lod: int, seed: int):
     info = {"garments": ginfo}
 
     # ---- cards (hair, brows, lashes) share one strand atlas / material
-    atlas = strand_atlas(tdir / f"{stem}_strands.png", params["hair_color"], 1024, seed)
+    atlas = strand_atlas(tdir / f"{stem}_strands.png", params["hair_color"], 1024, seed, params.get("card_core", 0.95), params.get("clump_strands", 170), params.get("card_tint", 1.0))
     cmat = card_material(f"{stem}_strands", atlas, params.get("card_cutoff", 0.4))
     cards = {}
     hc = params["hair_cards"]
+    shell_tree = None
+    if hc.get("on_shell"):
+        hf = [i for i, r in enumerate(A.face_region) if r == "hair"]
+        shell_tree = BVHTree.FromPolygons([Vector(tuple(map(float, p))) for p in A.verts], [A.faces[i] for i in hf], all_triangles=False)
     HV = [[], [], [], []]
     info["hair_cards"] = 0
     for ps in hc.get("passes", [{}]):
-        hv = hair_cards(B, {**hc, **ps}, rng)
+        hv = hair_cards(B, {**hc, **ps}, rng, shell_tree)
         base = len(HV[0])
         HV[0] += hv[0]
         HV[1] += [[i + base for i in f] for f in hv[1]]

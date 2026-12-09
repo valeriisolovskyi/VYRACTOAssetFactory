@@ -674,11 +674,27 @@ def _hair_tousle(B: Body, spec):
     rng = np.random.default_rng(spec.get("seed", 7))
     waves = [(rng.normal(size=3) * rng.uniform(40, 120), rng.uniform(0, 6.3)) for _ in range(7)]
 
+    gr = spec.get("grooves")
+    top = B.lm["head_top"]
+    crown = np.array([gr.get("whorl_x", 0.015), top[1] + gr.get("whorl_back", 0.07), top[2] - 0.01]) if gr else None
+
     def extra(verts, P, base, n):
         d = P - base
         th = np.linalg.norm(d, axis=1)
         q = sum(np.sin(base @ k + ph) for k, ph in waves) / len(waves) ** 0.5
-        return P + n * (th * amp * np.clip(q, -0.6, 1.0))[:, None]
+        off = th * amp * np.clip(q, -0.6, 1.0)
+        if gr:
+            # combed ridges: lines radiating from the crown whorl (sculpted / stylised hair mass);
+            # the cross-flow coordinate is the azimuth around the crown, wobbled by low noise
+            r = base - crown
+            phi = np.arctan2(r[:, 0], -r[:, 1])
+            dist = np.linalg.norm(r, axis=1)
+            wob = sum(np.sin(base @ k * 0.5 + ph) for k, ph in waves[:3]) / 3 ** 0.5
+            ph = phi * gr.get("n", 36) / 2 + gr.get("wobble", 1.2) * wob + gr.get("twist", 1.5) * np.sqrt(dist / 0.1)
+            ridge = 1 - np.abs(np.sin(ph)) ** gr.get("sharp", 0.7)          # rounded locks, narrow gaps
+            near = smoothstep(0.0, 0.03, dist)                              # calm at the whorl
+            off = off + th * gr.get("amp", 0.4) * (ridge - 0.5) * near
+        return P + n * off[:, None]
     return extra
 
 

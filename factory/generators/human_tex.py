@@ -262,7 +262,7 @@ class Painter:
         v = 0.55 + 0.35 * strands + 0.25 * strands2 + 0.15 * (low - 0.5)
         col = hc[None, None, :] * v[..., None]
         # soft hairline: fade to scalp/skin colour near the region boundary
-        d = edge_distance(m, 20)
+        d = edge_distance(m | (self.reg < 0), 20)   # UV seams are not hairlines
         fade = smoothstep(1, 14, d)
         scalp = srgb(skin_rgb) * 0.8 * 0.5 + hc * 0.5
         sparse = smoothstep(0.35, 0.75, strands2 * fade + 0.4 * fade)
@@ -300,7 +300,8 @@ class Painter:
         ln = np.sqrt(a * a + b * b) + 1e-9
         a, b = a / ln, b / ln
         rng = self.rng
-        white = rng.random((n, n)).astype(np.float32)
+        g = spec.get("lic_grain", 1)                 # strand thickness in texels
+        white = rng.random((n // g + 1, n // g + 1)).astype(np.float32).repeat(g, 0).repeat(g, 1)[:n, :n]
         yy, xx = np.nonzero(m)
         fa, fb = a[yy, xx], b[yy, xx]
         out = []
