@@ -108,13 +108,33 @@ export async function validateAsset(id, { root = ROOT } = {}) {
 
     // 4. scale and pivot
     const scene = root.listScenes()[0];
-    const { min, max } = getBounds(scene);
+    // Skinned meshes: Meshopt quantisation moves the dequantisation transform into the inverse
+    // bind matrices, so node-based bounds are meaningless; measure the unquantised Blender export
+    // (bind pose) instead. Skin/clip checks below.
+    const skinned = root.listSkins().length > 0;
+    const boundsDoc = skinned ? await io.read(join(ROOT, 'work', id, f)) : doc;
+    const { min, max } = getBounds(boundsDoc.getRoot().listScenes()[0]);
+    if (skinned) {
+      const skins = root.listSkins();
+      const joints = Math.max(...skins.map((s) => s.listJoints().length));
+      add(lod, 'skin.joints', joints <= 64, `${skins.length} skin(s), ${joints} joints (limit 64 for GPU skinning uniforms)`);
+      const req = recipe.animations?.required ?? [];
+      const clips = root.listAnimations().map((a) => a.getName());
+      add(lod, 'animation.clips', req.every((c) => clips.includes(c)), `clips: ${clips.join(', ') || 'none'}; required: ${req.join(', ') || 'none'}`);
+      for (const mesh of root.listMeshes()) for (const p of mesh.listPrimitives()) {
+        const ok = p.getAttribute('JOINTS_0') && p.getAttribute('WEIGHTS_0') && !p.getAttribute('JOINTS_1');
+        add(lod, `skin.influences.${mesh.getName()}`, !!ok, ok ? 'JOINTS_0/WEIGHTS_0 only (<= 4 influences)' : 'missing or more than 4 influences');
+      }
+    }
     const size = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
     const tol = BUDGETS.pivot_tolerance_m;
     add(lod, 'pivot.base_at_y0', Math.abs(min[1]) <= tol, `min y = ${min[1].toFixed(3)} m`);
     const cx = (min[0] + max[0]) / 2, cz = (min[2] + max[2]) / 2;
     const footprint = Math.max(size[0], size[2]);
-    if ((recipe.pivot ?? 'base_centre') === 'base_centre') add(lod, 'pivot.centred_xz', Math.abs(cx) <= Math.max(tol, footprint * 0.1) && Math.abs(cz) <= Math.max(tol, footprint * 0.1), `bbox centre x=${cx.toFixed(2)}, z=${cz.toFixed(2)} m`);
+    // characters: pivot is between the ankles; the A-pose bind pose holds the hands forward,
+    // so the bind-pose bbox centre sits ahead of the pivot (budget centre_tolerance_m)
+    const ctol = budget?.centre_tolerance_m ?? Math.max(tol, footprint * 0.1);
+    if ((recipe.pivot ?? 'base_centre') === 'base_centre') add(lod, 'pivot.centred_xz', Math.abs(cx) <= ctol && Math.abs(cz) <= ctol, `bbox centre x=${cx.toFixed(2)}, z=${cz.toFixed(2)} m (tolerance ${ctol.toFixed(2)})`);
     if (budget) {
       add(lod, 'scale.height', size[1] >= budget.height_m[0] && size[1] <= budget.height_m[1], `height ${size[1].toFixed(2)} m (expected ${budget.height_m.join('–')})`);
       add(lod, 'scale.footprint', footprint >= budget.footprint_m[0] && footprint <= budget.footprint_m[1], `footprint ${size[0].toFixed(2)} x ${size[2].toFixed(2)} m`);

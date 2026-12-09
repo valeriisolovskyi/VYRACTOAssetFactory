@@ -116,7 +116,10 @@ async function main() {
     const reports = [];
     for (const f of files) {
       const t0 = performance.now();
-      const r = await optimizeFile(join(work, f), join(work, 'opt', f), { maxTexturePx: recipe.texture_max_px ?? 1024, maxNormalPx: recipe.normal_max_px ?? 1024,
+      const lod = Number(/_LOD(\d+)\.glb$/.exec(f)?.[1] ?? 0);
+      const lodPx = recipe.lod_texture_max_px?.[String(lod)];   // far LODs can carry smaller textures
+      const maxTex = Math.min(recipe.texture_max_px ?? 1024, lodPx ?? Infinity);
+      const r = await optimizeFile(join(work, f), join(work, 'opt', f), { maxTexturePx: maxTex, maxNormalPx: Math.min(recipe.normal_max_px ?? 1024, maxTex),
         aoPng: (() => { const l = Object.values(build.lods).find((x) => x.file.endsWith(f)); return l?.ao ? join(ROOT, l.ao) : null; })(),
         aoMaxPx: null });
       r.seconds = +((performance.now() - t0) / 1000).toFixed(1);

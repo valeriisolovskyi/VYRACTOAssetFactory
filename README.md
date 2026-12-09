@@ -57,6 +57,11 @@ without code changes, and keeps technical validation and art review as separate 
 with `npm run showroom:install && npm run showroom`. See
 [apps/model-showroom/README.md](apps/model-showroom/README.md).
 
+## Characters
+
+Casual street NPCs (rigged, walk/idle clips, LOD0-2) are described in [docs/NPC.md](docs/NPC.md).
+They need the CC0 MakeHuman data: `tools/third_party/fetch_mpfb.sh`.
+
 ## Integration boundary
 
 `dist/runtime/` is the hand-over: `manifest.json` uses the engine's `ManifestEntry` shape

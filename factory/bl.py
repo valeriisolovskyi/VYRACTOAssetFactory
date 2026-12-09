@@ -333,7 +333,7 @@ def mesh_stats(objs) -> dict:
             "dimensions_m": {"width_x": round(size[0], 3), "height_y": round(size[2], 3), "depth_z": round(size[1], 3)}}
 
 
-def export_glb(objs, path: Path) -> None:
+def export_glb(objs, path: Path, animations: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
@@ -343,8 +343,11 @@ def export_glb(objs, path: Path) -> None:
         filepath=str(path), export_format="GLB", use_selection=True, export_apply=True,
         export_yup=True, export_texcoords=True, export_normals=True, export_tangents=False,
         export_materials="EXPORT", export_image_format="AUTO", export_cameras=False,
-        export_lights=False, export_animations=False, export_extras=True,
+        export_lights=False, export_animations=animations, export_extras=True,
         export_vertex_color="ACTIVE", export_all_vertex_colors=False,
+        **({"export_skins": True, "export_animation_mode": "ACTIONS", "export_force_sampling": True,
+            "export_influence_nb": 4, "export_all_influences": False, "export_def_bones": False,
+            "export_anim_single_armature": True, "export_reset_pose_bones": True} if animations else {}),
     )
 
 
