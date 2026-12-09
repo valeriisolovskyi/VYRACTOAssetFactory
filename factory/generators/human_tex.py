@@ -185,7 +185,8 @@ class Painter:
             brow = np.maximum(brow, np.where(inside | (soft > 0), soft, 0))
         strokes = self.noise(1.0, 300, aniso=(0.3, 1.0))
         brow = brow * (0.45 + 0.55 * strokes)
-        col = col * (1 - brow[..., None] * 0.7) + bc * brow[..., None] * 0.7
+        bp = spec.get("brow_paint", 0.7)  # avatar: brow cards on top, keep only a soft base
+        col = col * (1 - brow[..., None] * bp) + bc * brow[..., None] * bp
         # stubble / beard shadow
         if spec.get("stubble", 0) > 0:
             mouth_z = c[2] - 0.075
