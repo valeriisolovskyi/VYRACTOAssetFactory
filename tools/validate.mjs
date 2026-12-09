@@ -15,6 +15,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { getBounds } from '@gltf-transform/functions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import validator from 'gltf-validator';
+import { decodeKtx2 } from './lib/ktx2-decode.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BUDGETS = JSON.parse(await readFile(join(ROOT, 'tools', 'budgets.json'), 'utf8'));
@@ -30,9 +31,9 @@ const pow2 = (n) => n > 0 && (n & (n - 1)) === 0;
 
 const KTX2_MAGIC = [0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a];
 
-// Per-image facts read straight from the GLB container (independent of glTF-Transform): the declared
-// mimeType and whether the embedded bytes really start with the KTX2 identifier.
-export function glbImageInfo(bytes) {
+// Raw images of a GLB, read straight from the container (independent of glTF-Transform), in
+// images[] order so they line up with validator pointers /images/N: { name, mimeType, data }.
+function glbImages(bytes) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
   if (u8.byteLength < 20 || dv.getUint32(0, true) !== 0x46546c67) return [];
@@ -49,10 +50,32 @@ export function glbImageInfo(bytes) {
     const bv = img.bufferView != null ? json.bufferViews?.[img.bufferView] : null;
     let data = null;
     if (bv && bin && (bv.buffer ?? 0) === 0) data = bin.subarray(bv.byteOffset ?? 0, (bv.byteOffset ?? 0) + bv.byteLength);
+    return { name: img.name ?? null, mimeType: img.mimeType ?? null, data };
+  });
+}
+
+// Per-image container facts: declared mimeType, KTX2 magic, KTX2 container structure. Structure only:
+// whether the Basis payload decodes is decided by decodeImages() below.
+export function glbImageInfo(bytes) {
+  return glbImages(bytes).map(({ mimeType, data }) => {
     const ktx2Bytes = !!data && data.length >= 12 && KTX2_MAGIC.every((b, i) => data[i] === b);
     const ktx2Problem = ktx2Bytes ? ktx2Structure(data) : 'not KTX2';
-    return { mimeType: img.mimeType ?? null, ktx2Bytes, ktx2Valid: ktx2Problem === null, ktx2Problem };
+    return { mimeType, ktx2Bytes, ktx2Valid: ktx2Problem === null, ktx2Problem };
   });
+}
+
+// Decoder-level check: transcodes every KTX2 image whose container is sound with the runtime's Basis
+// transcoder (tools/lib/ktx2-decode.mjs). Adds ktx2Decoded (true only after every mip level, layer and
+// face decoded) and ktx2Decode ({ ok, problem | width, height, levels, format }) to each info entry.
+export async function decodeImages(bytes, info = glbImageInfo(bytes)) {
+  const raw = glbImages(bytes);
+  for (const [i, img] of info.entries()) {
+    img.name = raw[i]?.name ?? null;
+    if (img.mimeType !== 'image/ktx2') continue;
+    img.ktx2Decode = img.ktx2Valid ? await decodeKtx2(raw[i].data) : { ok: false, problem: `not decoded: container ${img.ktx2Problem}` };
+    img.ktx2Decoded = img.ktx2Decode.ok === true;
+  }
+  return info;
 }
 
 // Structural check of a KTX2 container (spec section 3): header, index and level index must be
@@ -83,21 +106,24 @@ export function ktx2Structure(data) {
 }
 
 // glTF-Validator 2.0.0-dev.3.10 (the installed version) predates KHR_texture_basisu. For every
-// sound KTX2 image it emits exactly two compatibility notices, both severity 1 (warning):
-//   VALUE_NOT_IN_LIST          at /images/N/mimeType  "Invalid value 'image/ktx2'. Valid values are ('image/jpeg', 'image/png')."
-//   IMAGE_UNRECOGNIZED_FORMAT  at /images/N           "Image format not recognized."
-// (plus UNUSED_OBJECT info on the image, which is left alone). Only those two, only on an image that
-// is declared image/ktx2 AND whose bytes are a structurally sound KTX2 container (ktx2Structure), are
-// dropped. Everything else stays and counts: a PNG/JPEG that fails to parse, image/ktx2 over non-KTX2
-// or malformed KTX2 bytes, the same codes on another pointer.
+// sound KTX2 image it emits exactly these two compatibility notices, both severity 1 (warning), plus an
+// UNUSED_OBJECT info on the image that is left alone. The table is the whole allow-list: code,
+// severity, pointer shape and message must all match.
+export const KTX2_COMPAT_NOTICES = [
+  { code: 'VALUE_NOT_IN_LIST', severity: 1, pointer: /^\/images\/(\d+)\/mimeType$/, message: /^Invalid value 'image\/ktx2'\./ },
+  { code: 'IMAGE_UNRECOGNIZED_FORMAT', severity: 1, pointer: /^\/images\/(\d+)$/, message: /^Image format not recognized\.$/ },
+];
+
+// True only for one of the notices above, on an image that is declared image/ktx2, carries KTX2 bytes,
+// has a sound container AND decoded completely (decodeImages). Severity-0 errors, other codes, other
+// messages, other pointers and images that fail any of those conditions are never excused.
 export function isKtx2Notice(m, images) {
-  const hit = /^\/images\/(\d+)(\/mimeType)?$/.exec(m.pointer ?? '');
-  if (!hit) return false;
+  const rule = KTX2_COMPAT_NOTICES.find((r) => r.code === m.code);
+  if (!rule || m.severity !== rule.severity) return false;
+  const hit = rule.pointer.exec(m.pointer ?? '');
+  if (!hit || !rule.message.test(m.message ?? '')) return false;
   const img = images[Number(hit[1])];
-  if (!img || img.mimeType !== 'image/ktx2' || !img.ktx2Bytes || !img.ktx2Valid) return false;
-  if (m.code === 'VALUE_NOT_IN_LIST') return hit[2] === '/mimeType' && /image\/ktx2/.test(m.message ?? '');
-  if (m.code === 'IMAGE_UNRECOGNIZED_FORMAT') return !hit[2];
-  return false;
+  return !!img && img.mimeType === 'image/ktx2' && img.ktx2Bytes === true && img.ktx2Valid === true && img.ktx2Decoded === true;
 }
 
 // Filter the known KTX2 notices and recount every severity from the remaining set, so the summary
@@ -146,14 +172,25 @@ export async function validateAsset(id, { root = ROOT } = {}) {
     const bytes = await readFile(join(dir, f));
     // 1. Khronos validator
     const rep = await validator.validateBytes(new Uint8Array(bytes), { maxIssues: 0, externalResourceFunction: () => Promise.reject(new Error('no external resources')) });
-    const images = glbImageInfo(bytes);
+    const images = await decodeImages(bytes);
     const ist = summarizeIssues(rep.issues, images);
     add(lod, 'gltf_validator.errors', ist.numErrors === 0, `${ist.numErrors} errors, ${ist.numWarnings} warnings, ${ist.numInfos} infos${ist.numErrors ? ': ' + ist.messages.filter((m) => m.severity === 0).slice(0, 5).map((m) => `${m.code} ${m.pointer ?? ''}`).join('; ') : ''}`);
     if (ist.numWarnings) add(lod, 'gltf_validator.warnings', false, ist.messages.filter((m) => m.severity === 1).slice(0, 5).map((m) => `${m.code}: ${m.message}`).join('; '), 'warning');
-    // An image the validator cannot read (other than the known KTX2 notices above) is a broken texture
-    // for the runtime, whatever severity the validator gives it, so it fails the asset.
+    // Validator image diagnostics left after the narrow KTX2 exception fail the asset, whatever severity
+    // the validator gave them.
     const badImages = ist.messages.filter((m) => /^IMAGE_/.test(m.code) && /^\/images\//.test(m.pointer ?? ''));
-    add(lod, 'images.readable', badImages.length === 0, badImages.length ? badImages.slice(0, 5).map((m) => `${m.code} ${m.pointer}`).join('; ') : `${images.length} image(s)`);
+    add(lod, 'images.validator_diagnostics', badImages.length === 0, badImages.length ? badImages.slice(0, 5).map((m) => `${m.code} ${m.pointer} (severity ${m.severity})`).join('; ') : `no image diagnostics left (${images.length} image(s))`);
+    // KTX2: container structure and payload decoding are separate checks. Only the decode check says the
+    // texture is readable.
+    const ktx = images.map((im, i) => ({ ...im, i })).filter((im) => im.mimeType === 'image/ktx2');
+    const label = (im) => `images[${im.i}]${im.name ? ` "${im.name}"` : ''}`;
+    const badContainer = ktx.filter((im) => !im.ktx2Valid);
+    add(lod, 'textures.ktx2_container', badContainer.length === 0, ktx.length === 0 ? 'no KTX2 images'
+      : badContainer.length ? badContainer.map((im) => `${label(im)}: ${im.ktx2Problem}`).join('; ') : `${ktx.length} KTX2 container(s) structurally sound (structure only, not decoding)`);
+    const badDecode = ktx.filter((im) => !im.ktx2Decoded);
+    add(lod, 'textures.ktx2_decode', badDecode.length === 0, ktx.length === 0 ? 'no KTX2 images'
+      : badDecode.length ? badDecode.map((im) => `${label(im)}: ${im.ktx2Decode?.problem ?? 'not decoded'}`).join('; ')
+        : `${ktx.length} KTX2 image(s) fully transcoded with the runtime Basis transcoder: ${ktx.map((im) => `${label(im)} ${im.ktx2Decode.format} ${im.ktx2Decode.width}x${im.ktx2Decode.height}, ${im.ktx2Decode.levels} level(s)`).join('; ')}`);
 
     // 2. structure
     const doc = await io.readBinary(new Uint8Array(bytes));

@@ -11,7 +11,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import validator from 'gltf-validator';
 import { validateAsset } from '../validate.mjs';
-import { boxGlb, fixture, realKtx2, skinnedFixture, skinnedGlb } from './fixtures.mjs';
+import { corruptBasisPayload, fixture, realKtx2, skinnedFixture, skinnedGlb } from './fixtures.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const check = (r, name) => r.checks.find((c) => c.check === name);
@@ -36,7 +36,10 @@ test('A1 valid KTX2 image: passes, no image diagnostics left, counts are clean',
     assert.equal(r.status, 'pass', errorsOf(r).join(', '));
     assert.match(check(r, 'gltf_validator.errors').detail, /^0 errors, 0 warnings/);
     assert.equal(check(r, 'gltf_validator.warnings'), undefined);
-    assert.equal(check(r, 'images.readable').status, 'pass');
+    assert.equal(check(r, 'images.validator_diagnostics').status, 'pass');
+    assert.equal(check(r, 'textures.ktx2_container').status, 'pass');
+    assert.equal(check(r, 'textures.ktx2_decode').status, 'pass');
+    assert.match(check(r, 'textures.ktx2_decode').detail, /images\[0\].*ETC1S 16x16, 5 level/);
   }));
 
 test('A2 expected legacy-validator KTX2 notices: exactly these are emitted for a sound KTX2 and excused', () =>
@@ -58,8 +61,8 @@ test('A3 malformed KTX2 payload (valid magic, mip level outside the file): diagn
   await withFixture(() => fixture({}, { image: { mime: 'image/ktx2', bytes: bad } }), async ({ root, id }) => {
     const r = await validateAsset(id, { root });
     assert.equal(r.status, 'fail');
-    assert.equal(check(r, 'images.readable').status, 'error');
-    assert.match(check(r, 'images.readable').detail, /IMAGE_UNRECOGNIZED_FORMAT \/images\/0/);
+    assert.equal(check(r, 'images.validator_diagnostics').status, 'error');
+    assert.match(check(r, 'images.validator_diagnostics').detail, /IMAGE_UNRECOGNIZED_FORMAT \/images\/0/);
     assert.match(validatorDetail(r), /IMAGE_UNRECOGNIZED_FORMAT/);
     assert.match(check(r, 'textures.ktx2_pow2_max').detail, /mip level 0 out of range/);
   });
@@ -70,7 +73,7 @@ test('A3b truncated KTX2 (header only): diagnostic kept, asset fails', async () 
   await withFixture(() => fixture({}, { image: { mime: 'image/ktx2', bytes: cut } }), async ({ root, id }) => {
     const r = await validateAsset(id, { root });
     assert.equal(r.status, 'fail');
-    assert.equal(check(r, 'images.readable').status, 'error');
+    assert.equal(check(r, 'images.validator_diagnostics').status, 'error');
   });
 });
 
@@ -78,7 +81,7 @@ test('A4 unsupported/invalid image format (image/ktx2 declared over non-KTX2 byt
   withFixture(() => fixture({}, { image: { mime: 'image/ktx2', bytes: new Uint8Array(64).fill(7) } }), async ({ root, id }) => {
     const r = await validateAsset(id, { root });
     assert.equal(r.status, 'fail');
-    assert.match(check(r, 'images.readable').detail, /IMAGE_UNRECOGNIZED_FORMAT \/images\/0/);
+    assert.match(check(r, 'images.validator_diagnostics').detail, /IMAGE_UNRECOGNIZED_FORMAT \/images\/0/);
     assert.match(check(r, 'textures.ktx2_pow2_max').detail, /bytes are not KTX2/);
   }));
 
@@ -86,7 +89,7 @@ test('A5 unrelated IMAGE_UNRECOGNIZED_FORMAT (PNG-declared image with unreadable
   withFixture(() => fixture({}, { image: { mime: 'image/png', bytes: new Uint8Array(64).fill(7) } }), async ({ root, id }) => {
     const r = await validateAsset(id, { root });
     assert.equal(r.status, 'fail');
-    assert.equal(check(r, 'images.readable').status, 'error');
+    assert.equal(check(r, 'images.validator_diagnostics').status, 'error');
     assert.match(check(r, 'gltf_validator.warnings').detail, /IMAGE_UNRECOGNIZED_FORMAT/);
     assert.match(check(r, 'gltf_validator.errors').detail, /^0 errors, 1 warnings/); // recounted, not dropped
   }));
@@ -108,7 +111,7 @@ test('A6 several diagnostics in one report: only the sound KTX2 image is excused
     const raw = (await validator.validateBytes(new Uint8Array(glb), { maxIssues: 0 })).issues.messages;
     const r = await validateAsset(id, { root });
     assert.equal(r.status, 'fail');
-    const readable = check(r, 'images.readable').detail;
+    const readable = check(r, 'images.validator_diagnostics').detail;
     // images 1 (garbage PNG) and 3 (truncated PNG) stay; 0 and 2 (sound KTX2) are excused
     assert.match(readable, /IMAGE_UNRECOGNIZED_FORMAT \/images\/1/);
     assert.match(readable, /IMAGE_UNEXPECTED_EOS \/images\/3/);
@@ -116,6 +119,34 @@ test('A6 several diagnostics in one report: only the sound KTX2 image is excused
     // recount: raw warnings minus exactly the 4 excused notices (2 per KTX2 image); errors untouched
     const rawErr = raw.filter((m) => m.severity === 0).length, rawWarn = raw.filter((m) => m.severity === 1).length;
     assert.match(check(r, 'gltf_validator.errors').detail, new RegExp(`^${rawErr} errors, ${rawWarn - 4} warnings`));
+  });
+});
+
+
+test('A7 structurally valid KTX2 container with a corrupted Basis payload: not excused, decode check fails, asset fails', async () => {
+  for (const part of ['levels', 'global']) {
+    const bad = corruptBasisPayload(await realKtx2(), part);
+    await withFixture(() => fixture({}, { image: { mime: 'image/ktx2', bytes: bad } }), async ({ root, id }) => {
+      const r = await validateAsset(id, { root });
+      assert.equal(r.status, 'fail', part);
+      assert.equal(check(r, 'textures.ktx2_container').status, 'pass', `${part}: container is sound`);
+      assert.equal(check(r, 'textures.ktx2_decode').status, 'error', part);
+      assert.match(check(r, 'textures.ktx2_decode').detail, /^images\[0\]( "[^"]*")?: (transcodeImage|startTranscoding)/);
+      // the validator's IMAGE_UNRECOGNIZED_FORMAT is no longer excused for this image
+      assert.match(check(r, 'images.validator_diagnostics').detail, /IMAGE_UNRECOGNIZED_FORMAT \/images\/0 \(severity 1\)/);
+    });
+  }
+});
+
+test('A8 a corrupted payload in one of several images is reported with its image index', async () => {
+  const images = ['ktx2', { mime: 'image/ktx2', bytes: corruptBasisPayload(await realKtx2(), 'levels') }, 'ktx2'];
+  await withFixture(() => fixture({}, { images }), async ({ root, id }) => {
+    const r = await validateAsset(id, { root });
+    assert.equal(r.status, 'fail');
+    const d = check(r, 'textures.ktx2_decode').detail;
+    assert.match(d, /^images\[1\]/);
+    assert.doesNotMatch(d, /images\[0\]|images\[2\]/);
+    assert.doesNotMatch(check(r, 'images.validator_diagnostics').detail, /\/images\/0 |\/images\/2 /);
   });
 });
 

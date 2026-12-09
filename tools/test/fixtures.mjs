@@ -19,6 +19,20 @@ export async function realKtx2() {
   return ktx2Cache.slice();
 }
 
+/**
+ * Copy of a KTX2 file whose container stays structurally sound (same header, index and byte ranges)
+ * but whose Basis payload is overwritten with deterministic junk: part 'levels' = every mip level's
+ * image data, 'global' = the supercompression global data (ETC1S codebooks and tables).
+ */
+export function corruptBasisPayload(ktx2, part = 'levels') {
+  const b = ktx2.slice();
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const fill = (off, len, seed) => { for (let j = 0; j < len; j++) b[off + j] = (j * 131 + seed) & 255; };
+  if (part === 'global') fill(Number(dv.getBigUint64(64, true)), Number(dv.getBigUint64(72, true)), 3);
+  else for (let i = 0; i < Math.max(dv.getUint32(40, true), 1); i++) fill(Number(dv.getBigUint64(80 + i * 24, true)), Number(dv.getBigUint64(88 + i * 24, true)), 7 + i);
+  return b;
+}
+
 export async function boxGlb({ offset = [0, 0, 0], size = [0.5, 0.8, 0.5], texture = true, image = null, images = null } = {}) {
   await MeshoptEncoder.ready;
   const doc = new Document();

@@ -1,46 +1,78 @@
-// Unit tests for the KTX2 notice helpers in tools/validate.mjs (glbImageInfo, ktx2Structure,
-// isKtx2Notice, summarizeIssues). End-to-end cases are in validate-regressions.test.mjs.
+// Unit tests for the KTX2 helpers in tools/validate.mjs (glbImageInfo, ktx2Structure, decodeImages,
+// isKtx2Notice, summarizeIssues) and the decoder in tools/lib/ktx2-decode.mjs. End-to-end cases are in
+// validate-regressions.test.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { glbImageInfo, isKtx2Notice, ktx2Structure, summarizeIssues } from '../validate.mjs';
-import { boxGlb, realKtx2 } from './fixtures.mjs';
+import { decodeImages, glbImageInfo, isKtx2Notice, KTX2_COMPAT_NOTICES, ktx2Structure, summarizeIssues } from '../validate.mjs';
+import { decodeKtx2 } from '../lib/ktx2-decode.mjs';
+import { boxGlb, corruptBasisPayload, realKtx2 } from './fixtures.mjs';
 
-const warn = (code, pointer, message = '') => ({ code, pointer, message, severity: 1 });
-const SOUND = { mimeType: 'image/ktx2', ktx2Bytes: true, ktx2Valid: true };
+// The exact messages gltf-validator 2.0.0-dev.3.10 emits for a sound KTX2 image (see regression A2).
+const MIME_MSG = "Invalid value 'image/ktx2'. Valid values are ('image/jpeg', 'image/png').";
+const FMT_MSG = 'Image format not recognized.';
+const diag = (code, pointer, message, severity) => ({ code, pointer, message, severity });
+const mimeWarn = (n = 0) => diag('VALUE_NOT_IN_LIST', `/images/${n}/mimeType`, MIME_MSG, 1);
+const fmtWarn = (n = 0) => diag('IMAGE_UNRECOGNIZED_FORMAT', `/images/${n}`, FMT_MSG, 1);
+const SOUND = { mimeType: 'image/ktx2', ktx2Bytes: true, ktx2Valid: true, ktx2Decoded: true };
 
-test('isKtx2Notice: only the two known notices, on their exact pointers, on a sound KTX2 image', () => {
-  const images = [SOUND];
-  assert.equal(isKtx2Notice(warn('IMAGE_UNRECOGNIZED_FORMAT', '/images/0'), images), true);
-  assert.equal(isKtx2Notice(warn('VALUE_NOT_IN_LIST', '/images/0/mimeType', "Invalid value 'image/ktx2'."), images), true);
-  assert.equal(isKtx2Notice(warn('IMAGE_UNRECOGNIZED_FORMAT', '/images/0/mimeType'), images), false);
-  assert.equal(isKtx2Notice(warn('IMAGE_UNRECOGNIZED_FORMAT', '/images/1'), images), false);
-  assert.equal(isKtx2Notice(warn('IMAGE_UNRECOGNIZED_FORMAT', '/textures/0'), images), false);
-  assert.equal(isKtx2Notice(warn('IMAGE_UNRECOGNIZED_FORMAT', undefined), images), false);
-  assert.equal(isKtx2Notice(warn('VALUE_NOT_IN_LIST', '/images/0/mimeType', "Invalid value 'image/webp'."), images), false);
-  assert.equal(isKtx2Notice(warn('VALUE_NOT_IN_LIST', '/images/0', "Invalid value 'image/ktx2'."), images), false);
-  assert.equal(isKtx2Notice({ code: 'IMAGE_UNEXPECTED_EOS', pointer: '/images/0', severity: 0 }, images), false);
-  assert.equal(isKtx2Notice({ code: 'UNUSED_OBJECT', pointer: '/images/0', severity: 2 }, images), false);
+test('allow-list holds exactly the two known severity-1 notices', () => {
+  assert.deepEqual(KTX2_COMPAT_NOTICES.map((r) => [r.code, r.severity]), [['VALUE_NOT_IN_LIST', 1], ['IMAGE_UNRECOGNIZED_FORMAT', 1]]);
 });
 
-test('isKtx2Notice: kept for PNG, for image/ktx2 without KTX2 bytes, and for malformed KTX2', () => {
-  const m = warn('IMAGE_UNRECOGNIZED_FORMAT', '/images/0');
-  assert.equal(isKtx2Notice(m, [{ mimeType: 'image/png', ktx2Bytes: false, ktx2Valid: false }]), false);
-  assert.equal(isKtx2Notice(m, [{ mimeType: 'image/png', ktx2Bytes: true, ktx2Valid: true }]), false);
-  assert.equal(isKtx2Notice(m, [{ mimeType: 'image/ktx2', ktx2Bytes: false, ktx2Valid: false }]), false);
-  assert.equal(isKtx2Notice(m, [{ mimeType: 'image/ktx2', ktx2Bytes: true, ktx2Valid: false }]), false);
-  assert.equal(isKtx2Notice(m, []), false);
+test('suppressed: the expected severity-1 compatibility warnings on a sound, decoded KTX2 image', () => {
+  assert.equal(isKtx2Notice(mimeWarn(), [SOUND]), true);
+  assert.equal(isKtx2Notice(fmtWarn(), [SOUND]), true);
+});
+
+test('not suppressed: IMAGE_UNRECOGNIZED_FORMAT (or the MIME notice) with severity 0', () => {
+  assert.equal(isKtx2Notice({ ...fmtWarn(), severity: 0 }, [SOUND]), false);
+  assert.equal(isKtx2Notice({ ...mimeWarn(), severity: 0 }, [SOUND]), false);
+  assert.equal(isKtx2Notice({ ...fmtWarn(), severity: 2 }, [SOUND]), false);
+  assert.equal(isKtx2Notice({ ...fmtWarn(), severity: undefined }, [SOUND]), false);
+});
+
+test('not suppressed: an unrelated warning at the same pointer', () => {
+  assert.equal(isKtx2Notice(diag('IMAGE_NPOT_DIMENSIONS', '/images/0', 'Image has non-power-of-two dimensions.', 1), [SOUND]), false);
+  assert.equal(isKtx2Notice(diag('IMAGE_UNRECOGNIZED_FORMAT', '/images/0', 'Some other wording.', 1), [SOUND]), false);
+  assert.equal(isKtx2Notice(diag('VALUE_NOT_IN_LIST', '/images/0/mimeType', "Invalid value 'image/webp'.", 1), [SOUND]), false);
+});
+
+test('not suppressed: an unrelated error at the same pointer', () => {
+  assert.equal(isKtx2Notice(diag('IMAGE_UNEXPECTED_EOS', '/images/0', 'Unexpected end of image stream.', 0), [SOUND]), false);
+  assert.equal(isKtx2Notice(diag('IMAGE_DATA_INVALID', '/images/0', 'Image data is invalid.', 0), [SOUND]), false);
+});
+
+test('not suppressed: a diagnostic for a different image pointer or another pointer shape', () => {
+  assert.equal(isKtx2Notice(fmtWarn(1), [SOUND]), false); // no images[1]
+  assert.equal(isKtx2Notice(fmtWarn(1), [SOUND, { mimeType: 'image/png', ktx2Bytes: false, ktx2Valid: false }]), false);
+  assert.equal(isKtx2Notice({ ...fmtWarn(), pointer: '/images/0/mimeType' }, [SOUND]), false);
+  assert.equal(isKtx2Notice({ ...mimeWarn(), pointer: '/images/0' }, [SOUND]), false);
+  assert.equal(isKtx2Notice({ ...fmtWarn(), pointer: '/textures/0' }, [SOUND]), false);
+  assert.equal(isKtx2Notice({ ...fmtWarn(), pointer: undefined }, [SOUND]), false);
+});
+
+test('not suppressed: malformed, truncated, undecodable or non-KTX2 images', () => {
+  for (const img of [
+    { mimeType: 'image/ktx2', ktx2Bytes: true, ktx2Valid: false, ktx2Decoded: false },  // malformed / truncated container
+    { mimeType: 'image/ktx2', ktx2Bytes: true, ktx2Valid: true, ktx2Decoded: false },   // sound container, bad payload
+    { mimeType: 'image/ktx2', ktx2Bytes: true, ktx2Valid: true },                       // never decoded
+    { mimeType: 'image/ktx2', ktx2Bytes: false, ktx2Valid: false },
+    { mimeType: 'image/png', ktx2Bytes: true, ktx2Valid: true, ktx2Decoded: true },
+  ]) {
+    assert.equal(isKtx2Notice(fmtWarn(), [img]), false, JSON.stringify(img));
+    assert.equal(isKtx2Notice(mimeWarn(), [img]), false, JSON.stringify(img));
+  }
 });
 
 test('summarizeIssues: filters only excused notices and recounts every severity', () => {
-  const issues = { numErrors: 2, numWarnings: 3, numInfos: 1, numHints: 0, messages: [
-    warn('IMAGE_UNRECOGNIZED_FORMAT', '/images/0'), warn('VALUE_NOT_IN_LIST', '/images/0/mimeType', "'image/ktx2'"),
-    warn('IMAGE_UNRECOGNIZED_FORMAT', '/images/1'), { code: 'X', pointer: '/meshes/0', severity: 0 },
-    { code: 'IMAGE_UNEXPECTED_EOS', pointer: '/images/1', severity: 0 }, { code: 'UNUSED_OBJECT', pointer: '/images/0', severity: 2 }] };
+  const issues = { numErrors: 3, numWarnings: 3, numInfos: 1, numHints: 0, messages: [
+    fmtWarn(0), mimeWarn(0), { ...fmtWarn(0), severity: 0 }, fmtWarn(1),
+    diag('X', '/meshes/0', 'x', 0), diag('IMAGE_UNEXPECTED_EOS', '/images/1', 'eos', 0), diag('UNUSED_OBJECT', '/images/0', 'unused', 2)] };
   const s = summarizeIssues(issues, [SOUND, { mimeType: 'image/png', ktx2Bytes: false, ktx2Valid: false }]);
-  assert.deepEqual([s.numErrors, s.numWarnings, s.numInfos, s.numHints], [2, 1, 1, 0]);
-  assert.deepEqual(s.messages.map((m) => `${m.code}@${m.pointer}`),
-    ['IMAGE_UNRECOGNIZED_FORMAT@/images/1', 'X@/meshes/0', 'IMAGE_UNEXPECTED_EOS@/images/1', 'UNUSED_OBJECT@/images/0']);
-  assert.equal(issues.messages.length, 6, 'input not mutated');
+  assert.deepEqual([s.numErrors, s.numWarnings, s.numInfos, s.numHints], [3, 1, 1, 0]);
+  assert.deepEqual(s.messages.map((m) => `${m.code}@${m.pointer}#${m.severity}`),
+    ['IMAGE_UNRECOGNIZED_FORMAT@/images/0#0', 'IMAGE_UNRECOGNIZED_FORMAT@/images/1#1', 'X@/meshes/0#0', 'IMAGE_UNEXPECTED_EOS@/images/1#0', 'UNUSED_OBJECT@/images/0#2']);
+  assert.equal(issues.messages.length, 7, 'input not mutated');
 });
 
 test('ktx2Structure: sound file passes; truncation and out-of-range indices are reported', async () => {
@@ -56,11 +88,26 @@ test('ktx2Structure: sound file passes; truncation and out-of-range indices are 
   assert.match(ktx2Structure(lv), /levelCount/);
 });
 
-test('glbImageInfo: declared MIME type, KTX2 magic and structure per image, straight from the GLB', async () => {
-  assert.deepEqual(glbImageInfo(await boxGlb()), [{ mimeType: 'image/ktx2', ktx2Bytes: true, ktx2Valid: true, ktx2Problem: null }]);
-  const fake = glbImageInfo(await boxGlb({ image: { mime: 'image/ktx2', bytes: new Uint8Array(64).fill(7) } }));
-  assert.deepEqual(fake, [{ mimeType: 'image/ktx2', ktx2Bytes: false, ktx2Valid: false, ktx2Problem: 'not KTX2' }]);
-  const multi = glbImageInfo(await boxGlb({ images: ['ktx2', { mime: 'image/png', bytes: new Uint8Array(8) }] }));
-  assert.deepEqual(multi.map((i) => [i.mimeType, i.ktx2Valid]), [['image/ktx2', true], ['image/png', false]]);
+test('decodeKtx2: a real KTX2 decodes every level; a structurally sound container with a corrupted Basis payload does not', async () => {
+  const k = await realKtx2();
+  const ok = await decodeKtx2(k);
+  assert.equal(ok.ok, true);
+  assert.deepEqual([ok.width, ok.height, ok.levels, ok.format], [16, 16, 5, 'ETC1S']);
+  for (const part of ['levels', 'global']) {
+    const bad = corruptBasisPayload(k, part);
+    assert.equal(ktx2Structure(bad), null, `${part}: container must still be structurally sound`);
+    const r = await decodeKtx2(bad);
+    assert.equal(r.ok, false, part);
+    assert.match(r.problem, part === 'levels' ? /transcodeImage failed/ : /startTranscoding\(\) failed/);
+  }
+  assert.equal((await decodeKtx2(new Uint8Array(64))).ok, false);
+});
+
+test('glbImageInfo is structure only; decodeImages adds the decoder result', async () => {
+  const glb = await boxGlb({ images: ['ktx2', { mime: 'image/ktx2', bytes: corruptBasisPayload(await realKtx2(), 'levels') }, { mime: 'image/png', bytes: new Uint8Array(8) }] });
+  const info = glbImageInfo(glb);
+  assert.deepEqual(info.map((i) => [i.mimeType, i.ktx2Valid, 'ktx2Decoded' in i]), [['image/ktx2', true, false], ['image/ktx2', true, false], ['image/png', false, false]]);
+  const dec = await decodeImages(glb);
+  assert.deepEqual(dec.map((i) => i.ktx2Decoded), [true, false, undefined]);
   assert.deepEqual(glbImageInfo(new Uint8Array(8)), []);
 });
