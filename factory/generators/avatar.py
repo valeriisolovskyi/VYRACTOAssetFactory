@@ -177,7 +177,18 @@ def acc_material(name, m: dict):
     b.inputs["Roughness"].default_value = m.get("rough", 0.5)
     b.inputs["Metallic"].default_value = 1.0 if m["kind"] == "metal" else 0.0
     if "Specular IOR Level" in b.inputs:
-        b.inputs["Specular IOR Level"].default_value = {"lens": 1.0, "plastic": 0.6, "fabric": 0.25}.get(m["kind"], 0.5)
+        b.inputs["Specular IOR Level"].default_value = {"lens": 1.0, "plastic": 0.6, "fabric": 0.25, "hair": 0.3}.get(m["kind"], 0.5)
+    if m.get("tex"):
+        nt = mat.node_tree
+        tb = nt.nodes.new("ShaderNodeTexImage")
+        tb.image = bpy.data.images.load(str(m["tex"]["base"]), check_existing=True)
+        nt.links.new(tb.outputs["Color"], b.inputs["Base Color"])
+        tn = nt.nodes.new("ShaderNodeTexImage")
+        tn.image = bpy.data.images.load(str(m["tex"]["normal"]), check_existing=True)
+        tn.image.colorspace_settings.name = "Non-Color"
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nt.links.new(tn.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
     mat.use_backface_culling = False
     return mat
 
@@ -970,6 +981,8 @@ def build(params: dict, tex: dict, lod: int, seed: int):
         info["accessories"] = {}
         for kind, aspec in acc.items():
             for part in accm.BUILDERS[kind](B, head_fit if kind == "cap" else skin, aspec):
+                if part.material["kind"] == "hair" and aspec.get("texture", True):
+                    part.material["tex"] = accm.curl_textures(tdir / "curls", part.material["color"], 512, seed)
                 o = new_mesh_obj(f"{stem}_acc_{part.name}", np.array(part.V) - off, part.F, part.UV)
                 o.data.materials.append(acc_material(f"{stem}_{part.name}", part.material))
                 bind(o, rig, part.W)

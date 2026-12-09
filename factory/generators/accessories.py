@@ -354,3 +354,127 @@ def earrings(B, skin, spec: dict) -> list[Part]:
 
 
 BUILDERS = {"sunglasses": sunglasses, "cap": cap, "chain": chain, "earrings": earrings}
+
+
+# ------------------------------------------------------------------ afro / big natural curls
+
+def afro(B, skin, spec: dict) -> list[Part]:
+    """Rounded curly hair volume over the scalp: a closed shell grown out from the skull along rays,
+    with a bumpy (coil-cluster) surface so the silhouette reads as curls rather than a helmet."""
+    eye = (B.lm["eye_l"] + B.lm["eye_r"]) / 2
+    ctr = np.array([0.0, B.lm["head"][1] + spec.get("back_shift", 0.012), eye[2] + 0.025])
+    front_z = eye[2] + spec.get("front_h", 0.055)     # hairline height at the forehead
+    back_z = eye[2] + spec.get("back_h", -0.075)      # at the nape
+    side_z = eye[2] + spec.get("side_h", 0.005)       # in front of the ears
+    vol_top, vol_side, vol_back = spec.get("top", 0.06), spec.get("side", 0.045), spec.get("back", 0.05)
+    rng = np.random.default_rng(spec.get("seed", 11))
+    waves = [(rng.normal(size=3), rng.uniform(0, 6.3), f) for f in rng.uniform(140, 260, 26)]
+    big = [(rng.normal(size=3), rng.uniform(0, 6.3), f) for f in rng.uniform(35, 60, 6)]
+    nu, nv = 72, 30
+    verts, rows = [], []
+    rim_pts, rim_el = [], []
+    for i in range(nu):                                   # hairline ring first
+        az = 2 * math.pi * i / nu
+        c, s_ = math.cos(az), math.sin(az)
+        rim = front_z * max(c, 0) ** 1.5 + back_z * max(-c, 0) ** 1.2 + side_z * (1 - abs(c))
+        d = np.array([s_, -c, 0.0])
+        org = np.array([ctr[0], ctr[1], rim])
+        p = _ray(skin, org, d, 0.2)
+        p = org + d * 0.09 if p is None else p
+        rim_pts.append(p)
+        v = p - ctr
+        rim_el.append(math.asin(max(-1.0, min(1.0, v[2] / (np.linalg.norm(v) + 1e-9)))))
+    for j in range(nv + 1):
+        row = []
+        for i in range(nu):
+            az = 2 * math.pi * i / nu
+            c, s_ = math.cos(az), math.sin(az)
+            el = rim_el[i] + (math.radians(86) - rim_el[i]) * j / nv
+            d = np.array([s_ * math.cos(el), -c * math.cos(el), math.sin(el)])
+            if j == 0:
+                p = rim_pts[i]
+            else:                                     # from inside the skull outwards: never hits the shoulders
+                p = _ray(skin, ctr, d, 0.2)
+                p = ctr + d * 0.09 if p is None else p
+            up = max(math.sin(el), 0.0)
+            vol = vol_top * up ** 0.8 + (vol_side * abs(s_) + vol_back * max(-c, 0) + 0.25 * vol_side * max(c, 0)) * (1 - up)
+            vol *= 1 - spec.get("front_thin", 0.5) * max(c, 0) * (1 - up)
+            fade = min(1.0, j / spec.get("fade_rows", 9.0)) ** 1.4      # grows out gradually from the hairline
+            pn = d / (np.linalg.norm(d) + 1e-9)
+            q = p + pn * (0.003 + vol * fade)
+            bump = sum(math.sin(float(q @ k) * f + ph) for k, ph, f in waves) / math.sqrt(len(waves))
+            lump = sum(math.sin(float(q @ k) * f + ph) for k, ph, f in big) / math.sqrt(len(big))
+            q = q + pn * (spec.get("curl", 0.0045) * max(bump, -0.8) + 0.008 * lump) * fade
+            row.append(len(verts))
+            verts.append(q)
+        rows.append(row)
+    top = len(verts)
+    verts.append(np.mean([verts[k] for k in rows[nv]], 0) + np.array([0, 0, 0.004]))
+    faces = []
+    for j in range(nv):
+        for i in range(nu):
+            i2 = (i + 1) % nu
+            faces.append([rows[j][i], rows[j + 1][i], rows[j + 1][i2], rows[j][i2]])
+    for i in range(nu):
+        faces.append([rows[nv][i], top, rows[nv][(i + 1) % nu]])
+    tile = spec.get("tile", 9.0)
+    uvs = []
+    for f in faces:
+        q = []
+        for k in f:
+            if k == top:
+                q.append((0.5 * tile, tile * 0.5))
+            else:
+                j, i = divmod(k, nu)
+                q.append((i / nu * tile * 2, j / nv * tile * 0.6))
+        # unwrap the seam at i = nu-1 -> 0
+        us = [a for a, _ in q]
+        if max(us) - min(us) > tile:
+            q = [(a + 2 * tile if a < tile else a, b) for a, b in q]
+        uvs.append(q)
+    part = Part("afro", {"kind": "hair", "color": spec.get("color", (0.05, 0.035, 0.03)), "rough": 0.8})
+    part.add(verts, faces, uvs)
+    return [part]
+
+
+BUILDERS["afro"] = afro
+
+
+def curl_textures(out_dir, color, n=512, seed=5):
+    """Tiling texture of tight coils (base colour + normal map) for curly hair volumes."""
+    from pathlib import Path
+    from PIL import Image
+    rng = np.random.default_rng(seed)
+    h = np.zeros((n, n), np.float32)
+    shade = np.zeros((n, n), np.float32)
+    for _ in range(2600):
+        cx, cy = rng.uniform(0, n, 2)
+        r = rng.uniform(2.5, 5.5)
+        turns = rng.uniform(1.2, 2.5)
+        a0 = rng.uniform(0, 6.3)
+        drift = rng.normal(0, 1, 2) * 1.2
+        br = rng.uniform(0.6, 1.3)
+        for t in np.linspace(0, 1, int(60 * turns)):
+            a = a0 + t * turns * 2 * np.pi
+            x = cx + r * np.cos(a) + drift[0] * t * 6
+            y = cy + r * np.sin(a) + drift[1] * t * 6
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    w = 1.0 - 0.35 * (abs(dx) + abs(dy))
+                    xi, yi = int(x + dx) % n, int(y + dy) % n
+                    if w > h[yi, xi]:
+                        h[yi, xi] = w
+                        shade[yi, xi] = br * (0.75 + 0.25 * np.sin(a))
+    col = np.array(color, np.float32)
+    v = np.where(h > 0, 0.55 + 0.45 * shade * h, 0.35)
+    rgb = np.clip(col[None, None, :] * v[..., None] * 1.6, 0, 1)
+    gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 0.5
+    gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * 0.5
+    nrm = np.dstack([-gx * 2.5, gy * 2.5, np.ones_like(h)])
+    nrm /= np.linalg.norm(nrm, axis=2, keepdims=True)
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    pb, pn = out_dir / "curl_base.png", out_dir / "curl_normal.png"
+    Image.fromarray((rgb * 255).astype(np.uint8)).save(pb)
+    Image.fromarray(((nrm * 0.5 + 0.5) * 255).astype(np.uint8)).save(pn)
+    return {"base": pb, "normal": pn}
