@@ -125,11 +125,15 @@ def lathe(mb: MeshBuilder, profile, sides: int, mat: str, center=(0.0, 0.0), cap
             mb.poly(pts, mat, normal=(0, 0, nz))
 
 
-def extrude_x(mb: MeshBuilder, profile, x0: float, x1: float, mat: str, smooth=True, caps=True, hard=()):
+def extrude_x(mb: MeshBuilder, profile, x0: float, x1: float, mat: str, smooth=True, caps=True, hard=(), tile_m: float = 1.0):
     """Extrude a closed 2D profile [(y, z), ...] (counter-clockwise seen from +X) along X.
-    Smooth normals across profile vertices except those in `hard`."""
+    Smooth normals across profile vertices except those in `hard`. UVs: U runs around the profile,
+    V along X, so a grain texture with its grain along V (cedar boards) follows the extrusion."""
     prof = [np.array(p, float) for p in profile]
     n = len(prof)
+    per = [0.0]
+    for i in range(n):
+        per.append(per[-1] + float(np.linalg.norm(prof[(i + 1) % n] - prof[i])))
     seg_n = []
     for i in range(n):
         a, b = prof[i], prof[(i + 1) % n]
@@ -147,7 +151,9 @@ def extrude_x(mb: MeshBuilder, profile, x0: float, x1: float, mat: str, smooth=T
         na, nb = vn(i, i), vn(j, i)
         pts = [(x0, a[0], a[1]), (x1, a[0], a[1]), (x1, b[0], b[1]), (x0, b[0], b[1])]
         lns = [(0, *na), (0, *na), (0, *nb), (0, *nb)]
-        mb.poly(pts, mat, normal=(0, *seg_n[i]), loop_normals=lns)
+        ua, ub = per[i] / tile_m, per[i + 1] / tile_m
+        uv = [(ua, x0 / tile_m), (ua, x1 / tile_m), (ub, x1 / tile_m), (ub, x0 / tile_m)]
+        mb.poly(pts, mat, normal=(0, *seg_n[i]), loop_normals=lns, uv=uv)
     if caps:
         mb.poly([(x1, p[0], p[1]) for p in prof], mat, normal=(1, 0, 0))
         mb.poly([(x0, p[0], p[1]) for p in prof], mat, normal=(-1, 0, 0))

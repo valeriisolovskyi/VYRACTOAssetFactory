@@ -29,7 +29,7 @@ def materials(tex: dict) -> dict:
         "soil": M("vyr_mulch", color=(0.05, 0.038, 0.028, 1), rough=0.95),
         "concrete": M("vyr_precast_concrete", tex=tex["limestone_panel"], color=(0.86, 0.86, 0.85, 1), tile_m=3.0, rough=0.8),
         "cedar": M("vyr_cedar", tex=tex["cedar"], tile_m=1.92, rough=0.55),
-        "powder": M("vyr_powdercoat_bronze", tex=tex["bronze_panel"], color=(0.42, 0.44, 0.5, 1), tile_m=1.0, rough=0.45, metal=0.9),
+        "powder": M("vyr_powdercoat_bronze", color=(0.13, 0.105, 0.085, 1), rough=0.48, metal=1.0),
         "alu": M("vyr_cast_aluminium_graphite", color=(0.085, 0.087, 0.09, 1), rough=0.48, metal=0.7),
         "steel": M("vyr_stainless", color=(0.62, 0.62, 0.62, 1), rough=0.22, metal=1.0),
         "glow": M("vyr_lamp_diffuser", color=(1.0, 0.95, 0.85, 1), rough=0.4, emissive=(1.0, 0.82, 0.6), emissive_strength=3.0),
@@ -152,7 +152,7 @@ def bench(mb, p, rng, detail):
     for k in range(n_seat):
         y = -0.27 + k * (depth - 0.04) / (n_seat - 1) * 0.92
         z = seat_h - 0.02 - 0.012 * k
-        kit.extrude_x(mb, kit.rounded_rect(0.085, 0.034, 0.012, seg=2 if detail else 1, cy=y, cz=z)[::-1], -w / 2, w / 2, "cedar")
+        kit.extrude_x(mb, kit.rounded_rect(0.085, 0.034, 0.012, seg=2 if detail else 1, cy=y, cz=z)[::-1], -w / 2, w / 2, "cedar", tile_m=1.92)
     # back slats: 3 sections tilted with the back post
     for k in range(4):
         d = 0.08 + k * 0.105
@@ -161,7 +161,7 @@ def bench(mb, p, rng, detail):
         pr = kit.rounded_rect(0.034, 0.095, 0.012, seg=2 if detail else 1)
         ca, sa = math.cos(-back_tilt), math.sin(-back_tilt)
         pr = [(y + py * ca - pz * sa, z + py * sa + pz * ca) for (py, pz) in pr]
-        kit.extrude_x(mb, pr[::-1], -w / 2 + 0.04, w / 2 - 0.04, "cedar")
+        kit.extrude_x(mb, pr[::-1], -w / 2 + 0.04, w / 2 - 0.04, "cedar", tile_m=1.92)
     if detail:  # tubular armrests on the end frames
         for fx in (frame_xs[0], frame_xs[-1]):
             kit.tube(mb, [(fx, -0.28, seat_h + 0.18), (fx, -0.1, seat_h + 0.21), (fx, 0.12, seat_h + 0.2), (fx, 0.22, seat_h + 0.02)], 0.018, 8, "alu", cap_start=True)
