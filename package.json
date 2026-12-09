@@ -10,7 +10,7 @@
     "validate": "node tools/validate.mjs",
     "package": "node tools/package.mjs",
     "browser-check": "node tools/browser-check.mjs",
-    "test": "node --test tools/test/"
+    "test": "node --test tools/test/*.test.mjs"
   },
   "devDependencies": {
     "@gltf-transform/core": "4.5.1",

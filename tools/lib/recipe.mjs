@@ -6,11 +6,11 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-export async function recipePath(id) {
-  const gen = join(ROOT, 'work', id, 'recipe.json');
-  try { await access(gen); return gen; } catch { return join(ROOT, 'assets', id, 'asset.json'); }
+export async function recipePath(id, root = ROOT) {
+  const gen = join(root, 'work', id, 'recipe.json');
+  try { await access(gen); return gen; } catch { return join(root, 'assets', id, 'asset.json'); }
 }
 
-export async function loadRecipe(id) {
-  return JSON.parse(await readFile(await recipePath(id), 'utf8'));
+export async function loadRecipe(id, root = ROOT) {
+  return JSON.parse(await readFile(await recipePath(id, root), 'utf8'));
 }
