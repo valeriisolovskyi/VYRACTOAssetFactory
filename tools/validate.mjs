@@ -110,8 +110,9 @@ export function ktx2Structure(data) {
 // UNUSED_OBJECT info on the image that is left alone. The table is the whole allow-list: code,
 // severity, pointer shape and message must all match.
 export const KTX2_COMPAT_NOTICES = [
-  { code: 'VALUE_NOT_IN_LIST', severity: 1, pointer: /^\/images\/(\d+)\/mimeType$/, message: /^Invalid value 'image\/ktx2'\./ },
-  { code: 'IMAGE_UNRECOGNIZED_FORMAT', severity: 1, pointer: /^\/images\/(\d+)$/, message: /^Image format not recognized\.$/ },
+  // Messages are compared as whole strings (===), exactly as gltf-validator 2.0.0-dev.3.10 emits them.
+  { code: 'VALUE_NOT_IN_LIST', severity: 1, pointer: /^\/images\/(\d+)\/mimeType$/, message: "Invalid value 'image/ktx2'. Valid values are ('image/jpeg', 'image/png')." },
+  { code: 'IMAGE_UNRECOGNIZED_FORMAT', severity: 1, pointer: /^\/images\/(\d+)$/, message: 'Image format not recognized.' },
 ];
 
 // True only for one of the notices above, on an image that is declared image/ktx2, carries KTX2 bytes,
@@ -121,7 +122,7 @@ export function isKtx2Notice(m, images) {
   const rule = KTX2_COMPAT_NOTICES.find((r) => r.code === m.code);
   if (!rule || m.severity !== rule.severity) return false;
   const hit = rule.pointer.exec(m.pointer ?? '');
-  if (!hit || !rule.message.test(m.message ?? '')) return false;
+  if (!hit || m.message !== rule.message) return false;
   const img = images[Number(hit[1])];
   return !!img && img.mimeType === 'image/ktx2' && img.ktx2Bytes === true && img.ktx2Valid === true && img.ktx2Decoded === true;
 }

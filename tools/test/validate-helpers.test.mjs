@@ -15,8 +15,38 @@ const mimeWarn = (n = 0) => diag('VALUE_NOT_IN_LIST', `/images/${n}/mimeType`, M
 const fmtWarn = (n = 0) => diag('IMAGE_UNRECOGNIZED_FORMAT', `/images/${n}`, FMT_MSG, 1);
 const SOUND = { mimeType: 'image/ktx2', ktx2Bytes: true, ktx2Valid: true, ktx2Decoded: true };
 
-test('allow-list holds exactly the two known severity-1 notices', () => {
-  assert.deepEqual(KTX2_COMPAT_NOTICES.map((r) => [r.code, r.severity]), [['VALUE_NOT_IN_LIST', 1], ['IMAGE_UNRECOGNIZED_FORMAT', 1]]);
+test('allow-list holds exactly the two known severity-1 notices, with full exact messages', () => {
+  assert.deepEqual(KTX2_COMPAT_NOTICES.map((r) => [r.code, r.severity, r.message]),
+    [['VALUE_NOT_IN_LIST', 1, MIME_MSG], ['IMAGE_UNRECOGNIZED_FORMAT', 1, FMT_MSG]]);
+  for (const r of KTX2_COMPAT_NOTICES) assert.equal(typeof r.message, 'string', `${r.code}: message must be an exact string, not a pattern`);
+});
+
+test('MIME notice: only the exact full message is excused', () => {
+  assert.equal(isKtx2Notice(mimeWarn(), [SOUND]), true);
+  const variants = {
+    'appended text': `${MIME_MSG} Extra.`,
+    'appended whitespace': `${MIME_MSG} `,
+    'prefix only': "Invalid value 'image/ktx2'.",
+    'leading text': `Note: ${MIME_MSG}`,
+    'altered punctuation (comma)': "Invalid value 'image/ktx2', Valid values are ('image/jpeg', 'image/png').",
+    'altered punctuation (no final stop)': "Invalid value 'image/ktx2'. Valid values are ('image/jpeg', 'image/png')",
+    'altered quotes': 'Invalid value "image/ktx2". Valid values are ("image/jpeg", "image/png").',
+    'different MIME type (webp)': "Invalid value 'image/webp'. Valid values are ('image/jpeg', 'image/png').",
+    'different MIME type (KTX2 upper case)': "Invalid value 'image/KTX2'. Valid values are ('image/jpeg', 'image/png').",
+    'different valid-values list': "Invalid value 'image/ktx2'. Valid values are ('image/jpeg', 'image/png', 'image/webp').",
+    'empty': '',
+    'missing': undefined,
+  };
+  for (const [name, message] of Object.entries(variants)) assert.equal(isKtx2Notice({ ...mimeWarn(), message }, [SOUND]), false, name);
+  assert.equal(isKtx2Notice({ ...mimeWarn(), severity: 0 }, [SOUND]), false, 'severity 0');
+});
+
+test('format notice: only the exact full message is excused', () => {
+  assert.equal(isKtx2Notice(fmtWarn(), [SOUND]), true);
+  for (const message of [`${FMT_MSG} Extra.`, 'Image format not recognized', 'Image format not recognized!', 'image format not recognized.', ` ${FMT_MSG}`]) {
+    assert.equal(isKtx2Notice({ ...fmtWarn(), message }, [SOUND]), false, message);
+  }
+  assert.equal(isKtx2Notice({ ...fmtWarn(), severity: 0 }, [SOUND]), false, 'severity 0');
 });
 
 test('suppressed: the expected severity-1 compatibility warnings on a sound, decoded KTX2 image', () => {

@@ -49,7 +49,9 @@ test('A2 expected legacy-validator KTX2 notices: exactly these are emitted for a
     const img = raw.filter((m) => m.pointer?.startsWith('/images/') && m.severity <= 1).map((m) => `${m.code}@${m.pointer}#${m.severity}`).sort();
     // pinned to gltf-validator 2.0.0-dev.3.10; if this changes, revisit isKtx2Notice()
     assert.deepEqual(img, ['IMAGE_UNRECOGNIZED_FORMAT@/images/0#1', 'VALUE_NOT_IN_LIST@/images/0/mimeType#1']);
-    assert.match(raw.find((m) => m.code === 'VALUE_NOT_IN_LIST').message, /'image\/ktx2'/);
+    // the allow-list compares whole messages, so pin them exactly as this validator emits them
+    assert.equal(raw.find((m) => m.code === 'VALUE_NOT_IN_LIST').message, "Invalid value 'image/ktx2'. Valid values are ('image/jpeg', 'image/png').");
+    assert.equal(raw.find((m) => m.code === 'IMAGE_UNRECOGNIZED_FORMAT').message, 'Image format not recognized.');
     const r = await validateAsset(id, { root });
     assert.doesNotMatch(validatorDetail(r), /IMAGE_UNRECOGNIZED_FORMAT|VALUE_NOT_IN_LIST/);
   }));
