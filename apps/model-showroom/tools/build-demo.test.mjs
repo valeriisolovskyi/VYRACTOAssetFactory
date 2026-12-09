@@ -150,6 +150,42 @@ test('accepts plain relative dependency paths and rejects traversal, absolute pa
   }
 });
 
+test('rejects nested percent-encoding that a second decode would turn into traversal', () => {
+  for (const bad of ['tex/%252e%252e/x.ktx2', '%252e%252e/x.ktx2', 'tex/%252F/x.ktx2', 'tex%252Fx.ktx2', 'tex/%255c/x.ktx2', 'tex%255cx.ktx2', '%25%32%65%25%32%65/x.ktx2', 'tex/a%2500.ktx2']) {
+    assert.throws(() => dependencyRelPath(bad), /nested percent-encoding/, bad);
+  }
+});
+
+test('accepts encoded spaces, Unicode and literal percent signs that do not form an escape', () => {
+  assert.equal(dependencyRelPath('tex/leaf%20a.ktx2'), 'tex/leaf a.ktx2');
+  assert.equal(dependencyRelPath('%C3%A1rbol/%E6%9C%A8.ktx2'), 'árbol/木.ktx2');
+  assert.equal(dependencyRelPath('tex/100%25_leaf.ktx2'), 'tex/100%_leaf.ktx2');
+  assert.equal(dependencyRelPath('tex/%25zz.ktx2'), 'tex/%zz.ktx2', 'decoded % followed by non-hex is a plain character');
+  // A raw % that is not a valid escape is malformed URI syntax (it must be written %25).
+  assert.throws(() => dependencyRelPath('tex/100%_leaf.ktx2'), /invalid percent-encoding/);
+});
+
+test('readDependencies names the asset and reference for nested encodings and copies legit encoded names', async () => {
+  const dir = tmpRoot();
+  try {
+    mkdirSync(join(dir, 'asset', 'tex'), { recursive: true });
+    writeFileSync(join(dir, 'asset', 'tex', '100%_leaf.ktx2'), Buffer.alloc(12));
+    writeFileSync(join(dir, 'asset', 'tex', 'árbol a.bin'), Buffer.alloc(20));
+    const glb = join(dir, 'asset', 'x_LOD0.glb');
+    for (const uri of ['tex/%252e%252e/x.ktx2', 'tex%252Fx.ktx2', 'tex/%255cx.ktx2', '%25%32%65%25%32%65/x.ktx2']) {
+      await assert.rejects(readDependencies('veg.x', glb, { images: [{ uri }] }), (e) => {
+        assert.equal(e.message, `veg.x: images[0].uri "${uri}": nested percent-encoding is not allowed`);
+        return true;
+      });
+    }
+    await assert.rejects(readDependencies('veg.x', glb, { buffers: [{ uri: 'tex/%252e%252e/geo.bin' }] }), /^Error: veg\.x: buffers\[0\]\.uri .*nested percent-encoding/);
+    const ok = await readDependencies('veg.x', glb, { images: [{ uri: 'tex/100%25_leaf.ktx2' }], buffers: [{ uri: 'tex/%C3%A1rbol%20a.bin' }] });
+    assert.deepEqual(ok.map((d) => [d.rel, d.bytes.byteLength]), [['tex/100%_leaf.ktx2', 12], ['tex/árbol a.bin', 20]]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('readDependencies reads relative external files and names the asset and dependency on failure', async () => {
   const dir = tmpRoot();
   try {

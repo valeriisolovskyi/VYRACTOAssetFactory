@@ -157,8 +157,9 @@ export function externalDependencies(json) {
 
 /**
  * Turns a dependency URI into a relative path below the GLB's folder, or throws with the reason.
- * Accepted: relative paths made of plain segments (percent-encoding allowed). Rejected: URLs with
- * a scheme, absolute or drive paths, backslashes, query/fragment, empty, "." or ".." segments.
+ * Accepted: relative paths made of plain segments (percent-encoding allowed, decoded once). Rejected:
+ * URLs with a scheme, absolute or drive paths, backslashes, query/fragment, malformed or nested
+ * percent-encoding, encoded separators or NUL, empty, "." or ".." segments.
  */
 export function dependencyRelPath(uri) {
   if (/^[a-z][a-z0-9+.-]*:/i.test(uri)) throw new Error('URLs with a scheme (http:, file:, C:, ...) are not copied');
@@ -168,6 +169,9 @@ export function dependencyRelPath(uri) {
     let d;
     try { d = decodeURIComponent(s); } catch { throw new Error('invalid percent-encoding'); }
     if (d === '' || d === '.' || d === '..' || /[\\/\0]/.test(d)) throw new Error('path leaves the asset folder or has an empty, "." or ".." segment');
+    // Still an escape after one decode (%252e -> %2e): a second decoder could turn it into a
+    // separator or dot segment. A literal % not followed by two hex digits stays allowed.
+    if (/%[0-9a-f]{2}/i.test(d)) throw new Error('nested percent-encoding is not allowed');
     return d;
   });
   return segs.join('/');
