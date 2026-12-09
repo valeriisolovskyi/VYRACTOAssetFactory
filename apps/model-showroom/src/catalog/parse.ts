@@ -61,7 +61,8 @@ export function normalizeArtReviewStatus(raw: unknown): ArtReviewStatus {
 
 /**
  * Checks a package-relative path from the catalog. Returns an error message, or null when the
- * path is acceptable. Absolute URLs, root-relative paths and ".." segments are refused so that a
+ * path is acceptable. Absolute URLs, root-relative paths, "." / ".." segments (also percent-encoded),
+ * encoded separators or NUL inside a segment and nested (double) encodings are refused so that a
  * catalog can only point inside its own runtime package.
  */
 export function checkPackagePath(path: unknown, extensions: readonly string[]): string | null {
@@ -79,6 +80,11 @@ export function checkPackagePath(path: unknown, extensions: readonly string[]): 
   });
   if (segments.includes(null)) return `invalid percent-encoding in path: ${path}`;
   if (segments.some((seg) => seg === '..' || seg === '.')) return `"." or ".." segment not allowed: ${path}`;
+  // %2F / %5C / %00 decode to a separator or NUL inside one segment ("%2e%2e%2f" is "../").
+  if (segments.some((seg) => /[/\\\0]/.test(seg!))) return `encoded path separator or NUL not allowed: ${path}`;
+  // A segment that still holds an escape after decoding (%252e -> %2e) would turn into a
+  // separator or dot segment for any server that decodes twice; package files never need one.
+  if (segments.some((seg) => /%[0-9a-f]{2}/i.test(seg!))) return `nested percent-encoding not allowed: ${path}`;
   const lower = path.toLowerCase().split('?')[0] ?? '';
   if (!extensions.some((e) => lower.endsWith(e))) return `expected ${extensions.join(' / ')} file: ${path}`;
   return null;
