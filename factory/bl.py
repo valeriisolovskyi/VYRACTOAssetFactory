@@ -51,6 +51,8 @@ class MatSpec:
     alpha_clip: bool = False
     double_sided: bool = False
     normal_strength: float = 1.0
+    vertex_color: bool = False
+    emissive_from_base: bool = False  # emissive texture = base colour texture (lit interiors)
 
 
 def make_material(spec: MatSpec) -> bpy.types.Material:
@@ -91,8 +93,21 @@ def make_material(spec: MatSpec) -> bpy.types.Material:
             nt.links.new(base.outputs["Color"], mix.inputs[6])
             mix.inputs[7].default_value = spec.color
             nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
+        elif spec.vertex_color:
+            vc = nt.nodes.new("ShaderNodeVertexColor")
+            vc.layer_name = "Color"
+            mix = nt.nodes.new("ShaderNodeMix")
+            mix.data_type = "RGBA"
+            mix.blend_type = "MULTIPLY"
+            mix.inputs["Factor"].default_value = 1.0
+            nt.links.new(base.outputs["Color"], mix.inputs[6])
+            nt.links.new(vc.outputs["Color"], mix.inputs[7])
+            nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
         else:
             nt.links.new(base.outputs["Color"], bsdf.inputs["Base Color"])
+        if spec.emissive_from_base:
+            nt.links.new(base.outputs["Color"], bsdf.inputs["Emission Color"])
+            bsdf.inputs["Emission Strength"].default_value = spec.emissive_strength
         if spec.alpha_clip:
             # glTF exporter recognises Math(Round) on alpha as alphaMode MASK (cutoff 0.5).
             rnd = nt.nodes.new("ShaderNodeMath")
@@ -132,6 +147,7 @@ class MeshBuilder:
     face_uv: list = field(default_factory=list)
     face_smooth: list = field(default_factory=list)
     custom_normals: dict = field(default_factory=dict)  # face index -> list of loop normals
+    loop_colors: dict = field(default_factory=dict)     # face index -> list of RGB per loop (baked AO / tint)
 
     def _uv_auto(self, pts: list[np.ndarray], n: np.ndarray, mat: str) -> list[tuple]:
         s = 1.0 / max(self.mats[mat].tile_m, 1e-6)
@@ -146,7 +162,7 @@ class MeshBuilder:
                 out.append((p[1] * s * (1 if n[0] > 0 else -1), p[2] * s))
         return out
 
-    def poly(self, pts, mat: str, normal=None, uv=None, smooth=False, loop_normals=None) -> int:
+    def poly(self, pts, mat: str, normal=None, uv=None, smooth=False, loop_normals=None, colors=None) -> int:
         pts = [_v(p) for p in pts]
         n = np.cross(pts[1] - pts[0], pts[2] - pts[0])
         if len(pts) > 3:
@@ -157,6 +173,8 @@ class MeshBuilder:
                 uv = uv[::-1]
             if loop_normals is not None:
                 loop_normals = loop_normals[::-1]
+            if colors is not None:
+                colors = colors[::-1]
             n = -n
         ln = np.linalg.norm(n)
         if ln < 1e-12:
@@ -170,6 +188,8 @@ class MeshBuilder:
         self.face_smooth.append(smooth)
         if loop_normals is not None:
             self.custom_normals[len(self.faces) - 1] = loop_normals
+        if colors is not None:
+            self.loop_colors[len(self.faces) - 1] = colors
         return len(self.faces) - 1
 
     def rect(self, origin, u, v, w, h, mat, normal=None, uv=None):
@@ -250,6 +270,16 @@ class MeshBuilder:
         uvl = mesh.uv_layers.new(name="UVMap")
         flat = [c for uv in self.face_uv for xy in uv for c in xy]
         uvl.data.foreach_set("uv", flat)
+        if self.loop_colors:
+            ca = mesh.color_attributes.new(name="Color", type="BYTE_COLOR", domain="CORNER")
+            cols = []
+            for fi, f in enumerate(self.faces):
+                c = self.loop_colors.get(fi)
+                for k in range(len(f)):
+                    rgb = c[k] if c is not None else (1.0, 1.0, 1.0)
+                    cols.extend((*rgb, 1.0))
+            ca.data.foreach_set("color", cols)
+            mesh.color_attributes.active_color = ca
         mesh.validate(clean_customdata=False)
         if self.custom_normals:
             loop_normals = []
@@ -314,6 +344,7 @@ def export_glb(objs, path: Path) -> None:
         export_yup=True, export_texcoords=True, export_normals=True, export_tangents=False,
         export_materials="EXPORT", export_image_format="AUTO", export_cameras=False,
         export_lights=False, export_animations=False, export_extras=True,
+        export_vertex_color="ACTIVE", export_all_vertex_colors=False,
     )
 
 

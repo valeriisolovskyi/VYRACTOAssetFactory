@@ -73,8 +73,9 @@ def materials(tex: dict) -> dict:
         "cedar": M("vyr_cedar", tex=tex["cedar"], tile_m=1.92, rough=0.55),
         "paving": M("vyr_limestone_paving", tex=tex["limestone_paving"], tile_m=2.4, rough=0.8),
         "glass": M("vyr_glass_dark", color=(0.10, 0.13, 0.15, 1), rough=0.04, metal=0.9),
-        "glass_shop": M("vyr_glass_shop", color=(0.07, 0.06, 0.05, 1), rough=0.04, metal=0.7,
-                        emissive=(1.0, 0.76, 0.5), emissive_strength=0.08),
+        "glass_shop": M("vyr_glass_shop", color=(0.05, 0.06, 0.06, 0.38), rough=0.03, metal=0.0),
+        "interior": M("vyr_shop_interior", tex=tex["shop_interior"], tile_m=1.0, rough=0.8, emissive_from_base=True, emissive_strength=0.55),
+        "canvas": M("vyr_awning_canvas", tex=tex["canvas"], tile_m=1.0, rough=0.85),
         "glass_clear": M("vyr_glass_balustrade", color=(0.62, 0.72, 0.74, 0.28), rough=0.03, metal=0.0, double_sided=True),
         "bronze": M("vyr_bronze", color=(0.17, 0.13, 0.10, 1), rough=0.32, metal=1.0),
         "terracotta": M("vyr_terracotta", color=(0.60, 0.31, 0.20, 1), rough=0.82),
@@ -145,11 +146,43 @@ def build(params: dict, tex: dict, lod: int, seed: int):
                mullions=mull, transoms=(3.0,) if not door else (3.0,), detail=detail, frame_w=0.07)
         if detail:  # bronze kick plate
             fbox(mb, front, op[0], op[2], 0, 0.18, -0.5, -0.42, "bronze", skip=("in",))
+    # shallow shop rooms behind the glass: lit interior card + side walls, ceiling, floor
+    room_d = 2.2
+    for b, op in enumerate(openings):
+        s0, _, s1, t1 = op
+        back = -0.5 - room_d
+        v0 = 0.5 if b % 2 else 0.0
+        u_off = (b * 0.37) % 0.5
+        mb.poly([front.p(s0, 0, back), front.p(s1, 0, back), front.p(s1, t1, back), front.p(s0, t1, back)], "interior",
+                normal=front.n, uv=[(u_off, v0), (u_off + 0.5, v0), (u_off + 0.5, v0 + 0.5), (u_off, v0 + 0.5)])
+        if detail:
+            mb.poly([front.p(s0, 0, -0.5), front.p(s0, 0, back), front.p(s0, t1, back), front.p(s0, t1, -0.5)], "render", normal=front.u)
+            mb.poly([front.p(s1, 0, -0.5), front.p(s1, 0, back), front.p(s1, t1, back), front.p(s1, t1, -0.5)], "render", normal=-front.u)
+            mb.poly([front.p(s0, t1, -0.5), front.p(s1, t1, -0.5), front.p(s1, t1, back), front.p(s0, t1, back)], "render", normal=-front.z)
+            mb.poly([front.p(s0, 0.01, -0.5), front.p(s1, 0.01, -0.5), front.p(s1, 0.01, back), front.p(s0, 0.01, back)], "paving", normal=front.z)
     # canopy over the two centre bays (white concrete, bronze fascia)
-    c0, c1 = bay_w * 0.9, bay_w * 3.1
+    c0, c1 = bay_w * 1.0 + 0.1, bay_w * 3.0 - 0.1
     fbox(mb, front, c0, c1, shop_top + 0.05, shop_top + 0.27, 0, 1.7, "render")
     if detail:
         fbox(mb, front, c0, c1, shop_top + 0.05, shop_top + 0.11, 1.7, 1.74, "bronze")
+    # canvas awnings over the outer bays: sloped panel, valance, side cheeks, bronze arms
+    for b in (0, bays - 1):
+        a0, a1 = openings[b][0] + 0.1, openings[b][2] - 0.1
+        top, proj, drop = shop_top + 0.1, 1.5, 0.55
+        p_top0, p_top1 = front.p(a0, top, 0.02), front.p(a1, top, 0.02)
+        p_lo0, p_lo1 = front.p(a0, top - drop, proj), front.p(a1, top - drop, proj)
+        span = a1 - a0
+        slope = float(np.hypot(proj, drop))
+        mb.poly([p_lo0, p_lo1, p_top1, p_top0], "canvas", normal=front.n + front.z, uv=[(0, 0), (span, 0), (span, slope), (0, slope)])
+        mb.poly([p_lo0, p_lo1, p_top1, p_top0], "canvas", normal=-(front.n + front.z), uv=[(0, 0), (span, 0), (span, slope), (0, slope)])
+        val = 0.28
+        mb.poly([front.p(a0, top - drop - val, proj), front.p(a1, top - drop - val, proj), p_lo1, p_lo0], "canvas", normal=front.n,
+                uv=[(0, 0), (span, 0), (span, val), (0, val)])
+        mb.poly([front.p(a0, top - drop - val, proj), front.p(a1, top - drop - val, proj), p_lo1, p_lo0], "canvas", normal=-front.n,
+                uv=[(0, 0), (span, 0), (span, val), (0, val)])
+        for a in (a0, a1):
+            mb.poly([front.p(a, top, 0.02), front.p(a, top - drop, proj), front.p(a, top - drop - val, proj)], "canvas", normal=front.u, uv=[(0, 1), (1.5, 0.4), (1.5, 0.1)])
+            mb.poly([front.p(a, top, 0.02), front.p(a, top - drop, proj), front.p(a, top - drop - val, proj)], "canvas", normal=-front.u, uv=[(0, 1), (1.5, 0.4), (1.5, 0.1)])
     # sides and back of the ground floor
     for f, length in sides_and_back(x0, x1, yf, yb, 0.0):
         ops = [(s, 0.9, s + 1.8, shop_top - 0.4) for s in np.arange(2.0, length - 2.5, 4.0)]

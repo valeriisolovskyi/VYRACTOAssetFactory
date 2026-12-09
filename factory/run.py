@@ -30,7 +30,7 @@ from factory import bl, textures  # noqa: E402
 from factory.generators import building, tree, street  # noqa: E402
 
 GENERATORS = {
-    "building": {"module": building, "textures": ["travertine", "lime_render", "cedar", "limestone_paving", "leaf_atlas"]},
+    "building": {"module": building, "textures": ["travertine", "lime_render", "cedar", "limestone_paving", "leaf_atlas", "shop_interior", "canvas"]},
     "tree": {"module": tree, "textures": ["bark", "leaf_atlas"]},
     "street": {"module": street, "textures": ["travertine", "lime_render", "cedar", "limestone_paving", "leaf_atlas", "bark", "asphalt"]},
 }
@@ -89,6 +89,56 @@ def render_impostor(objs, out_png: Path, size_px=512) -> tuple[float, float]:
     return side, side
 
 
+def bake_ao(objs, out_png: Path, px: int, samples: int, distance: float) -> Path:
+    """Bake ambient occlusion into a second UV set ("AO" -> TEXCOORD_1). The optimiser attaches it
+    as occlusionTexture (texCoord 1) to opaque materials; three.js applies it to indirect light."""
+    scn = bpy.context.scene
+    scn.render.engine = "CYCLES"
+    scn.cycles.device = "CPU"
+    scn.cycles.samples = samples
+    if not scn.world:
+        scn.world = bpy.data.worlds.new("bake")
+    scn.world.light_settings.distance = distance
+    gm = bpy.data.meshes.new("bake_ground")
+    gm.from_pydata([(-200, -200, 0), (200, -200, 0), (200, 200, 0), (-200, 200, 0)], [], [(0, 1, 2, 3)])
+    ground = bpy.data.objects.new("bake_ground", gm)
+    scn.collection.objects.link(ground)
+    img = bpy.data.images.new(out_png.stem, px, px, alpha=False)
+    added = []
+    vl = bpy.context.view_layer
+    for o in objs:
+        me = o.data
+        uv = me.uv_layers.new(name="AO")
+        me.uv_layers.active = uv
+        bpy.ops.object.select_all(action="DESELECT")
+        o.select_set(True)
+        vl.objects.active = o
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.004, scale_to_bounds=False)
+        bpy.ops.object.mode_set(mode="OBJECT")
+        for m in me.materials:
+            node = m.node_tree.nodes.new("ShaderNodeTexImage")
+            node.image = img
+            m.node_tree.nodes.active = node
+            added.append((m, node))
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.ops.object.bake(type="AO", margin=8, use_clear=True)
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    img.filepath_raw = str(out_png)
+    img.file_format = "PNG"
+    img.save()
+    for m, node in added:
+        m.node_tree.nodes.remove(node)
+    for o in objs:
+        o.data.uv_layers.active = o.data.uv_layers["UVMap"]
+        o.data.uv_layers["UVMap"].active_render = True
+    bpy.data.objects.remove(ground)
+    return out_png
+
+
 def preview(recipe: dict, objs, out: Path) -> list[str]:
     cat = recipe["category"]
     bl.setup_world(**recipe.get("preview", {}).get("sun", {}))
@@ -144,10 +194,17 @@ def build(asset_id: str, do_preview: bool) -> dict:
             if info:
                 extra[f"lod{lod}_info"] = info
         path = work / f"{stem}_LOD{lod}.glb"
+        ao_cfg = recipe.get("bake_ao")
+        ao_path = None
+        if ao_cfg and lod < len(ao_cfg["px"]):
+            t_ao = time.time()
+            ao_path = bake_ao(objs, work / "textures" / f"{stem}_LOD{lod}_ao.png", ao_cfg["px"][lod], ao_cfg.get("samples", 64), ao_cfg.get("distance_m", 1.5))
+            log.info("LOD%d AO baked (%dpx, %.0fs)", lod, ao_cfg["px"][lod], time.time() - t_ao)
         st = bl.mesh_stats(objs)
         bl.export_glb(objs, path)
         lods[lod] = {"file": str(path.relative_to(ROOT)), "bytes": path.stat().st_size, "sha256": sha256(path),
-                     "seconds": round(time.time() - t0, 2), **st}
+                     "seconds": round(time.time() - t0, 2), **st,
+                     **({"ao": str(ao_path.relative_to(ROOT))} if ao_path else {})}
         log.info("LOD%d: %d tris, %d materials, %s", lod, st["triangles"], len(st["materials"]), st["dimensions_m"])
         if recipe["generator"] == "tree" and lod == 0 and 2 in lod_list:
             extra["impostor_size"] = render_impostor(objs, work / "textures" / f"{stem}_impostor.png")
