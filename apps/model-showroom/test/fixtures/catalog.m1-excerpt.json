@@ -1,0 +1,708 @@
+{
+  "generatedAt": "2026-12-09T07:54:07.314Z",
+  "schema": "vyracto.asset-catalog/0.1",
+  "assets": [
+    {
+      "id": "bld.d02.coastal_a",
+      "name": "Coastal mixed-use building A",
+      "category": "building/mixed-use",
+      "district": "D02",
+      "version": "0.1.0",
+      "source": {
+        "type": "procedural",
+        "origin": "factory/generators/building.py (this repository)"
+      },
+      "license": {
+        "spdx": "LicenseRef-VYRACTO-Proprietary",
+        "attribution": null,
+        "third_party": []
+      },
+      "attribution": null,
+      "units": "metres",
+      "up_axis": "+Y",
+      "front": "+Z",
+      "pivot": "base_centre",
+      "dimensions_m": {
+        "width_x": 20.04,
+        "height_y": 15,
+        "depth_z": 16.101
+      },
+      "triangles": 4660,
+      "materials": [
+        "vyr_travertine",
+        "vyr_glass_shop",
+        "vyr_bronze",
+        "vyr_shop_interior",
+        "vyr_lime_render",
+        "vyr_limestone_paving",
+        "vyr_awning_canvas",
+        "vyr_glass_dark",
+        "vyr_glass_balustrade",
+        "vyr_cedar",
+        "vyr_terracotta",
+        "vyr_leaf"
+      ],
+      "lods": [
+        {
+          "lod": 0,
+          "url": "assets/bld.d02.coastal_a/bld_d02_coastal_a_LOD0.27997c3607.glb",
+          "bytes": 3002744,
+          "sha256": "27997c3607dc32071b2ee3c5124ec8ea461c7c0cb80aa5812ca1f8426d4a6a48",
+          "triangles": 4660,
+          "draw_calls": 12,
+          "size_m": [
+            20.04,
+            15,
+            16.101
+          ],
+          "materials": [
+            "vyr_travertine",
+            "vyr_glass_shop",
+            "vyr_bronze",
+            "vyr_shop_interior",
+            "vyr_lime_render",
+            "vyr_limestone_paving",
+            "vyr_awning_canvas",
+            "vyr_glass_dark",
+            "vyr_glass_balustrade",
+            "vyr_cedar",
+            "vyr_terracotta",
+            "vyr_leaf"
+          ],
+          "textures": [
+            {
+              "name": "travertine_normal",
+              "kind": "normal",
+              "mode": "UASTC+zstd",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 277947
+            },
+            {
+              "name": "travertine_base",
+              "kind": "color",
+              "mode": "ETC1S",
+              "px": [
+                1024,
+                1024
+              ],
+              "bytes": 204403
+            },
+            {
+              "name": "travertine_orm",
+              "kind": "data",
+              "mode": "ETC1S",
+              "px": [
+                1024,
+                1024
+              ],
+              "bytes": 97094
+            },
+            {
+              "name": "shop_interior_base",
+              "kind": "color",
+              "mode": "ETC1S",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 23535
+            },
+            {
+              "name": "lime_render_normal",
+              "kind": "normal",
+              "mode": "UASTC+zstd",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 158880
+            },
+            {
+              "name": "lime_render_base",
+              "kind": "color",
+              "mode": "ETC1S",
+              "px": [
+                1024,
+                1024
+              ],
+              "bytes": 132494
+            },
+            {
+              "name": "lime_render_orm",
+              "kind": "data",
+              "mode": "ETC1S",
+              "px": [
+                1024,
+                1024
+              ],
+              "bytes": 126585
+            },
+            {
+              "name": "limestone_paving_normal",
+              "kind": "normal",
+              "mode": "UASTC+zstd",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 231508
+            },
+            {
+              "name": "limestone_paving_base",
+              "kind": "color",
+              "mode": "ETC1S",
+              "px": [
+                1024,
+                1024
+              ],
+              "bytes": 167388
+            },
+            {
+              "name": "limestone_paving_orm",
+              "kind": "data",
+              "mode": "ETC1S",
+              "px": [
+                1024,
+                1024
+              ],
+              "bytes": 139925
+            },
+            {
+              "name": "canvas_normal",
+              "kind": "normal",
+              "mode": "UASTC+zstd",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 7468
+            },
+            {
+              "name": "canvas_base",
+              "kind": "color",
+              "mode": "ETC1S",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 30709
+            },
+            {
+              "name": "canvas_orm",
+              "kind": "data",
+              "mode": "ETC1S",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 2369
+            },
+            {
+              "name": "cedar_normal",
+              "kind": "normal",
+              "mode": "UASTC+zstd",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 275240
+            },
+            {
+              "name": "cedar_base",
+              "kind": "color",
+              "mode": "ETC1S",
+              "px": [
+                1024,
+                1024
+              ],
+              "bytes": 194372
+            },
+            {
+              "name": "cedar_orm",
+              "kind": "data",
+              "mode": "ETC1S",
+              "px": [
+                1024,
+                1024
+              ],
+              "bytes": 137249
+            },
+            {
+              "name": "leaf_atlas_normal",
+              "kind": "normal",
+              "mode": "UASTC+zstd",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 69549
+            },
+            {
+              "name": "leaf_atlas_base",
+              "kind": "color",
+              "mode": "ETC1S",
+              "px": [
+                1024,
+                1024
+              ],
+              "bytes": 92132
+            },
+            {
+              "name": "leaf_atlas_orm",
+              "kind": "data",
+              "mode": "ETC1S",
+              "px": [
+                1024,
+                1024
+              ],
+              "bytes": 16498
+            },
+            {
+              "name": "ao",
+              "kind": "data",
+              "mode": "ETC1S",
+              "px": [
+                2048,
+                2048
+              ],
+              "bytes": 512797
+            }
+          ],
+          "source_triangles": 4660
+        },
+        {
+          "lod": 1,
+          "url": "assets/bld.d02.coastal_a/bld_d02_coastal_a_LOD1.877a15e407.glb",
+          "bytes": 2423864,
+          "sha256": "877a15e40764411c45f0ad763a9fb220dfff9ffcae00cf34868a680bb3535a9f",
+          "triangles": 1650,
+          "draw_calls": 10,
+          "size_m": [
+            20.04,
+            15,
+            16.101
+          ],
+          "materials": [
+            "vyr_travertine",
+            "vyr_glass_shop",
+            "vyr_shop_interior",
+            "vyr_lime_render",
+            "vyr_awning_canvas",
+            "vyr_glass_dark",
+            "vyr_glass_balustrade",
+            "vyr_cedar",
+            "vyr_limestone_paving",
+            "vyr_terracotta"
+          ],
+          "textures": [
+            {
+              "name": "travertine_normal",
+              "kind": "normal",
+              "mode": "UASTC+zstd",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 277947
+            },
+            {
+              "name": "travertine_base",
+              "kind": "color",
+              "mode": "ETC1S",
+              "px": [
+                1024,
+                1024
+              ],
+              "bytes": 204403
+            },
+            {
+              "name": "travertine_orm",
+              "kind": "data",
+              "mode": "ETC1S",
+              "px": [
+                1024,
+                1024
+              ],
+              "bytes": 97094
+            },
+            {
+              "name": "shop_interior_base",
+              "kind": "color",
+              "mode": "ETC1S",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 23535
+            },
+            {
+              "name": "lime_render_normal",
+              "kind": "normal",
+              "mode": "UASTC+zstd",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 158880
+            },
+            {
+              "name": "lime_render_base",
+              "kind": "color",
+              "mode": "ETC1S",
+              "px": [
+                1024,
+                1024
+              ],
+              "bytes": 132494
+            },
+            {
+              "name": "lime_render_orm",
+              "kind": "data",
+              "mode": "ETC1S",
+              "px": [
+                1024,
+                1024
+              ],
+              "bytes": 126585
+            },
+            {
+              "name": "canvas_normal",
+              "kind": "normal",
+              "mode": "UASTC+zstd",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 7468
+            },
+            {
+              "name": "canvas_base",
+              "kind": "color",
+              "mode": "ETC1S",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 30709
+            },
+            {
+              "name": "canvas_orm",
+              "kind": "data",
+              "mode": "ETC1S",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 2369
+            },
+            {
+              "name": "cedar_normal",
+              "kind": "normal",
+              "mode": "UASTC+zstd",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 275240
+            },
+            {
+              "name": "cedar_base",
+              "kind": "color",
+              "mode": "ETC1S",
+              "px": [
+                1024,
+                1024
+              ],
+              "bytes": 194372
+            },
+            {
+              "name": "cedar_orm",
+              "kind": "data",
+              "mode": "ETC1S",
+              "px": [
+                1024,
+                1024
+              ],
+              "bytes": 137249
+            },
+            {
+              "name": "limestone_paving_normal",
+              "kind": "normal",
+              "mode": "UASTC+zstd",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 231508
+            },
+            {
+              "name": "limestone_paving_base",
+              "kind": "color",
+              "mode": "ETC1S",
+              "px": [
+                1024,
+                1024
+              ],
+              "bytes": 167388
+            },
+            {
+              "name": "limestone_paving_orm",
+              "kind": "data",
+              "mode": "ETC1S",
+              "px": [
+                1024,
+                1024
+              ],
+              "bytes": 139925
+            },
+            {
+              "name": "ao",
+              "kind": "data",
+              "mode": "ETC1S",
+              "px": [
+                1024,
+                1024
+              ],
+              "bytes": 166931
+            }
+          ],
+          "source_triangles": 1650
+        }
+      ],
+      "validation": {
+        "status": "pass",
+        "errors": 0,
+        "warnings": 6,
+        "validated_at": "2026-12-09T07:40:53.499Z",
+        "report": "work/bld.d02.coastal_a/validation.json"
+      },
+      "art_review": {
+        "status": "pending",
+        "note": "Technical validation is not artistic approval."
+      },
+      "previews": [
+        "assets/bld.d02.coastal_a/preview/hero.jpg"
+      ],
+      "engine": {
+        "suggested_id": "building.d02.coastal_a",
+        "replaces": null,
+        "notes": "City Engine builds buildings in code today; loading a building GLB needs an engine integration task."
+      }
+    },
+    {
+      "id": "prop.d02.bench_a",
+      "name": "Cedar and precast bench",
+      "category": "street_prop/bench",
+      "district": "D02",
+      "version": "0.1.0",
+      "source": {
+        "type": "procedural",
+        "origin": "factory/generators/street.py (this repository)"
+      },
+      "license": {
+        "spdx": "LicenseRef-VYRACTO-Proprietary",
+        "attribution": null,
+        "third_party": []
+      },
+      "attribution": null,
+      "units": "metres",
+      "up_axis": "+Y",
+      "front": "+Z",
+      "pivot": "base_centre",
+      "dimensions_m": {
+        "width_x": 2,
+        "height_y": 0.9,
+        "depth_z": 0.577
+      },
+      "triangles": 168,
+      "materials": [
+        "vyr_precast_concrete",
+        "vyr_cedar",
+        "vyr_bronze"
+      ],
+      "lods": [
+        {
+          "lod": 0,
+          "url": "assets/prop.d02.bench_a/prop_d02_bench_a_LOD0.c68cefcdb9.glb",
+          "bytes": 578400,
+          "sha256": "c68cefcdb9323abcc1363f80ea8e7dbb24c2f375f39df5434e1a9b35cd2e878f",
+          "triangles": 168,
+          "draw_calls": 3,
+          "size_m": [
+            2,
+            0.9,
+            0.577
+          ],
+          "materials": [
+            "vyr_precast_concrete",
+            "vyr_cedar",
+            "vyr_bronze"
+          ],
+          "textures": [
+            {
+              "name": "lime_render_normal",
+              "kind": "normal",
+              "mode": "UASTC+zstd",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 158880
+            },
+            {
+              "name": "lime_render_base",
+              "kind": "color",
+              "mode": "ETC1S",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 23297
+            },
+            {
+              "name": "lime_render_orm",
+              "kind": "data",
+              "mode": "ETC1S",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 15827
+            },
+            {
+              "name": "cedar_normal",
+              "kind": "normal",
+              "mode": "UASTC+zstd",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 275240
+            },
+            {
+              "name": "cedar_base",
+              "kind": "color",
+              "mode": "ETC1S",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 64858
+            },
+            {
+              "name": "cedar_orm",
+              "kind": "data",
+              "mode": "ETC1S",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 31143
+            }
+          ],
+          "source_triangles": 168
+        },
+        {
+          "lod": 1,
+          "url": "assets/prop.d02.bench_a/prop_d02_bench_a_LOD1.0d1be4b84f.glb",
+          "bytes": 576388,
+          "sha256": "0d1be4b84f9f1d2fa3c81ebacf37a7204da74b6df525cff647f13ef88a9659aa",
+          "triangles": 108,
+          "draw_calls": 2,
+          "size_m": [
+            2,
+            0.875,
+            0.577
+          ],
+          "materials": [
+            "vyr_precast_concrete",
+            "vyr_cedar"
+          ],
+          "textures": [
+            {
+              "name": "lime_render_normal",
+              "kind": "normal",
+              "mode": "UASTC+zstd",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 158880
+            },
+            {
+              "name": "lime_render_base",
+              "kind": "color",
+              "mode": "ETC1S",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 23297
+            },
+            {
+              "name": "lime_render_orm",
+              "kind": "data",
+              "mode": "ETC1S",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 15827
+            },
+            {
+              "name": "cedar_normal",
+              "kind": "normal",
+              "mode": "UASTC+zstd",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 275240
+            },
+            {
+              "name": "cedar_base",
+              "kind": "color",
+              "mode": "ETC1S",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 64858
+            },
+            {
+              "name": "cedar_orm",
+              "kind": "data",
+              "mode": "ETC1S",
+              "px": [
+                512,
+                512
+              ],
+              "bytes": 31143
+            }
+          ],
+          "source_triangles": 108
+        }
+      ],
+      "validation": {
+        "status": "pass",
+        "errors": 0,
+        "warnings": 2,
+        "validated_at": "2026-12-09T07:51:58.247Z",
+        "report": "work/prop.d02.bench_a/validation.json"
+      },
+      "art_review": {
+        "status": "pending",
+        "note": "Technical validation is not artistic approval."
+      },
+      "previews": [],
+      "engine": {
+        "suggested_id": "prop.bench",
+        "replaces": "prop.bench (temporary placeholder)",
+        "notes": ""
+      }
+    }
+  ]
+}

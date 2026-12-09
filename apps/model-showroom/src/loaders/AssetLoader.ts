@@ -1,0 +1,146 @@
+// GLB loading with the City Engine's loader set-up: GLTFLoader + MeshoptDecoder + KTX2Loader
+// (Basis transcoder). A load either produces a complete model or fails with a typed error:
+// a texture that failed to decode or download fails the whole load instead of rendering a
+// silently untextured model.
+import type { AnimationClip, Group, WebGLRenderer } from 'three';
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { disposeObject, materialTextures } from '../viewer/dispose';
+import { log } from '../app/log';
+
+export type LoadErrorKind = 'not_found' | 'http' | 'network' | 'not_glb' | 'parse' | 'texture' | 'aborted';
+
+export class AssetLoadError extends Error {
+  constructor(
+    readonly kind: LoadErrorKind,
+    message: string,
+    readonly url: string,
+    readonly details: string[] = [],
+  ) {
+    super(message);
+    this.name = 'AssetLoadError';
+  }
+}
+
+export interface LoadedAsset {
+  scene: Group;
+  animations: AnimationClip[];
+  url: string;
+  bytes: number;
+  loadMs: number;
+  /** glTF extensions the file uses (from the GLB JSON). */
+  extensionsUsed: string[];
+  /** Number of images declared in the file. */
+  textureCount: number;
+  /** Textures in use that are GPU-compressed (KTX2 transcoded). */
+  compressedTextures: number;
+}
+
+const GLB_MAGIC = 0x46546c67; // "glTF"
+
+export function isGlb(buffer: ArrayBuffer): boolean {
+  return buffer.byteLength >= 12 && new DataView(buffer).getUint32(0, true) === GLB_MAGIC;
+}
+
+export class AssetLoader {
+  private readonly gltf: GLTFLoader;
+  private readonly ktx2: KTX2Loader;
+
+  constructor(renderer: WebGLRenderer, transcoderPath: string) {
+    this.ktx2 = new KTX2Loader().setTranscoderPath(transcoderPath).detectSupport(renderer);
+    this.gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(this.ktx2);
+  }
+
+  async load(source: string | File, signal?: AbortSignal): Promise<LoadedAsset> {
+    const url = typeof source === 'string' ? source : `local:${source.name}`;
+    const t0 = performance.now();
+    const buffer = await this.fetchBuffer(source, signal);
+    if (!isGlb(buffer)) throw new AssetLoadError('not_glb', 'The file is not a binary glTF (.glb).', url);
+
+    let gltf: GLTF;
+    try {
+      // Resource path: external URIs (if any) resolve next to the GLB.
+      const base = typeof source === 'string' ? source.slice(0, source.lastIndexOf('/') + 1) : '';
+      gltf = await this.gltf.parseAsync(buffer, base);
+    } catch (e) {
+      throw new AssetLoadError('parse', `The GLB could not be parsed: ${(e as Error).message}`, url);
+    }
+    if (signal?.aborted) {
+      disposeObject(gltf.scene);
+      throw new AssetLoadError('aborted', 'Load cancelled', url);
+    }
+
+    // GLTFLoader turns a texture that failed to load into `null` and only logs it. Ask the parser
+    // for every declared texture (cached promises) and fail on any that resolved to null.
+    type TextureDef = { name?: string; source?: number; extensions?: Record<string, { source?: number }> };
+    const declared = (gltf.parser.json.textures ?? []) as TextureDef[];
+    const resolved = declared.length > 0 ? await gltf.parser.getDependencies('texture') : [];
+    const images = (gltf.parser.json.images ?? []) as { name?: string; uri?: string }[];
+    const label = (i: number) => {
+      const def = declared[i];
+      // KTX2 images are referenced through KHR_texture_basisu.source.
+      const src = def?.extensions?.KHR_texture_basisu?.source ?? def?.source ?? -1;
+      const img = images[src];
+      return def?.name ?? img?.name ?? img?.uri ?? `texture #${i}`;
+    };
+    const missing = resolved
+      .map((t, i) => (t ? null : label(i)))
+      .filter((n): n is string => n !== null);
+    if (missing.length > 0) {
+      disposeObject(gltf.scene);
+      throw new AssetLoadError('texture', `${missing.length} texture(s) failed to load or decode.`, url, missing);
+    }
+
+    let compressed = 0;
+    const used = new Set<unknown>();
+    gltf.scene.traverse((o) => {
+      const m = (o as { material?: unknown }).material;
+      if (!m) return;
+      for (const mat of Array.isArray(m) ? m : [m]) for (const t of materialTextures(mat)) used.add(t);
+    });
+    // Count image sources, not Texture objects (texCoord/transform variants are clones of one image).
+    const sources = new Set<unknown>();
+    for (const t of used) if ((t as { isCompressedTexture?: boolean }).isCompressedTexture) sources.add((t as { source: unknown }).source);
+    compressed = sources.size;
+    // Textures the parser created but no material uses (orphans) are released now.
+    for (const t of resolved) if (t && !used.has(t)) (t as { dispose(): void }).dispose();
+
+    const loadMs = Math.round(performance.now() - t0);
+    const extensionsUsed = ((gltf.parser.json.extensionsUsed ?? []) as string[]).slice().sort();
+    log.info(`loaded ${url} in ${loadMs} ms (${(buffer.byteLength / 1e6).toFixed(2)} MB, ${gltf.animations.length} clip(s))`);
+    return {
+      scene: gltf.scene,
+      animations: gltf.animations,
+      url,
+      bytes: buffer.byteLength,
+      loadMs,
+      extensionsUsed,
+      textureCount: ((gltf.parser.json.images ?? []) as unknown[]).length,
+      compressedTextures: compressed,
+    };
+  }
+
+  private async fetchBuffer(source: string | File, signal?: AbortSignal): Promise<ArrayBuffer> {
+    if (typeof source !== 'string') return source.arrayBuffer();
+    let res: Response;
+    try {
+      res = await fetch(source, { signal });
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') throw new AssetLoadError('aborted', 'Load cancelled', source);
+      throw new AssetLoadError('network', `Network error while loading the GLB: ${(e as Error).message}`, source);
+    }
+    if (res.status === 404) throw new AssetLoadError('not_found', 'GLB file not found (HTTP 404). The catalog points to a file that is not in the runtime package.', source);
+    if (!res.ok) throw new AssetLoadError('http', `GLB request failed with HTTP ${res.status}.`, source);
+    try {
+      return await res.arrayBuffer();
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') throw new AssetLoadError('aborted', 'Load cancelled', source);
+      throw new AssetLoadError('network', `Download interrupted: ${(e as Error).message}`, source);
+    }
+  }
+
+  dispose(): void {
+    this.ktx2.dispose();
+  }
+}
