@@ -47,6 +47,22 @@ size. It has **no validation and no art review record**, so the showroom shows b
 recorded". It's a viewing aid. The real catalog entry still comes from `tools/package.mjs`. Don't
 commit the generated folder.
 
+Safety rules (checked before Vite empties anything; the run stops with the reason otherwise):
+
+- Relative paths resolve from the folder you ran npm in.
+- `--out` can't be the filesystem root, the repository, the app folder, a folder that contains
+  either, or overlap the source runtime package, `assets/` recipes or an extra GLB and its files.
+  Symlinks are resolved first.
+- Inside the repository, `--out` must be a git-ignored path such as `dist/showroom-demo`.
+- An existing non-empty folder is only reused if an earlier run marked it with
+  `.vyracto-showroom-demo`.
+- An extra GLB that references external files (`images[].uri`, `buffers[].uri`) gets them copied
+  beside it under the same relative path. Absolute paths, URLs, `..` traversal (also
+  percent-encoded or through a symlink) and missing files stop the run, naming the asset and the
+  reference. Embedded data, `data:` URIs and Meshopt fallback buffers need nothing.
+- Triangles count by glTF primitive mode (triangles, strips and fans; points and lines count 0),
+  from the index count or, for non-indexed primitives, the vertex count.
+
 ## How it finds assets
 
 The showroom has no list of assets of its own. It reads the catalog that the factory already writes:
