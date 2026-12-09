@@ -66,8 +66,8 @@
     "outfit": {
       "top": {
         "sleeve": 0.42,
-        "thick": 0.002,
-        "smooth": 24,
+        "thick": 0.0,
+        "smooth": 40,
         "fit": {
           "upperarm": [
             [
@@ -272,15 +272,16 @@
         0.2,
         0.28
       ],
-      "ease": 0.012,
-      "smooth": 14,
+      "ease": 0.009,
+      "smooth": 30,
       "hem_drop": 0.025,
       "thickness": 0.0025,
-      "frames": 40,
+      "frames": 30,
       "tile": 7.0,
-      "bending": 0.4,
+      "bending": 1.0,
       "shrink": 0.0,
-      "edge_smooth": 30
+      "edge_smooth": 30,
+      "collider_smooth": 14
     },
     "brow_paint": 0.95,
     "card_cutoff": 0.5,

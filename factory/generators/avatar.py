@@ -167,6 +167,21 @@ def bind(obj, rig, weights_per_vertex):
     md.object = rig
 
 
+def acc_material(name, m: dict):
+    """Solid accessory material. m: kind (metal|plastic|lens|fabric), color (sRGB), rough."""
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    b = mat.node_tree.nodes["Principled BSDF"]
+    lin = [c ** 2.2 for c in m["color"]]
+    b.inputs["Base Color"].default_value = (*lin, 1.0)
+    b.inputs["Roughness"].default_value = m.get("rough", 0.5)
+    b.inputs["Metallic"].default_value = 1.0 if m["kind"] == "metal" else 0.0
+    if "Specular IOR Level" in b.inputs:
+        b.inputs["Specular IOR Level"].default_value = {"lens": 1.0, "plastic": 0.6, "fabric": 0.25}.get(m["kind"], 0.5)
+    mat.use_backface_culling = False
+    return mat
+
+
 def card_material(name, atlas: Path, cutoff=0.4, rough=0.55, spec=0.35):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -406,6 +421,26 @@ def eyelashes(B: human.Body):
 
 # ------------------------------------------------------------------ cloth top
 
+def taubin(bmx, iters: int, lam=0.5, mu=-0.53):
+    """Taubin (lambda|mu) smoothing of the interior vertices: removes small bumps (nipples, pec and
+    ab definition) without the shrinkage of plain Laplacian smoothing."""
+    bmx.verts.index_update()
+    X = np.array([v.co[:] for v in bmx.verts])
+    nb = [[e.other_vert(v).index for e in v.link_edges] for v in bmx.verts]
+    free = np.array([not v.is_boundary and len(n) > 0 for v, n in zip(bmx.verts, nb)])
+    deg = np.array([max(len(n), 1) for n in nb], float)
+    rows = np.repeat(np.arange(len(nb)), [len(n) for n in nb])
+    cols = np.array([c for n in nb for c in n], int)
+    for _ in range(iters):
+        for f in (lam, mu):
+            acc = np.zeros_like(X)
+            np.add.at(acc, rows, X[cols])
+            L = acc / deg[:, None] - X
+            X[free] += f * L[free]
+    for v, p in zip(bmx.verts, X):
+        v.co = p
+
+
 def cloth_top(B: human.Body, spec: dict, body_obj_rest, off):
     """Separate draped garment. Returns the object (rest pose, pivot space) with UVs."""
     bm = mh.basemesh()
@@ -423,8 +458,7 @@ def cloth_top(B: human.Body, spec: dict, body_obj_rest, off):
     bmx = bmesh.new()
     bmx.from_mesh(me)
     bmx.normal_update()
-    for _ in range(spec.get("smooth", 12)):
-        bmesh.ops.smooth_vert(bmx, verts=[v for v in bmx.verts if not v.is_boundary], factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    taubin(bmx, spec.get("smooth", 12))
     bmx.normal_update()
     # clean openings: Laplacian smoothing along the boundary loops only (neckline, armholes, hems)
     bverts = [v for v in bmx.verts if v.is_boundary]
@@ -516,7 +550,47 @@ def cloth_top(B: human.Body, spec: dict, body_obj_rest, off):
     return obj
 
 
-def transfer_weights(dst, src):
+def hide_under(obj, region: str, keep_rings=3) -> int:
+    """Body-hide mask: delete the body faces of `region` that a separate garment covers, keeping a
+    band of `keep_rings` face rings at the openings (neckline, sleeves, hem) so no gap shows. Stops
+    skin (and the painted shell layer) poking through the garment, and saves triangles."""
+    names = list(obj["regions"])
+    if region not in names:
+        return 0
+    rid = names.index(region)
+    me = obj.data
+    reg = [d.value for d in me.attributes["region"].data]
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    bm.verts.ensure_lookup_table()
+    inside = {f.index for f in bm.faces if reg[f.index] == rid}
+    edge_v = set()
+    for f in bm.faces:
+        if f.index in inside:
+            for e in f.edges:
+                if e.is_boundary or any(lf.index not in inside for lf in e.link_faces):
+                    edge_v.update(v.index for v in e.verts)
+    near = set(edge_v)
+    front = set(edge_v)
+    for _ in range(keep_rings):
+        nxt = set()
+        for vi in front:
+            for e in bm.verts[vi].link_edges:
+                o = e.other_vert(bm.verts[vi]).index
+                if o not in near:
+                    nxt.add(o)
+        near |= nxt
+        front = nxt
+    kill = [f for f in bm.faces if f.index in inside and not any(v.index in near for v in f.verts)]
+    bmesh.ops.delete(bm, geom=kill, context="FACES")
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    return len(kill)
+
+
+def transfer_weights(dst, src, smooth=0):
     """Copy skin weights from the body (nearest face, interpolated)."""
     for vg in src.vertex_groups:
         if vg.name not in dst.vertex_groups and vg.name not in ("lod_keep",):
@@ -530,6 +604,13 @@ def transfer_weights(dst, src):
     dt.layers_vgroup_select_dst = "NAME"
     bpy.context.view_layer.objects.active = dst
     bpy.ops.object.modifier_apply(modifier="dt")
+    if smooth:      # fabric does not follow every skin-weight detail (stops cones over the chest in pose)
+        bpy.ops.object.select_all(action="DESELECT")
+        dst.select_set(True)
+        bpy.ops.object.mode_set(mode="WEIGHT_PAINT")
+        bpy.ops.object.vertex_group_smooth(group_select_mode="ALL", factor=0.5, repeat=smooth)
+        bpy.ops.object.mode_set(mode="OBJECT")
+        bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
     for n in ("pin",):
         if n in dst.vertex_groups:
             dst.vertex_groups.remove(dst.vertex_groups[n])
@@ -845,6 +926,15 @@ def build(params: dict, tex: dict, lod: int, seed: int):
         HV[2] += hv[2]
         HV[3] += hv[3]
         info["hair_cards"] += hv[4]
+    capspec = (params.get("accessories") or {}).get("cap")
+    if capspec and HV[1]:                      # body-hide: hair cards under the cap are dropped
+        from factory.generators import accessories as accm
+        z_rim = accm.cap_rim(B, capspec)
+        Vh = np.array(HV[0])
+        under = Vh[:, 2] > z_rim(Vh) - 0.012
+        keep = [k for k, f in enumerate(HV[1]) if not under[f].any()]
+        HV[1] = [HV[1][k] for k in keep]
+        HV[2] = [HV[2][k] for k in keep]
     cards["hair"] = tuple(HV)
     cards["brows"] = eyebrows(B, params.get("brows", {}), rng) if params.get("brows", {}).get("tufts", 1) else ([], [], [], [])
     cards["lashes"] = eyelashes(B)
@@ -863,19 +953,70 @@ def build(params: dict, tex: dict, lod: int, seed: int):
     if params.get("brows", {}).get("tufts", 1) == 0:
         cards.pop("brows")
     for name, (V, F, UV, W) in cards.items():
+        if not F:
+            continue
         o = new_mesh_obj(f"{stem}_{name}", np.array(V) - off, F, UV)
         o.data.materials.append(hmat if name == "hair" else cmat)
         bind(o, rig, W)
         objs.append(o)
+
+    # ---- accessories (sunglasses, cap, chain, earrings): separate objects, fitted to the skin
+    acc = params.get("accessories") or {}
+    if acc:
+        from factory.generators import accessories as accm
+        skin = skin_bvh(B)
+        fit_faces = [A.faces[i] for i, r in enumerate(A.face_region) if r in ("skin", "hair", "hair_lip")]
+        head_fit = BVHTree.FromPolygons([Vector(tuple(map(float, p))) for p in A.verts], fit_faces, all_triangles=False)
+        info["accessories"] = {}
+        for kind, aspec in acc.items():
+            for part in accm.BUILDERS[kind](B, head_fit if kind == "cap" else skin, aspec):
+                o = new_mesh_obj(f"{stem}_acc_{part.name}", np.array(part.V) - off, part.F, part.UV)
+                o.data.materials.append(acc_material(f"{stem}_{part.name}", part.material))
+                bind(o, rig, part.W)
+                objs.append(o)
+                info["accessories"][part.name] = sum(len(f) - 2 for f in part.F)
 
     # ---- cloth top (separate garment)
     top = params.get("cloth_top")
     if top:
         rest = bpy.data.objects.new("collider", obj.data.copy())
         bpy.context.scene.collection.objects.link(rest)
+        cb = bmesh.new()                       # smoothed collider: fabric bridges nipples / navel / muscle detail
+        cb.from_mesh(rest.data)
+        for _ in range(top.get("collider_smooth", 0)):
+            bmesh.ops.smooth_vert(cb, verts=cb.verts[:], factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        cb.to_mesh(rest.data)
+        cb.free()
         t_obj = cloth_top(B, top, rest, off)
-        transfer_weights(t_obj, obj)
+        transfer_weights(t_obj, obj, top.get("weight_smooth", 12))
+        # the chest panel follows the ribcage only: arm weights there pinch the fabric into cones
+        # when the arms come down from the A-pose
+        core_x = top.get("chest_core_x", 0.11)
+        arm = [g for g in t_obj.vertex_groups if g.name.startswith(("upperarm", "clavicle"))]
+        sp = t_obj.vertex_groups.get("spine_03") or t_obj.vertex_groups.new(name="spine_03")
+        for v in t_obj.data.vertices:
+            ax = abs(v.co.x)
+            if ax >= core_x + 0.03:
+                continue
+            k = 1.0 - smoothstep(core_x - 0.02, core_x + 0.03, ax)
+            moved = 0.0
+            for g in arm:
+                try:
+                    w = g.weight(v.index)
+                except RuntimeError:
+                    continue
+                cut = w * k * (1.0 if g.name.startswith("upperarm") else 0.6)
+                if cut > 0:
+                    g.add([v.index], w - cut, "REPLACE")
+                    moved += cut
+            if moved > 0:
+                try:
+                    w0 = sp.weight(v.index)
+                except RuntimeError:
+                    w0 = 0.0
+                sp.add([v.index], w0 + moved, "REPLACE")
         bpy.data.objects.remove(rest)
+        info["body_hidden_faces"] = hide_under(obj, "top", top.get("hide_keep_rings", 3))
         knit = knit_textures(tdir / "knit", top["color"], 512, seed)
         t_obj.data.materials.append(fabric_material(f"{stem}_tee", knit, top.get("tile", 6.0)))
         t_obj.name = f"{stem}_top"

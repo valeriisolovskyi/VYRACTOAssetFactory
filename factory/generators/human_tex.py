@@ -268,7 +268,10 @@ class Painter:
         sparse = smoothstep(0.35, 0.75, strands2 * fade + 0.4 * fade)
         c2 = scalp * (1 - sparse[..., None]) + col * sparse[..., None]
         fa = spec.get("fade", 0.0)               # clipper-short hair: skin shows between the hairs
-        if fa > 0:
+        if spec.get("fade_low") is not None:     # barber fade: shorter (more skin) towards the bottom
+            hz = self.pos[..., 2] - self.B.lm["eye_l"][2]
+            fa = fa + (spec["fade_low"] - fa) * smoothstep(spec.get("fade_top_h", 0.07), spec.get("fade_bot_h", 0.0), hz)
+        if np.any(fa > 0):
             dots = smoothstep(0.35, 0.75, self.noise(0.8, 500))
             sk = srgb(skin_rgb)
             k = (fa * (1 - dots))[..., None]
