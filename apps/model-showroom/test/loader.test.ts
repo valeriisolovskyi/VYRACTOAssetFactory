@@ -1,6 +1,6 @@
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Texture } from 'three';
 import { describe, expect, it } from 'vitest';
-import { AssetLoadError, resolveTextures } from '../src/loaders/AssetLoader';
+import { AssetLoadError, disposeOrphanTextures, resolveTextures } from '../src/loaders/AssetLoader';
 
 /** A parsed-GLB stand-in: a real scene (to observe disposal) and a parser with a scripted getDependencies. */
 function parsed(textures: { name?: string }[], getDependencies: () => Promise<unknown[]>) {
@@ -25,7 +25,16 @@ function parsed(textures: { name?: string }[], getDependencies: () => Promise<un
       },
     },
   };
-  return { gltf: gltf as unknown as Parameters<typeof resolveTextures>[0], disposed, calls: () => calls };
+  return { gltf: gltf as unknown as Parameters<typeof resolveTextures>[0], disposed, calls: () => calls, sceneTexture: tex };
+}
+
+/** A texture that counts its dispose events. */
+function counted(): Texture & { disposals: () => number } {
+  const t = new Texture() as Texture & { disposals: () => number };
+  let n = 0;
+  t.addEventListener('dispose', () => n++);
+  t.disposals = () => n;
+  return t;
 }
 
 const URL = 'http://localhost/runtime/assets/a/a.glb';
@@ -110,5 +119,69 @@ describe('resolveTextures', () => {
     await expect(resolveTextures(t.gltf, URL)).resolves.toEqual([]);
     expect(t.calls()).toBe(0);
     expect(t.disposed.geometry).toBe(0);
+  });
+
+  // --- orphan textures (returned by the parser, used by no material) -----------------------------
+
+  it('disposes a returned orphan texture when another declared texture is null', async () => {
+    const orphan = counted();
+    const t = parsed([{}, {}], async () => [orphan, null]);
+    const e = await rejection(resolveTextures(t.gltf, URL));
+    expect(e.kind).toBe('texture');
+    expect(orphan.disposals()).toBe(1);
+    expect(t.disposed).toEqual({ geometry: 1, material: 1, texture: 1 });
+  });
+
+  it('a texture used by a scene material is disposed once, by the scene disposal only', async () => {
+    const t = parsed([{}, {}], async () => [t.sceneTexture, null]);
+    await rejection(resolveTextures(t.gltf, URL));
+    expect(t.disposed.texture).toBe(1);
+  });
+
+  it('abort after a successful resolution disposes the scene and the orphans, and reports "aborted"', async () => {
+    const ac = new AbortController();
+    const orphan = counted();
+    const t = parsed([{}, {}], async () => {
+      ac.abort();
+      return [t.sceneTexture, orphan];
+    });
+    const e = await rejection(resolveTextures(t.gltf, URL, ac.signal));
+    expect(e.kind).toBe('aborted');
+    expect(t.disposed).toEqual({ geometry: 1, material: 1, texture: 1 });
+    expect(orphan.disposals()).toBe(1);
+  });
+
+  it('duplicate entries in the dependency array are disposed once (failure and success)', async () => {
+    const orphan = counted();
+    const failing = parsed([{}, {}, {}, {}], async () => [orphan, orphan, failing.sceneTexture, null]);
+    await rejection(resolveTextures(failing.gltf, URL));
+    expect(orphan.disposals()).toBe(1);
+    expect(failing.disposed.texture).toBe(1);
+
+    const orphan2 = counted();
+    const ok = parsed([{}, {}, {}, {}], async () => [orphan2, ok.sceneTexture, orphan2, ok.sceneTexture]);
+    await resolveTextures(ok.gltf, URL);
+    expect(orphan2.disposals()).toBe(1);
+    expect(ok.disposed.texture).toBe(0);
+  });
+
+  it('success keeps the scene textures alive and disposes only the orphans', async () => {
+    const orphan = counted();
+    const t = parsed([{}, {}], async () => [t.sceneTexture, orphan]);
+    await expect(resolveTextures(t.gltf, URL)).resolves.toEqual([t.sceneTexture, orphan]);
+    expect(t.disposed).toEqual({ geometry: 0, material: 0, texture: 0 });
+    expect(orphan.disposals()).toBe(1);
+  });
+
+  it('a rejection disposes no textures beyond the scene (nothing was returned)', async () => {
+    const t = parsed([{}], () => Promise.reject(new Error('x')));
+    await rejection(resolveTextures(t.gltf, URL));
+    expect(t.disposed).toEqual({ geometry: 1, material: 1, texture: 1 });
+  });
+
+  it('disposeOrphanTextures ignores nulls, used textures and duplicates', () => {
+    const used = counted(), a = counted(), b = counted();
+    expect(disposeOrphanTextures([null, used, a, a, b, undefined, b], new Set([used]))).toBe(2);
+    expect([used.disposals(), a.disposals(), b.disposals()]).toEqual([0, 1, 1]);
   });
 });
