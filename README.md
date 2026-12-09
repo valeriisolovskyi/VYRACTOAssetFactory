@@ -6,6 +6,12 @@ VYRACTO application; delivery happens through the runtime package described belo
 
 Status: **M1** (first working pipeline). Discovery: [docs/M0-DISCOVERY.md](docs/M0-DISCOVERY.md).
 
+## Vegetation Factory
+
+Data-driven vegetation production (species definitions, variation engine, procedural archetypes,
+source/hybrid strategies, LODs, vegetation QA, density bench): see [docs/VEGETATION.md](docs/VEGETATION.md).
+`python factory/veg.py run --batch demo --browser`.
+
 ## Pipeline
 
 ```

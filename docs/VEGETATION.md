@@ -112,3 +112,72 @@ strategy, variation values, source + licence, dimensions, triangles, materials, 
 LOD files with sizes and hashes, optimisation policy, validation result, reproducibility,
 previews, suggested engine id and LOD switch distances. `dist/runtime/manifest.json` uses the City
 Engine's `ManifestEntry` shape (LODs as `<id>.lod1`, `<id>.lod2`).
+
+## Demo library (vegetation brief section 12)
+
+`python factory/veg.py run --batch demo --browser` builds, optimises, validates and packages all
+ten variants in about 25 minutes on 4 CPU cores (about 3 minutes without Cycles previews); every
+variant passes validation and rebuilds byte-identically (`repro`).
+
+| asset | strategy | size w x h x d (m) | LOD0 / LOD1 / LOD2 triangles | LOD0 / LOD1 / LOD2 MB | draw calls | validation | reproducible |
+|---|---|---|---|---|---|---|---|
+| veg.palm.phoenix_canariensis.v01 | procedural/palm | 8.7 x 9.5 x 8.8 | 14126 / 5576 / 1554 | 2.28 / 1.44 / 0.40 | 2 | pass (0 err, 3 warn) | True |
+
+Technical validation only; visual approval is a separate human review (see previews).
+
+Draw calls are per instanced species (1 for clumps, 2 for woody plants). Remaining warnings are the
+validator's generated-tangent notice (three.js derives tangents) and the hint to run `repro`.
+
+Previews: [Cycles art-review renders](previews/vegetation/demo_cycles_previews.jpg),
+[three.js LOD0 in engine lighting](previews/vegetation/demo_threejs_lod0.jpg),
+[LOD0/1/2 comparison](previews/vegetation/lod_comparison_threejs.jpg),
+[bench street](previews/vegetation/bench_street_sidewalk_threejs.jpg).
+
+## Performance
+
+`node tools/veg-bench.mjs` plants a 120 m street (30 trees in pits, shrub and perennial strips at
+1x / 2x / 4x density, 391 / 745 / 1456 instances) drawn the way the City Engine draws props (one
+InstancedMesh per sub-mesh, shadows on). Counts below include the shadow pass. Measured
+2026-12-09 in headless Chromium; its renderer is SwiftShader (CPU), so only draw calls and
+triangles are meaningful here; frame times must come from real GPUs (open `dist/bench/index.html`
+from any static server; results appear on the page and in `window.results`).
+
+| camera | density | instances | LOD0 only: draw calls / triangles | with LOD switching: draw calls / triangles | triangle reduction |
+|---|---|---|---|---|---|
+| sidewalk | 1x | 391 | 35 / 3.90 M | 99 / 1.28 M | 3.1x |
+| sidewalk | 2x | 745 | 35 / 6.41 M | 99 / 1.87 M | 3.4x |
+| sidewalk | 4x | 1456 | 35 / 11.55 M | 99 / 3.09 M | 3.7x |
+| street | 1x | 391 | 35 / 3.90 M | 99 / 1.11 M | 3.5x |
+| street | 2x | 745 | 35 / 6.41 M | 99 / 1.62 M | 4.0x |
+| street | 4x | 1456 | 35 / 11.55 M | 99 / 2.66 M | 4.3x |
+| aerial | 1x | 391 | 35 / 3.90 M | 59 / 0.56 M | 7.0x |
+| aerial | 2x | 745 | 35 / 6.41 M | 59 / 0.80 M | 8.0x |
+| aerial | 4x | 1456 | 35 / 11.55 M | 59 / 1.26 M | 9.1x |
+
+Findings:
+- Without LOD switching (the engine today), a planted street costs 3.9 M triangles at 1x and 11.6 M
+  at 4x. With the factory's LODs and `switch_m` distances it is 1.1-1.3 M at street level (3-4x
+  less) and 0.6 M from the air (7x less). Vegetation LOD switching in the engine is the single
+  biggest performance lever; it is an engine integration task.
+- Draw calls stay flat with density (instancing): 35 without LODs, 99 with three LOD buckets per
+  species at street level (still small).
+- Budgets in `tools/budgets.json` (`veg_*`) are set just above the measured demo assets. They should be
+  confirmed with GPU frame times on target hardware (desktop iGPU and a mid-range phone) before
+  CB-24 adopts them.
+
+## Known limitations and next steps
+
+- **Realism gap.** All demo species are procedural, including textures. Silhouettes, branching and
+  LODs are convincing; leaf and bark close-ups are not yet at the "sunny open-world street" bar.
+  The biggest step up is scanned CC0 leaf/bark atlases (Poly Haven / ambientCG), which the
+  `source`/`hybrid` strategies and `sources/registry.json` are ready for, but both hosts are
+  blocked by the network policy of the cloud container and the connected workstation VM.
+- **Alpha-tested mip coverage.** Thin leaflets (palm pinnae) thin out at distance because KTX2 mip
+  generation does not preserve alpha coverage. Fix: pre-compute coverage-preserving mips before
+  encoding, or engine-side alpha-to-coverage with MSAA.
+- **No foliage translucency** in the engine's MeshStandardMaterial; a small shader chunk
+  (wrap lighting / back-light) in the engine would lift shadowed crowns noticeably.
+- **Engine integration** (not factory work): LOD switching using `lod_switch_m`, alpha-to-coverage,
+  wind (vertex colour channel could carry a sway mask later).
+- Climbers, ground cover and planting compositions are supported by the schema/archetypes
+  (`wall` envelope, `clump` mound, `composition` category) but have no demo species yet.
