@@ -110,7 +110,7 @@ export async function validateAsset(id) {
     add(lod, 'pivot.base_at_y0', Math.abs(min[1]) <= tol, `min y = ${min[1].toFixed(3)} m`);
     const cx = (min[0] + max[0]) / 2, cz = (min[2] + max[2]) / 2;
     const footprint = Math.max(size[0], size[2]);
-    add(lod, 'pivot.centred_xz', Math.abs(cx) <= Math.max(tol, footprint * 0.1) && Math.abs(cz) <= Math.max(tol, footprint * 0.1), `bbox centre x=${cx.toFixed(2)}, z=${cz.toFixed(2)} m`);
+    if ((recipe.pivot ?? 'base_centre') === 'base_centre') add(lod, 'pivot.centred_xz', Math.abs(cx) <= Math.max(tol, footprint * 0.1) && Math.abs(cz) <= Math.max(tol, footprint * 0.1), `bbox centre x=${cx.toFixed(2)}, z=${cz.toFixed(2)} m`);
     if (budget) {
       add(lod, 'scale.height', size[1] >= budget.height_m[0] && size[1] <= budget.height_m[1], `height ${size[1].toFixed(2)} m (expected ${budget.height_m.join('–')})`);
       add(lod, 'scale.footprint', footprint >= budget.footprint_m[0] && footprint <= budget.footprint_m[1], `footprint ${size[0].toFixed(2)} x ${size[2].toFixed(2)} m`);

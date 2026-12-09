@@ -31,7 +31,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffe
 renderer.setSize(W, H); renderer.setPixelRatio(1);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3;   // City Engine settings
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 document.body.appendChild(renderer.domElement);
 const ktx2 = new KTX2Loader().setTranscoderPath('/node_modules/three/examples/jsm/libs/basis/').detectSupport(renderer);
 const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2);
@@ -44,11 +44,11 @@ function stage(sunDir) {
   scene.add(sky);
   const pm = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene(); envScene.add(sky.clone());
-  scene.environment = pm.fromScene(envScene, 0.02).texture; scene.environmentIntensity = 0.4;
-  const hemi = new THREE.HemisphereLight(0xdfe9ff, 0x8a7a66, 0.2); scene.add(hemi);
-  const key = new THREE.DirectionalLight(0xfff1dc, 2.2); key.position.copy(sun).multiplyScalar(80); key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03;
-  const s = key.shadow.camera; s.left = s.bottom = -40; s.right = s.top = 40; s.far = 300; scene.add(key); scene.add(key.target);
+  scene.environment = pm.fromScene(envScene, 0.02).texture; scene.environmentIntensity = 0.3;
+  const hemi = new THREE.HemisphereLight(0xdfe9ff, 0x8a7a66, 0.15); scene.add(hemi);
+  const key = new THREE.DirectionalLight(0xfff1dc, 1.7); key.position.copy(sun).multiplyScalar(80); key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0005; key.shadow.normalBias = 0.06;
+  const s = key.shadow.camera; s.left = s.bottom = -40; s.right = s.top = 40; s.near = 1; s.far = 300; s.updateProjectionMatrix(); scene.add(key); scene.add(key.target);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x8c877f, roughness: 0.95 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.name = 'ground'; scene.add(ground);
   return scene;
@@ -93,7 +93,7 @@ window.checkScene = async (comp) => {
   for (const v of comp.views) {
     const cam = new THREE.PerspectiveCamera(v.fov ?? 50, W / H, 0.1, 3000);
     cam.position.set(...v.pos); cam.lookAt(...v.target);
-    renderer.info.reset(); renderer.render(scene, cam);
+    renderer.render(scene, cam); renderer.info.reset(); renderer.render(scene, cam);
     out.push({ name: v.name, info: { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }, image: snap() });
   }
   return { loads, views: out };
@@ -136,6 +136,13 @@ async function main() {
   const save = async (name, dataUrl) => { const p = join(outDir, `${name}.png`); await writeFile(p, Buffer.from(dataUrl.split(',')[1], 'base64')); return p.replace(ROOT + '/', ''); };
   if (args[0] === '--scene') {
     const comp = JSON.parse(await readFile(args[1], 'utf8'));
+    const man = JSON.parse(await readFile(join(ROOT, 'dist', 'runtime', 'manifest.json'), 'utf8'));
+    for (const p of comp.place) {
+      if (p.url) continue;
+      const e = man.assets.find((a) => a.id === p.asset);
+      if (!e) throw new Error(`scene asset ${p.asset} is not packaged`);
+      p.url = `/dist/runtime/${e.url}`;
+    }
     const r = await page.evaluate((c) => window.checkScene(c), comp);
     for (const v of r.views) report.results.push({ scene: comp.name, view: v.name, info: v.info, screenshot: await save(`${comp.name}_${v.name}`, v.image) });
     report.loads = r.loads;
