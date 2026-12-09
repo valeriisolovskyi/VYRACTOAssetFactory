@@ -28,15 +28,50 @@ function ktx2Size(bytes) {
 }
 const pow2 = (n) => n > 0 && (n & (n - 1)) === 0;
 
-// glTF-Validator 2.0.0-dev.3.10 predates KHR_texture_basisu: it flags the image/ktx2 MIME type and
-// cannot parse KTX2 payloads. Those two notices are dropped (KTX2 headers are checked separately
-// below); every other message is kept.
-export const isKtx2Notice = (m) => (m.code === 'VALUE_NOT_IN_LIST' && /image\/ktx2/.test(m.message ?? '')) || m.code === 'IMAGE_UNRECOGNIZED_FORMAT';
+// glTF-Validator 2.0.0-dev.3.10 predates KHR_texture_basisu, so for every KTX2 image it reports
+//   VALUE_NOT_IN_LIST          at /images/N/mimeType  ("Invalid value 'image/ktx2'...")
+//   IMAGE_UNRECOGNIZED_FORMAT  at /images/N           (it cannot sniff KTX2 bytes)
+// A notice is dropped only when the image it points at is demonstrably KTX2: the glTF JSON declares
+// mimeType "image/ktx2" for images[N] AND that image's bytes start with the KTX2 file identifier.
+// Any other image (PNG, JPEG, corrupt data, a wrong MIME type) keeps its issues, which count as usual.
+const KTX2_IDENTIFIER = [0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a];
+
+/** Reads a GLB's JSON and, per image, its declared mimeType and whether its bytes are KTX2. */
+export function glbImageInfo(bytes) {
+  const b = Buffer.from(bytes.buffer ?? bytes, bytes.byteOffset ?? 0, bytes.byteLength);
+  if (b.length < 20 || b.readUInt32LE(0) !== 0x46546c67) return [];
+  const jsonLen = b.readUInt32LE(12);
+  const json = JSON.parse(b.subarray(20, 20 + jsonLen).toString('utf8'));
+  let bin = null;
+  const binStart = 20 + jsonLen;
+  if (b.length >= binStart + 8 && b.readUInt32LE(binStart + 4) === 0x004e4942) bin = b.subarray(binStart + 8, binStart + 8 + b.readUInt32LE(binStart));
+  return (json.images ?? []).map((img) => {
+    let ktx2Bytes = false;
+    const bv = img.bufferView != null ? json.bufferViews?.[img.bufferView] : null;
+    if (bv && bin && (bv.buffer ?? 0) === 0) {
+      const start = bv.byteOffset ?? 0;
+      ktx2Bytes = KTX2_IDENTIFIER.every((v, k) => bin[start + k] === v);
+    }
+    return { mimeType: img.mimeType ?? null, ktx2Bytes };
+  });
+}
+
+/** True only for the two notices above, on an image that is declared KTX2 and contains KTX2 data. */
+export function isKtx2Notice(m, images = []) {
+  const match = /^\/images\/(\d+)(\/mimeType)?$/.exec(m.pointer ?? '');
+  if (!match) return false;
+  const img = images[Number(match[1])];
+  if (!img || img.mimeType !== 'image/ktx2' || !img.ktx2Bytes) return false;
+  if (m.code === 'VALUE_NOT_IN_LIST') return match[2] === '/mimeType' && /'image\/ktx2'/.test(m.message ?? '');
+  if (m.code === 'IMAGE_UNRECOGNIZED_FORMAT') return match[2] === undefined;
+  return false;
+}
 
 /** Filters validator issues and recounts every severity (0 error, 1 warning, 2 info, 3 hint) from the
- *  filtered list, so the summary and the pass/fail decision always use the same issue set. */
-export function summarizeIssues(issues) {
-  const messages = (issues?.messages ?? []).filter((m) => !isKtx2Notice(m));
+ *  filtered list, so the summary and the pass/fail decision always use the same issue set.
+ *  `images` comes from glbImageInfo(); without it nothing is filtered. */
+export function summarizeIssues(issues, images = []) {
+  const messages = (issues?.messages ?? []).filter((m) => !isKtx2Notice(m, images));
   const count = (sev) => messages.filter((m) => m.severity === sev).length;
   return { ...issues, messages, numErrors: count(0), numWarnings: count(1), numInfos: count(2), numHints: count(3) };
 }
@@ -64,7 +99,7 @@ export async function validateAsset(id, { root = ROOT } = {}) {
     const bytes = await readFile(join(dir, f));
     // 1. Khronos validator
     const rep = await validator.validateBytes(new Uint8Array(bytes), { maxIssues: 0, externalResourceFunction: () => Promise.reject(new Error('no external resources')) });
-    const ist = summarizeIssues(rep.issues);
+    const ist = summarizeIssues(rep.issues, glbImageInfo(bytes));
     add(lod, 'gltf_validator.errors', ist.numErrors === 0, `${ist.numErrors} errors, ${ist.numWarnings} warnings, ${ist.numInfos} infos${ist.numErrors ? ': ' + ist.messages.filter((m) => m.severity === 0).slice(0, 5).map((m) => `${m.code} ${m.pointer ?? ''}`).join('; ') : ''}`);
     if (ist.numWarnings) add(lod, 'gltf_validator.warnings', false, ist.messages.filter((m) => m.severity === 1).slice(0, 5).map((m) => `${m.code}: ${m.message}`).join('; '), 'warning');
 
