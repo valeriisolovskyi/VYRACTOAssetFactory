@@ -20,7 +20,8 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def registry() -> dict:
-    return json.loads((ROOT / "sources" / "registry.json").read_text(encoding="utf-8"))["sources"]
+    from .species import SOURCES
+    return json.loads((SOURCES / "registry.json").read_text(encoding="utf-8"))["sources"]
 
 
 def import_file(path: Path) -> list:
@@ -174,7 +175,8 @@ def load_source(source_id: str) -> tuple[list[Path], dict]:
     src = registry()[source_id]
     files = []
     for f in src["files"]:
-        p = ROOT / f["path"]
+        from .species import SOURCES
+        p = SOURCES / f["path"]
         if not p.exists():
             raise FileNotFoundError(f"source file missing: {f['path']} (see sources/README.md to fetch it)")
         if f.get("sha256") and hashlib.sha256(p.read_bytes()).hexdigest() != f["sha256"]:

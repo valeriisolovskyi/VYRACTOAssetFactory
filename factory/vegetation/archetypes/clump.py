@@ -26,7 +26,11 @@ def _arc(base, direction, length, arch, segs):
     v = unit(direction)
     for k in range(segs):
         v = unit(v - UP * arch * 1.6 / segs)
-        pts.append(pts[-1] + v * length / segs)
+        nxt = pts[-1] + v * length / segs
+        if nxt[2] < length * 0.04:          # leaves rest on the ground instead of piercing it
+            v = unit(np.array([v[0], v[1], max(v[2], 0.0)]))
+            nxt = pts[-1] + v * length / segs
+        pts.append(nxt)
     return np.asarray(pts)
 
 

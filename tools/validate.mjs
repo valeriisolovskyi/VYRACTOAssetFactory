@@ -100,7 +100,7 @@ export async function validateAsset(id) {
       const missing = [m.getBaseColorTexture(), m.getNormalTexture(), m.getMetallicRoughnessTexture()].some((t) => t && !t.getImage());
       if (missing) add(lod, `materials.missing_texture.${m.getName()}`, false, 'texture without image data');
       const alphaSlots = recipe.alpha_materials ?? [];
-      if (/leaf|impostor/i.test(m.getName()) || alphaSlots.some((s) => m.getName().endsWith(`_${s}`))) add(lod, `materials.alpha.${m.getName()}`, m.getAlphaMode() === 'MASK' && m.getDoubleSided(), `alphaMode=${m.getAlphaMode()}, doubleSided=${m.getDoubleSided()}`);
+      if (/leaf|impostor/i.test(m.getName()) || alphaSlots.some((s) => m.getName().endsWith(`_${s}`))) add(lod, `materials.alpha.${m.getName()}`, m.getAlphaMode() === 'MASK' && (m.getDoubleSided() || m.getExtras()?.vyr_two_sided === 'duplicated'), `alphaMode=${m.getAlphaMode()}, doubleSided=${m.getDoubleSided()}${m.getExtras()?.vyr_two_sided ? ', back faces in geometry' : ''}`);
       if (recipe.vegetation && alphaSlots.some((s) => m.getName().endsWith(`_${s}`))) {
         add(lod, `materials.alpha_cutoff.${m.getName()}`, Math.abs(m.getAlphaCutoff() - 0.5) < 1e-6, `alphaCutoff=${m.getAlphaCutoff()} (three.js alphaTest)`);
       }

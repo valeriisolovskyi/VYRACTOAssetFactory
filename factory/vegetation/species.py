@@ -6,13 +6,17 @@ rest of the factory, so tools/optimize|validate|package.mjs process vegetation u
 from __future__ import annotations
 
 import hashlib
+import os
 import json
 from pathlib import Path
 
 from . import variation
 
 ROOT = Path(__file__).resolve().parents[2]
-VEG = ROOT / "vegetation"
+# Overridable for tests / private libraries: VYR_VEGETATION_DIR (species, batches, lod profiles),
+# VYR_SOURCES_DIR (registry.json + source files).
+VEG = Path(os.environ.get("VYR_VEGETATION_DIR", ROOT / "vegetation"))
+SOURCES = Path(os.environ.get("VYR_SOURCES_DIR", ROOT / "sources"))
 SCHEMA = VEG / "schema" / "species.schema.json"
 
 GROUP = {
@@ -68,7 +72,7 @@ def validate_species(spec: dict) -> list[str]:
         except ValueError as e:
             problems.append(f"variation.{knob}: {e}")
     if spec["strategy"]["type"] in ("source", "hybrid", "ai_assisted"):
-        reg = load_json(ROOT / "sources" / "registry.json")["sources"]
+        reg = load_json(SOURCES / "registry.json")["sources"]
         src = reg.get(spec["strategy"]["source_id"])
         if not src:
             problems.append(f"strategy.source_id '{spec['strategy']['source_id']}' not in sources/registry.json")
@@ -87,14 +91,21 @@ def validate_species(spec: dict) -> list[str]:
 def load_species(species_id: str) -> dict:
     p = species_path(species_id)
     if not p.exists():
-        raise SpeciesError(f"no species definition {p.relative_to(ROOT)}")
+        raise SpeciesError(f"no species definition {_rel(p)}")
     spec = load_json(p)
     problems = validate_species(spec)
     if problems:
-        raise SpeciesError(f"{p.relative_to(ROOT)} is invalid:\n  " + "\n  ".join(problems))
+        raise SpeciesError(f"{_rel(p)} is invalid:\n  " + "\n  ".join(problems))
     if spec["id"] != species_id:
         raise SpeciesError(f"{p.name}: id '{spec['id']}' does not match the file name")
     return spec
+
+
+def _rel(p: Path) -> str:
+    try:
+        return str(p.relative_to(ROOT))
+    except ValueError:
+        return str(p)
 
 
 def variant_seed(species_id: str, base_seed: int, index: int) -> int:
@@ -145,7 +156,7 @@ def resolve(species_id: str, index: int) -> dict:
         "alpha_materials": ["foliage"],
         "vegetation": {
             "species_id": spec["id"],
-            "species_file": str(species_path(spec["id"]).relative_to(ROOT)),
+            "species_file": _rel(species_path(spec["id"])),
             "species_sha256": hashlib.sha256(species_path(spec["id"]).read_bytes()).hexdigest(),
             "variant": index,
             "category": spec["category"],

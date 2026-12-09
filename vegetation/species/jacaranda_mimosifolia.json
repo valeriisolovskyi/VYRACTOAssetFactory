@@ -93,9 +93,9 @@
     "bark": {
       "style": "scaly",
       "color": [
-        0.34,
-        0.31,
-        0.28
+        0.3,
+        0.28,
+        0.25
       ],
       "contrast": 1.1,
       "lichen": 0.04,
@@ -105,7 +105,7 @@
       ]
     },
     "foliage": {
-      "rough": 0.55,
+      "rough": 0.86,
       "atlas": {
         "grid": [
           2,

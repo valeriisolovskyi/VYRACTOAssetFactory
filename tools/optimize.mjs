@@ -63,7 +63,8 @@ export async function optimizeFile(src, dst, { maxTexturePx = 1024, maxNormalPx 
 
   // Material fixes the Blender exporter cannot express reliably.
   for (const m of doc.getRoot().listMaterials()) {
-    if (m.getAlphaMode() === 'MASK') m.setDoubleSided(true);
+    // vegetation foliage ships explicit back faces (extras.vyr_two_sided = 'duplicated'), see factory/vegetation/materials.py
+    if (m.getAlphaMode() === 'MASK' && m.getExtras()?.vyr_two_sided !== 'duplicated') m.setDoubleSided(true);
     report.materials.push({ name: m.getName(), alphaMode: m.getAlphaMode(), doubleSided: m.getDoubleSided() });
   }
 

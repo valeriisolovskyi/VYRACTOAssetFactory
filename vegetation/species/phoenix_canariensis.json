@@ -48,9 +48,9 @@
         "segments": 24
       },
       "crown": {
-        "fronds": 72,
+        "fronds": 110,
         "frond_length_m": 5.0,
-        "frond_width_m": 1.7,
+        "frond_width_m": 2.0,
         "elevation_deg": [
           8,
           118
@@ -66,19 +66,19 @@
     "bark": {
       "style": "palm_leafbase",
       "color": [
-        0.47,
-        0.4,
-        0.31
+        0.38,
+        0.32,
+        0.25
       ],
       "contrast": 1.2,
       "tile_m": [
-        1.0,
-        1.0
+        0.6,
+        0.6
       ],
       "normal_map_strength": 1.5
     },
     "foliage": {
-      "rough": 0.5,
+      "rough": 0.86,
       "atlas": {
         "grid": [
           4,
@@ -96,24 +96,24 @@
         "normal_strength": 1.8,
         "palette": [
           [
+            0.16,
+            0.27,
+            0.08
+          ],
+          [
+            0.2,
+            0.31,
+            0.1
+          ],
+          [
+            0.14,
             0.24,
-            0.36,
+            0.07
+          ],
+          [
+            0.24,
+            0.34,
             0.13
-          ],
-          [
-            0.29,
-            0.41,
-            0.16
-          ],
-          [
-            0.21,
-            0.32,
-            0.12
-          ],
-          [
-            0.33,
-            0.44,
-            0.2
           ]
         ],
         "leaflets": 78,

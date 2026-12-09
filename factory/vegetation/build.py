@@ -23,10 +23,12 @@ from mathutils import Matrix
 from .. import bl
 from . import materials as vmat
 from . import species as vspecies
+from .species import _rel
 from .archetypes import ARCHETYPES
 
 ROOT = Path(__file__).resolve().parents[2]
 log = logging.getLogger("factory.vegetation")
+log.setLevel(logging.INFO)
 
 
 class JsonLines(logging.Formatter):
@@ -103,11 +105,15 @@ def geometry(recipe: dict, tex: dict, mats: dict, lod_cfg: dict):
     seed = recipe["seed"]
     name = f"{recipe['file_stem']}_LOD{lod_cfg['lod']}"
     if st["type"] == "procedural":
+        from .archetypes import common
+        common.TWO_SIDED["duplicate"] = lod_cfg.get("two_sided", "duplicate") == "duplicate"
         mod = ARCHETYPES[st["archetype"]]
         mb, info = mod.build(recipe, tex, lod_cfg, seed)
         mb.mats = {k: v for k, v in mats.items()}
         used = {m for m in mb.face_mat}
-        obj = mb.build(name, {k: bl.make_material(v) for k, v in mats.items() if k in used})
+        blm = {k: bl.make_material(v) for k, v in mats.items() if k in used}
+        vmat.tag_materials(blm, lod_cfg)
+        obj = mb.build(name, blm)
         return [obj], info
     from . import source
     blmats = {k: bl.make_material(v) for k, v in mats.items()}
@@ -141,17 +147,17 @@ def render_previews(recipe: dict, objs, st: dict, out: Path) -> list[str]:
     ground.data.from_pydata([(-g, -g, 0), (g, -g, 0), (g, g, 0), (-g, g, 0)], [], [(0, 1, 2, 3)])
     ground.data.materials.append(bl.make_material(bl.MatSpec("preview_ground", color=(0.24, 0.23, 0.21, 1), rough=0.95)))
     bpy.context.scene.collection.objects.link(ground)
-    bpy.context.scene.cycles.transparent_max_bounces = 24
+    bpy.context.scene.cycles.transparent_max_bounces = 256
     files = []
     for s in preview_shots(st, recipe):
         bl.camera(s["loc"], s["target"], lens=s.get("lens", 35))
         p = out / f"{s['name']}.png"
         t0 = time.time()
-        bl.render(p, s.get("w", 900), s.get("h", 1000), samples=s.get("samples", 24), exposure=s.get("exposure", -0.6))
+        bl.render(p, s.get("w", 900), s.get("h", 1000), samples=s.get("samples", 24), exposure=s.get("exposure", -0.35))
         jpg = p.with_suffix(".jpg")
         Image.open(p).convert("RGB").save(jpg, quality=86, optimize=True)
         p.unlink()
-        files.append(str(jpg.relative_to(ROOT)))
+        files.append(_rel(jpg))
         log.info("preview %s (%.0fs)", jpg.name, time.time() - t0)
     return files
 
@@ -160,6 +166,8 @@ def build_asset(asset_id: str, do_preview: bool = True, out_dir: Path | None = N
     recipe = write_recipe(asset_id)
     work = out_dir or (ROOT / "work" / asset_id)
     work.mkdir(parents=True, exist_ok=True)
+    if out_dir is not None:
+        (work / "recipe.json").write_text(json.dumps(recipe, indent=2) + "\n", encoding="utf-8")
     fh = logging.FileHandler(work / "build.log", mode="w")
     fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
     jh = logging.FileHandler(work / "build.log.jsonl", mode="w")
@@ -186,14 +194,20 @@ def build_asset(asset_id: str, do_preview: bool = True, out_dir: Path | None = N
             st = bl.mesh_stats(objs)
             path = work / f"{recipe['file_stem']}_LOD{lod}.glb"
             bl.export_glb(objs, path)
-            lods[lod] = {"file": str(path.relative_to(ROOT)), "bytes": path.stat().st_size, "sha256": sha256(path),
+            lods[lod] = {"file": _rel(path), "bytes": path.stat().st_size, "sha256": sha256(path),
                          "seconds": round(time.time() - t0, 2), **st}
             infos[f"lod{lod}_info"] = info
             log.info("LOD%d: %d tris, %d materials, %s (%.1fs)", lod, st["triangles"], len(st["materials"]), st["dimensions_m"], time.time() - t0)
             if lod == 0 and do_preview:
-                previews = render_previews(recipe, objs, st, work / "preview")
+                # Cycles: coincident front/back cards self-shadow, so previews use the
+                # double-sided-material variant of the same LOD0 (identical shape and textures)
+                bl.reset_scene()
+                pcfg = {**lod_cfg, "two_sided": "flag"}
+                pobjs, _ = geometry(recipe, tex, vmat.specs_for_lod(recipe, tex, pcfg), pcfg)
+                normalise(pobjs[0], recipe, factors)
+                previews = render_previews(recipe, pobjs, st, work / "preview")
         record = {
-            "asset_id": asset_id, "version": recipe["version"], "recipe": str((work / "recipe.json").relative_to(ROOT)),
+            "asset_id": asset_id, "version": recipe["version"], "recipe": _rel(work / "recipe.json"),
             "recipe_sha256": sha256(work / "recipe.json"), "species_sha256": veg["species_sha256"],
             "generator": f"factory/vegetation ({veg['strategy']['type']}/{veg['strategy'].get('archetype')})",
             "seed": recipe["seed"], "params": recipe["params"], "variation": veg["variation"], "normalisation": factors,

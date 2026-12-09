@@ -70,7 +70,7 @@
   },
   "materials": {
     "foliage": {
-      "rough": 0.4,
+      "rough": 0.86,
       "atlas": {
         "grid": [
           2,

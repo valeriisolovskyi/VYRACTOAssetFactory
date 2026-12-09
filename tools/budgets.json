@@ -115,8 +115,8 @@
     "veg_shrub": {
       "triangles": [
         12000,
-        3500,
-        800
+        4000,
+        1000
       ],
       "max_bytes": 1572864,
       "height_m": [

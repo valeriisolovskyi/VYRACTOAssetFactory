@@ -70,8 +70,8 @@
         "min_radius_m": 0.003
       },
       "foliage": {
-        "cards": 1500,
-        "card_m": 0.4,
+        "cards": 2000,
+        "card_m": 0.32,
         "fold_deg": 24,
         "tip_depth": 3,
         "normal_bend": 0.78,
@@ -98,7 +98,7 @@
       ]
     },
     "foliage": {
-      "rough": 0.35,
+      "rough": 0.82,
       "atlas": {
         "grid": [
           2,

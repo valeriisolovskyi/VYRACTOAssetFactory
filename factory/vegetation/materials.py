@@ -77,6 +77,13 @@ def make_textures(recipe: dict, out_dir: Path, log=None) -> dict:
     return out
 
 
+def tag_materials(blender_materials: dict, lod_cfg: dict) -> None:
+    """glTF extras read by the Node stages: foliage two-siding is in the geometry, keep it single-sided."""
+    f = blender_materials.get("foliage")
+    if f is not None and lod_cfg.get("two_sided", "duplicate") == "duplicate":
+        f["vyr_two_sided"] = "duplicated"
+
+
 def specs_for_lod(recipe: dict, tex: dict, lod_cfg: dict) -> dict:
     """MatSpecs for one LOD. Names are stable across LODs (catalog + engine material sharing)."""
     sid = recipe["vegetation"]["species_id"]
@@ -91,7 +98,8 @@ def specs_for_lod(recipe: dict, tex: dict, lod_cfg: dict) -> dict:
             if mats["foliage"].get("orm", False):  # roughness/AO map: off by default (AO is in COLOR_0)
                 ftex["orm"] = p["orm"]
         out["foliage"] = bl.MatSpec(f"vyr_{sid}_foliage", tex=ftex,
-                                    rough=mats["foliage"].get("rough", 0.55), alpha_clip=True, double_sided=True, vertex_color=True,
+                                    rough=mats["foliage"].get("rough", 0.55), alpha_clip=True,
+                                    double_sided=lod_cfg.get("two_sided", "duplicate") != "duplicate", vertex_color=True,
                                     normal_strength=mats["foliage"].get("normal_map_strength", 0.6))
     if "bark" in tex:
         p = tex["bark"]["paths"]

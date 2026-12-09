@@ -1,5 +1,5 @@
 {
-  "_doc": "LOD profiles for vegetation archetypes. Every LOD is real 3D geometry (no billboard impostors). Keys: foliage = card/blade count multiplier, card_scale = card size multiplier (keeps crown coverage when counts drop), min_branch_r = thinnest branch kept (m), stride = skeleton node stride, ring_sides = tube side multiplier, segments = blade/frond segment multiplier, fold = folded (V) cards, material = full | base_only (drops normal + ORM maps), texture_px = max texture size for this LOD file.",
+  "_doc": "LOD profiles for vegetation archetypes. Every LOD is real 3D geometry (no billboard impostors). Keys: foliage = card/blade count multiplier, card_scale = card size multiplier (keeps crown coverage when counts drop), min_branch_r = thinnest branch kept (m), stride = skeleton node stride, ring_sides = tube side multiplier, segments = blade/frond segment multiplier, fold = folded (V) cards, material = full | base_only (drops normal + ORM maps), texture_px = max texture size for this LOD file. two_sided = duplicate (default: explicit back faces with outward normals, single-sided material) | flag (doubleSided material, half the triangles, back faces lit from inside in three.js).",
   "profiles": {
     "tree_large": {
       "switch_m": [
@@ -15,7 +15,7 @@
           "min_branch_r": 0.015,
           "stride": 2,
           "ring_sides": 1.0,
-          "fold": true,
+          "fold": false,
           "material": "full",
           "texture_px": 2048
         },
@@ -93,7 +93,7 @@
           "min_branch_r": 0.007,
           "stride": 2,
           "ring_sides": 1.0,
-          "fold": true,
+          "fold": false,
           "material": "full",
           "texture_px": 1024
         },
@@ -133,7 +133,7 @@
           "foliage": 1.0,
           "card_scale": 1.0,
           "segments": 1.0,
-          "fold": true,
+          "fold": false,
           "material": "full",
           "texture_px": 1024
         },

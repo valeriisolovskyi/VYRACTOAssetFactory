@@ -91,6 +91,18 @@ def tube(mb, pts, radii, mat, sides, tile=(0.5, 1.0), ao=None, lobes=None, u0=0.
             mb.poly([c, last[k], last[(k + 1) % sides]], mat, uv=[(0.5, 0.5), (0.5, 0.6), (0.6, 0.6)], normal=t[-1])
 
 
+TWO_SIDED = {"duplicate": True}  # set per LOD by build.py: emit back faces explicitly
+
+
+def _emit(mb, q, mat, uv, ln, face_n, cols):
+    """One foliage quad. With duplicated two-siding, the back copy keeps the *outward* bent
+    normals: three.js flips normals of double-sided back faces (lighting them from inside the
+    crown, grey-blue), so foliage ships single-sided front + back geometry instead."""
+    mb.poly(q, mat, uv=uv, loop_normals=ln, normal=face_n, colors=cols)
+    if TWO_SIDED["duplicate"]:
+        mb.poly(q, mat, uv=uv, loop_normals=ln, normal=-np.asarray(face_n), colors=cols)
+
+
 def card(mb, origin, axis, side, size, sprite, normal_dir, mat="foliage", fold_deg=0.0, bend=0.7,
          centre=None, radii=None, color=(1, 1, 1), ao=None, aspect=1.0, base_offset=0.08):
     """Alpha-tested foliage card. The sprite's stem (bottom centre) sits at `origin`; the card grows
@@ -117,8 +129,7 @@ def card(mb, origin, axis, side, size, sprite, normal_dir, mat="foliage", fold_d
         a, b_ = o - side * w / 2, o + side * w / 2
         c, e = b_ + axis * h, a + axis * h
         q = [a, b_, c, e]
-        mb.poly(q, mat, uv=[(u0, v0), (u1, v0), (u1, v1), (u0, v1)], loop_normals=[bent(p) for p in q],
-                normal=face_n, colors=[col(p) for p in q])
+        _emit(mb, q, mat, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], [bent(p) for p in q], face_n, [col(p) for p in q])
         return 1
     f = math.radians(fold_deg)
     lift = face_n * math.sin(f) * w / 2
@@ -128,7 +139,7 @@ def card(mb, origin, axis, side, size, sprite, normal_dir, mat="foliage", fold_d
     e, m1, c = a + axis * h, m0 + axis * h, b_ + axis * h
     for q, uv in (([a, m0, m1, e], [(u0, v0), (um, v0), (um, v1), (u0, v1)]),
                   ([m0, b_, c, m1], [(um, v0), (u1, v0), (u1, v1), (um, v1)])):
-        mb.poly(q, mat, uv=uv, loop_normals=[bent(p) for p in q], normal=face_n, colors=[col(p) for p in q])
+        _emit(mb, q, mat, uv, [bent(p) for p in q], face_n, [col(p) for p in q])
     return 2
 
 
@@ -161,9 +172,11 @@ def ribbon(mb, pts, widths, sides_dir, sprite, mat="foliage", normals=None, colo
             quads = [([edge(i, -1), edge(i, 1), edge(i + 1, 1), edge(i + 1, -1)], [(ua, va), (ub, va), (ub, vb), (ua, vb)])]
         for q, uv in quads:
             ln = [nrm[0], nrm[0], nrm[1], nrm[1]] if normals is not None else None
-            mb.poly(q, mat, uv=uv, loop_normals=ln, normal=normals[i] if normals is not None else None,
-                    colors=[c(p, i) for p in q])
-            tris += 2
+            fn = normals[i] if normals is not None else np.cross(q[1] - q[0], q[3] - q[0])
+            if ln is None:
+                ln = [tuple(unit(fn))] * 4
+            _emit(mb, q, mat, uv, ln, fn, [c(p, i) for p in q])
+            tris += 4 if TWO_SIDED["duplicate"] else 2
     return tris
 
 
