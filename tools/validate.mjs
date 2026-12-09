@@ -51,7 +51,7 @@ export function recipeProblems(recipe, id) {
     if (!lods.includes(0)) p.push('lods must include LOD 0');
   }
   if (!nonEmpty(recipe.budget_class)) p.push('budget_class missing');
-  if (recipe.pivot !== undefined && !['base_centre', 'custom'].includes(recipe.pivot)) p.push(`unknown pivot ${JSON.stringify(recipe.pivot)}`);
+  if (recipe.pivot !== undefined && !nonEmpty(recipe.pivot)) p.push(`pivot must be a non-empty string: ${JSON.stringify(recipe.pivot)}`);
   return p;
 }
 
