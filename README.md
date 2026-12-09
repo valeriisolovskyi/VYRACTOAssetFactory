@@ -37,7 +37,7 @@ node tools/optimize.mjs bld.d02.coastal_a veg.tree.d02_broadleaf_a
 node tools/validate.mjs bld.d02.coastal_a veg.tree.d02_broadleaf_a      # exit 1 on errors
 node tools/package.mjs  bld.d02.coastal_a veg.tree.d02_broadleaf_a
 node tools/browser-check.mjs                                             # screenshots + report
-npm test                                                                 # Node-stage unit tests (no Blender needed)
+npm test                                                                 # Node-stage unit tests (no Blender needed); policy: docs/VALIDATION.md
 ```
 
 ## Conventions (from VYRACTO `docs/city/ASSET_PRODUCTION_GUIDE.md` and the City Engine code)
