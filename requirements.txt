@@ -1,0 +1,5 @@
+# Blender as a Python module (CPython 3.13). On a workstation the same scripts also run under
+# `blender --background --python factory/run.py -- ...` with Blender 5.3.x.
+bpy==5.3.1
+numpy>=2.0
+pillow>=11
