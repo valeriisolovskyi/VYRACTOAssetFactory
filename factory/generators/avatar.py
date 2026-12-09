@@ -55,28 +55,43 @@ def strand_atlas(path: Path, color, n: int = 1024, seed: int = 7) -> Path:
             np.maximum.at(acc, (ys, xs), a * w)
             np.add.at(shade, (ys, xs), bright * a * w * 0.5)
 
-    # hair clumps: columns 0-1 hold 8 clump variants (each 1/16 of the width = 64 px at 1024)
+    # hair clumps: columns 0-1 hold 8 clump variants (each 1/16 of the width = 64 px at 1024).
+    # Each lock has a soft solid core (clean, readable silhouette: tapered lock shape) with
+    # individual strands drawn over it for detail and a few stray strands outside.
     cl = n // 16
+    core = np.zeros((n, n), np.float32)
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
+    tt = 1 - yy / (n - 1)                                  # 0 root (bottom row) .. 1 tip
     for k in range(8):
         c0, c1 = k * cl, (k + 1) * cl
-        mid = (c0 + c1) / 2
-        for _ in range(260):
-            x0 = mid + rng.normal(0, cl * 0.22)
-            x1 = mid + (x0 - mid) * rng.uniform(0.35, 0.8) + rng.normal(0, 2)
-            strand(x0, x1, rng.uniform(0.75, 1.0), rng.uniform(1.3, 2.2), rng.uniform(0.8, 1.2), rng.uniform(0.3, 1.2), c0 + 1, c1 - 1)
+        mid = (c0 + c1) / 2 + rng.normal(0, 2)
+        bend = rng.normal(0, cl * 0.08)
+        tip_len = rng.uniform(0.8, 0.97)
+        half = cl * 0.42 * np.clip(1 - (tt / tip_len) ** 2.2, 0, 1) ** 0.6
+        cx = mid + bend * tt ** 2
+        d = np.abs(xx - cx) - half
+        lock = np.clip(0.5 - d / 2.5, 0, 1) * ((xx >= c0) & (xx < c1))
+        core = np.maximum(core, lock)
+        for _ in range(170):
+            x0 = mid + rng.normal(0, cl * 0.2)
+            x1 = mid + bend + (x0 - mid) * rng.uniform(0.2, 0.6)
+            strand(x0, x1, rng.uniform(0.75, 1.0) * tip_len, rng.uniform(1.0, 1.6), rng.uniform(0.75, 1.25), rng.uniform(0.2, 0.8), c0 + 1, c1 - 1)
+    acc[:, : n // 2] = np.maximum(acc[:, : n // 2], core[:, : n // 2] * 0.95)
+    shade[:, : n // 2] += (core[:, : n // 2] * 0.95 - np.minimum(core[:, : n // 2] * 0.95, 0)) * 0.0
     # brows: column 2, short strands
     for _ in range(700):
         c0, c1 = 2 * cw, 3 * cw
         x0 = rng.uniform(c0 + 4, c1 - 4)
         strand(x0, x0 + rng.normal(0, 10), rng.uniform(0.45, 0.95), rng.uniform(0.7, 1.2), rng.uniform(0.8, 1.2), rng.uniform(0, 2), c0, c1)
     # lashes: column 3, curved strands
-    for _ in range(260):
+    for _ in range(70):
         c0, c1 = 3 * cw, 4 * cw
         x0 = rng.uniform(c0 + 4, c1 - 4)
-        strand(x0, x0 + rng.normal(0, 14), rng.uniform(0.6, 1.0), rng.uniform(1.0, 1.6), 0.6, rng.uniform(1, 4), c0, c1)
+        strand(x0, x0 + rng.normal(0, 10), rng.uniform(0.5, 0.95), rng.uniform(0.8, 1.1), 0.6, rng.uniform(1, 3), c0, c1)
 
     cov = np.clip(acc, 0, 1)
-    br = np.where(acc > 1e-4, shade / np.maximum(acc, 1e-4), 1.0)
+    br = np.where(shade > 1e-4, shade / np.maximum(acc, 1e-4), 0.85)
+    br = np.where((shade < 0.2 * acc), 0.8 + 0.1 * rng.random(acc.shape), br)
     br = np.clip(br, 0.5, 1.4)
     srgb = np.array(color, np.float32)          # recipe colours are sRGB
     rows = np.linspace(1, 0, n)[:, None]                 # v: 0 root (bottom) .. 1 tip (top)
@@ -319,7 +334,7 @@ def eyebrows(B: human.Body, spec: dict, rng):
 def eyelashes(B: human.Body):
     bm = mh.basemesh()
     V, F, UV, W = [], [], [], []
-    for g in ("helper-l-eyelashes-1", "helper-l-eyelashes-2", "helper-r-eyelashes-1", "helper-r-eyelashes-2"):
+    for g in ("helper-l-eyelashes-2", "helper-r-eyelashes-2"):          # upper lashes only
         fs = bm.faces_in(g)
         vs = bm.group_vertices(g)
         eye = B.lm["eye_l"] if "-l-" in g else B.lm["eye_r"]
@@ -571,9 +586,13 @@ def build(params: dict, tex: dict, lod: int, seed: int):
         objs.append(t_obj)
         info["top_tris"] = sum(len(p.vertices) - 2 for p in t_obj.data.polygons)
 
-    clips = human_anim.make_clips(rig, params.get("male", True), params.get("motion"))
+    if params.get("anim_source") == "ual":
+        from factory import retarget
+        clips = retarget.retarget(rig, params.get("anim_clips"))
+    else:
+        clips = human_anim.make_clips(rig, params.get("male", True), params.get("motion"))
     acts = clips.pop("actions")
-    rig.animation_data.action = acts[1]
+    rig.animation_data.action = acts[0]
     bpy.context.scene.frame_set(1)
     rig["vyr_clips"] = clips
     info["clips"] = clips

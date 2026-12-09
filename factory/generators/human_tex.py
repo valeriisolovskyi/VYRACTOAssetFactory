@@ -161,7 +161,8 @@ class Painter:
         col = col * (1 - flush[..., None] * 0.35) + red * flush[..., None] * 0.35
         # lips
         lips = mpfb_mask("lips", n)
-        lipc = srgb(spec.get("lips", base * np.array([0.82, 0.62, 0.62])))
+        lipc = srgb(spec.get("lips", base * np.array([0.84, 0.64, 0.66])))
+        lips = lips * spec.get("lip_strength", 1.0)
         col = col * (1 - lips[..., None] * 0.75) + lipc * lips[..., None] * 0.75
         # under-eye / eyelid darkening and lash line
         for e in (self.B.lm["eye_l"], self.B.lm["eye_r"]):
