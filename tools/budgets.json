@@ -96,6 +96,36 @@
         1.4
       ],
       "centre_tolerance_m": 0.18
+    },
+    "plant": {
+      "triangles": [
+        12000,
+        3000,
+        600
+      ],
+      "max_bytes": 3145728,
+      "height_m": [
+        0.2,
+        4
+      ],
+      "footprint_m": [
+        0.2,
+        5
+      ]
+    },
+    "material_swatch": {
+      "triangles": [
+        2
+      ],
+      "max_bytes": 4194304,
+      "height_m": [
+        0.5,
+        4
+      ],
+      "footprint_m": [
+        0.5,
+        4
+      ]
     }
   },
   "max_texture_px": 2048,

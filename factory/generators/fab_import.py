@@ -1,0 +1,248 @@
+"""Import generator for licensed third-party sources (Fab / Quixel Megascans, CC0 scans).
+
+The source files are NOT in this repository: they live in third_party/fab/<source_dir>/ on the
+machine that builds (git-ignored, see .gitignore and docs/FAB.md). Fab Standard License content
+may not be redistributed on its own, so neither the sources nor the built GLBs of these recipes
+may be committed or published outside the game build.
+
+Two kinds of recipe:
+
+  kind "model"    a scanned 3D asset (plant, prop). Imports the glTF (or FBX) download, keeps the
+                  meshes whose names match the LOD's select pattern, rebuilds one glTF-friendly
+                  PBR material from the Megascans texture maps (base+opacity, ORM, normal), puts
+                  the pivot at the base centre, optionally decimates.
+  kind "surface"  a scanned material (facade render, concrete). Builds a 1 x 1 tile swatch plane
+                  that carries base, ORM and normal textures, so the material can be inspected and
+                  its KTX2 textures reused by the engine.
+
+Recipe params (asset.json "params"):
+  kind, source_dir, model_glob ("*.gltf"), select {"<lod>": regex} or select_all regex,
+  decimate {"<lod>": ratio}, scale_to_height_m, rotate_z_deg, tile_m (surface), normal_flip_green,
+  alpha_clip (auto when an opacity map exists), double_sided.
+"""
+from __future__ import annotations
+
+import logging
+import math
+import re
+from pathlib import Path
+
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+
+from factory import bl
+
+ROOT = Path(__file__).resolve().parents[2]
+FAB = ROOT / "third_party" / "fab"
+log = logging.getLogger("factory")
+
+# Megascans map name suffixes, most specific first.
+MAPS = {
+    "base": ("basecolor", "albedo", "diffuse", "base_color"),
+    "opacity": ("opacity", "alpha", "mask"),
+    "normal": ("normal_lod0", "normal"),
+    "roughness": ("roughness",),
+    "gloss": ("gloss",),
+    "ao": ("ao", "ambientocclusion", "occlusion", "cavity"),
+    "metal": ("metalness", "metallic"),
+}
+IMG_EXT = (".png", ".jpg", ".jpeg", ".exr", ".tga", ".tif", ".tiff")
+
+
+def source_dir(params: dict) -> Path:
+    d = FAB / params["source_dir"]
+    if not d.exists():
+        raise SystemExit(f"Fab source missing: {d} (download it from Fab, see docs/FAB.md)")
+    return d
+
+
+def find_maps(src: Path) -> dict[str, Path]:
+    """Pick the largest-resolution file per map type (Megascans names: <id>_<res>_<Map>.<ext>)."""
+    files = [p for p in src.rglob("*") if p.suffix.lower() in IMG_EXT]
+    found: dict[str, Path] = {}
+    for key, names in MAPS.items():
+        cands = []
+        for p in files:
+            stem = p.stem.lower()
+            tail = re.split(r"[_\-. ]", stem)
+            for rank, n in enumerate(names):
+                if stem.endswith(n) or n in tail:
+                    # skip bump/displacement/normal-bump look-alikes
+                    if key == "normal" and ("bump" in stem or "displacement" in stem):
+                        continue
+                    if key == "ao" and n == "cavity" and any(x in stem for x in ("_ao", "occlusion")):
+                        continue
+                    cands.append((rank, -p.stat().st_size, p))
+                    break
+        if cands:
+            found[key] = sorted(cands)[0][2]
+    return found
+
+
+def _load(path: Path, mode: str, size: int | None):
+    from PIL import Image
+    im = Image.open(path)
+    if im.mode in ("I;16", "I;16B", "I", "F"):
+        a = np.asarray(im, dtype=np.float32)
+        a = a / (65535.0 if a.max() > 255 else 255.0)
+        im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8), "L")
+    im = im.convert(mode)
+    if size and max(im.size) > size:
+        im = im.resize((size, size) if im.size[0] == im.size[1] else
+                       (size, max(1, round(im.size[1] * size / im.size[0]))), Image.LANCZOS)
+    return im
+
+
+def prepare_textures(maps: dict[str, Path], out: Path, stem: str, max_px: int, flip_green: bool) -> dict:
+    """Write glTF-ready PNGs: base (RGBA, opacity in alpha), orm (R=AO, G=rough, B=metal), normal."""
+    from PIL import Image
+    out.mkdir(parents=True, exist_ok=True)
+    if "base" not in maps:
+        raise SystemExit(f"no base colour map among {sorted(p.name for p in maps.values())}")
+    base = _load(maps["base"], "RGB", max_px)
+    size = base.size
+    res = {"files": {}}
+    if "opacity" in maps:
+        a = _load(maps["opacity"], "L", None).resize(size)
+        base = Image.merge("RGBA", (*base.split(), a))
+        res["alpha"] = True
+    p = out / f"{stem}_base.png"
+    base.save(p, optimize=True)
+    res["base"] = p
+    ones = Image.new("L", size, 255)
+    ao = _load(maps["ao"], "L", None).resize(size) if "ao" in maps else ones
+    if "roughness" in maps:
+        rough = _load(maps["roughness"], "L", None).resize(size)
+    elif "gloss" in maps:
+        rough = Image.fromarray(255 - np.asarray(_load(maps["gloss"], "L", None).resize(size)))
+    else:
+        rough = Image.new("L", size, 200)
+    metal = _load(maps["metal"], "L", None).resize(size) if "metal" in maps else Image.new("L", size, 0)
+    p = out / f"{stem}_orm.png"
+    Image.merge("RGB", (ao, rough, metal)).save(p, optimize=True)
+    res["orm"] = p
+    if "normal" in maps:
+        n = _load(maps["normal"], "RGB", max_px).resize(size)
+        if flip_green:
+            r, g, b = n.split()
+            n = Image.merge("RGB", (r, Image.fromarray(255 - np.asarray(g)), b))
+        p = out / f"{stem}_normal.png"
+        n.save(p, optimize=True)
+        res["normal"] = p
+    res["files"] = {k: str(v.relative_to(FAB)) if v.is_relative_to(FAB) else v.name for k, v in maps.items()}
+    return res
+
+
+def _import_model(src: Path, glob: str) -> list:
+    files = sorted(src.rglob(glob))
+    if not files:
+        raise SystemExit(f"no {glob} in {src}")
+    f = files[0]
+    before = set(bpy.data.objects)
+    if f.suffix.lower() in (".gltf", ".glb"):
+        bpy.ops.import_scene.gltf(filepath=str(f))
+    elif f.suffix.lower() == ".fbx":
+        bpy.ops.import_scene.fbx(filepath=str(f))
+    else:
+        raise SystemExit(f"unsupported model file {f.name}")
+    log.info("imported %s", f.relative_to(FAB))
+    return [o for o in bpy.data.objects if o not in before]
+
+
+def _join(objs, name):
+    meshes = [o for o in objs if o.type == "MESH"]
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in meshes:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]
+    bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    if len(meshes) > 1:
+        bpy.ops.object.join()
+    obj = bpy.context.view_layer.objects.active
+    for o in objs:
+        if o.name in bpy.data.objects and o is not obj and o.type != "MESH":
+            bpy.data.objects.remove(o)
+    obj.name = obj.data.name = name
+    return obj
+
+
+def _base_centre(obj):
+    co = np.empty(len(obj.data.vertices) * 3)
+    obj.data.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    lo, hi = co.min(0), co.max(0)
+    shift = Vector((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2]))
+    obj.data.transform(Matrix.Translation(shift))
+    return hi - lo
+
+
+def build_model(params: dict, lod: int, name: str, work: Path):
+    src = source_dir(params)
+    objs = _import_model(src, params.get("model_glob", "*.gltf"))
+    sel = (params.get("select") or {}).get(str(lod)) or params.get("select_all")
+    names = sorted(o.name for o in objs if o.type == "MESH")
+    if sel:
+        keep = [o for o in objs if o.type == "MESH" and re.search(sel, o.name, re.I)]
+        if not keep:
+            raise SystemExit(f"select /{sel}/ matched none of {names}")
+    else:
+        keep = [o for o in objs if o.type == "MESH"]
+    for o in objs:
+        if o not in keep and o.type == "MESH":
+            bpy.data.objects.remove(o)
+    empties = [o for o in bpy.data.objects if o.type != "MESH"]
+    obj = _join(keep + empties, name)
+    if params.get("rotate_z_deg"):
+        obj.data.transform(Matrix.Rotation(math.radians(params["rotate_z_deg"]), 4, "Z"))
+    dims = _base_centre(obj)
+    if params.get("scale_to_height_m"):
+        k = params["scale_to_height_m"] / max(dims[2], 1e-6)
+        obj.data.transform(Matrix.Scale(k, 4))
+    ratio = (params.get("decimate") or {}).get(str(lod))
+    if ratio and ratio < 1.0:
+        mod = obj.modifiers.new("decimate", "DECIMATE")
+        mod.ratio = ratio
+        mod.use_collapse_triangulate = True
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    # one rebuilt material for the whole asset (one draw call per instance)
+    maps = find_maps(src)
+    tx = prepare_textures(maps, work / "textures", name.rsplit("_LOD", 1)[0], params.get("texture_px", 2048), params.get("normal_flip_green", False))
+    alpha = params.get("alpha_clip", tx.get("alpha", False))
+    mat = bl.make_material(bl.MatSpec(f"{name.rsplit('_LOD', 1)[0]}_mat", color=(1, 1, 1, 1), rough=0.8,
+                                      tex={k: tx[k] for k in ("base", "orm", "normal") if k in tx},
+                                      alpha_clip=alpha, double_sided=params.get("double_sided", alpha)))
+    obj.data.materials.clear()
+    obj.data.materials.append(mat)
+    for poly in obj.data.polygons:
+        poly.material_index = 0
+    info = {"source_meshes": names, "selected": sel, "maps": tx["files"], "decimate": ratio}
+    return [obj], info
+
+
+def build_surface(params: dict, name: str, work: Path):
+    src = source_dir(params)
+    maps = find_maps(src)
+    tx = prepare_textures(maps, work / "textures", name.rsplit("_LOD", 1)[0], params.get("texture_px", 2048), params.get("normal_flip_green", False))
+    s = params.get("tile_m", 1.0)
+    me = bpy.data.meshes.new(name)
+    # vertical swatch facing glTF +Z (Blender -Y), base on the ground: a wall sample
+    me.from_pydata([(-s / 2, 0, 0), (s / 2, 0, 0), (s / 2, 0, s), (-s / 2, 0, s)], [], [(0, 1, 2, 3)])
+    uv = me.uv_layers.new(name="UVMap")
+    for li, (u, v) in enumerate([(0, 0), (1, 0), (1, 1), (0, 1)]):
+        uv.data[li].uv = (u, v)
+    obj = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(obj)
+    mat = bl.make_material(bl.MatSpec(f"{name.rsplit('_LOD', 1)[0]}_mat", color=(1, 1, 1, 1),
+                                      tex={k: tx[k] for k in ("base", "orm", "normal") if k in tx}))
+    me.materials.append(mat)
+    return [obj], {"maps": tx["files"], "tile_m": s}
+
+
+def build(params: dict, tex: dict, lod: int, seed: int):
+    work = Path(params["_work"])
+    if params.get("kind") == "surface":
+        return build_surface(params, params["name"], work)
+    return build_model(params, lod, params["name"], work)
