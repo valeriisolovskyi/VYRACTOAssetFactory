@@ -2,6 +2,8 @@
 // Items are re-bound to the body's bones by name; hide masks are recomputed on every change.
 import {
   AnimationMixer,
+  Quaternion,
+  Vector3,
   DoubleSide,
   Box3,
   Group,
@@ -36,6 +38,16 @@ interface ItemMeta {
   slot: Slot;
   layer: number;
   hide: Record<string, number[]>;
+  /** Heels: foot pitch (toes down) and body lift, applied after the mixer each frame. */
+  pose?: { angle_deg: number; lift: number };
+}
+
+/** Per side: local rotation axes of foot and ball bones, sign chosen so a positive angle lowers the toe. */
+interface FootRig {
+  foot: Bone;
+  ball: Bone;
+  footAxis: Vector3;
+  ballAxis: Vector3;
 }
 type ZoneTable = Array<[string, number]>;
 
@@ -174,12 +186,83 @@ export class Avatar {
       if ((o as Bone).isBone) bones.set(o.name, o as Bone);
     });
     this.body = { id, scene, bones, parts: this.collectParts(scene, 'body', null) };
+    this.feet = this.footRigs(scene, bones);
+    this.heelApplied = 0;
     this.root.add(scene);
     this.mixer?.stopAllAction();
     this.mixer = new AnimationMixer(scene);
     this.clips = t.animations;
     const idle = t.animations.find((c) => /idle/i.test(c.name)) ?? t.animations[0];
     if (idle) this.mixer.clipAction(idle).play();
+  }
+
+  private feet: FootRig[] = [];
+
+  /** Rest-pose foot axes (WARDROBE.md heels: lat = fwd x up, in each bone's local frame). */
+  private footRigs(scene: Object3D, bones: Map<string, Bone>): FootRig[] {
+    scene.updateMatrixWorld(true);
+    const out: FootRig[] = [];
+    for (const side of ['l', 'r']) {
+      const foot = bones.get(`foot_${side}`);
+      const ball = bones.get(`ball_${side}`);
+      if (!foot || !ball) continue;
+      const pf = foot.getWorldPosition(new Vector3());
+      const pb = ball.getWorldPosition(new Vector3());
+      const fwd = pb.clone().sub(pf).setY(0);
+      if (fwd.lengthSq() < 1e-8) continue;
+      fwd.normalize();
+      const lat = new Vector3().crossVectors(fwd, new Vector3(0, 1, 0)).normalize();
+      const toLocal = (b: Bone) => lat.clone().applyQuaternion(b.getWorldQuaternion(new Quaternion()).invert()).normalize();
+      const footAxis = toLocal(foot);
+      // sign: a small positive rotation must lower the toe (ball moves down)
+      const q0 = foot.quaternion.clone();
+      foot.quaternion.multiply(new Quaternion().setFromAxisAngle(footAxis, 0.2));
+      foot.updateMatrixWorld(true);
+      const lowered = ball.getWorldPosition(new Vector3()).y < pb.y;
+      foot.quaternion.copy(q0);
+      foot.updateMatrixWorld(true);
+      if (!lowered) footAxis.negate();
+      const ballAxis = toLocal(ball);
+      if (!lowered) ballAxis.negate();
+      out.push({ foot, ball, footAxis, ballAxis });
+    }
+    return out;
+  }
+
+  /** Mixer step, then heel pose from the worn feet item (if it declares one). */
+  private heelApplied = 0;
+
+  /** Test hook: override the worn feet item's heel pose. */
+  debugFeetPose(pose: { angle_deg: number; lift: number } | null) {
+    const it = this.items.get('feet');
+    if (!it) return;
+    if (pose) it.meta.pose = pose;
+    else delete it.meta.pose;
+  }
+
+  update(dt: number) {
+    // Undo last frame's heel rotation first, in case a clip leaves the foot bones untouched.
+    if (this.heelApplied) {
+      const q = new Quaternion();
+      for (const f of this.feet) {
+        f.foot.quaternion.multiply(q.setFromAxisAngle(f.footAxis, -this.heelApplied));
+        f.ball.quaternion.multiply(q.setFromAxisAngle(f.ballAxis, this.heelApplied));
+      }
+      this.heelApplied = 0;
+    }
+    this.mixer?.update(dt);
+    const body = this.body;
+    if (!body) return;
+    const pose = this.items.get('feet')?.meta.pose;
+    body.scene.position.y = pose ? pose.lift : 0;
+    if (!pose || !pose.angle_deg) return;
+    const a = (pose.angle_deg * Math.PI) / 180;
+    const q = new Quaternion();
+    for (const f of this.feet) {
+      f.foot.quaternion.multiply(q.setFromAxisAngle(f.footAxis, a));
+      f.ball.quaternion.multiply(q.setFromAxisAngle(f.ballAxis, -a));
+    }
+    this.heelApplied = a;
   }
 
   /** True when the body itself carries hair (wardrobe v0: no separate hair items). */
@@ -210,7 +293,13 @@ export class Avatar {
     inst.traverse((o) => {
       if ((o as SkinnedMesh).isSkinnedMesh) skinned.push(o as SkinnedMesh);
       const v = o.userData?.vyr_item as Partial<ItemMeta> | undefined;
-      if (v) meta = { slot, layer: typeof v.layer === 'number' ? v.layer : meta.layer, hide: v.hide ?? meta.hide };
+      if (v) {
+        const pose =
+          v.pose && Number.isFinite(v.pose.angle_deg) && Number.isFinite(v.pose.lift)
+            ? { angle_deg: Math.max(-45, Math.min(45, v.pose.angle_deg)), lift: Math.max(0, Math.min(0.2, v.pose.lift)) }
+            : undefined;
+        meta = { slot, layer: typeof v.layer === 'number' ? v.layer : meta.layer, hide: v.hide ?? meta.hide, ...(pose ? { pose } : {}) };
+      }
     });
     for (const sm of skinned) {
       const names = sm.skeleton.bones.map((b) => b.name);

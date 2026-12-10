@@ -344,7 +344,7 @@ bar.querySelector('#import')!.addEventListener('click', () => {
 const clock = new Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1);
-  avatar?.mixer?.update(dt);
+  avatar?.update(dt);
   if (focusAnim) {
     focusAnim.t = Math.min(focusAnim.t + dt / 0.45, 1);
     const k = 1 - Math.pow(1 - focusAnim.t, 3);
@@ -391,6 +391,7 @@ async function boot() {
     pick: (x: number, y: number) => pick(x, y),
     open,
     stats: () => avatar.stats(),
+    feetPose: (p: { angle_deg: number; lift: number } | null) => avatar.debugFeetPose(p),
     idle: () => busy,
     project: (slot: Slot) => {
       const b = avatar.slotBox(slot);
