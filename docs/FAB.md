@@ -58,11 +58,19 @@ node tools/validate.mjs veg.plant.ms_tropical_palm
 | veg.plant.fab_livistona_a | AllQuad "Livistona Chinensis" in planter | CC-BY 4.0 | 11k / 2.2 MB | pass |
 | env.backdrop.real_miami_a | 3D SHOP "Real Miami in 3D" (whole district) | CC-BY 4.0 | 214k / 11.7 MB | pass |
 
-Downloaded, not yet imported: "Contemporary Villa with Landscaping" (4.1M tris, 122 materials) and
-"Modern Contemporary Luxury Villa" (457k tris, 95 materials), both Fab Standard Personal tier
-(only that tier is free: valid while revenue < USD 100k at acquisition), and "modern house"
-(CC-BY, 1.2M tris, 53 materials). Arch-viz models: they need decimation plus a texture bake into
-one or two atlases before they fit the building budget.
+Buildings (`bake` option of fab_import: decimate, smart-UV, Cycles bake of base colour into one
+atlas, one material; KTX2 caps the atlas at 2048 px because the encoder refuses > 12 Mpix):
+
+| Recipe | Source | Licence | LOD0 tris / size |
+|---|---|---|---|
+| bld.d02.fab_luxury_villa_a | Stratos "Modern Contemporary Luxury Villa" (cars, plants removed) | Fab Standard, Personal tier | 34k / 0.73 MB |
+| bld.d02.fab_contemporary_villa_a | Stratos "Contemporary Villa with Landscaping" (4.1M tris source) | Fab Standard, Personal tier | 80k / 1.8 MB |
+| bld.d02.fab_modern_house_a | "modern house" by qurbanova.irade | CC-BY 4.0 | 119k / 2.6 MB |
+
+Verdict (three.js showroom shots, 2026-12-10): the free arch-viz villas do not reach the target
+quality. One 2K atlas over a 30 m building is ~70 px/m, so facades read flat and blurry up close,
+and their styles (suburban / classic) are not District 02 coastal-modern. Palms and Megascans
+plants/surfaces hold up well.
 
 Import notes: Megascans plants carry wind/AO masks in vertex colours; fab_import drops them
 (three.js would tint and cut the leaves). The Node optimiser decodes PNG only, so `material:

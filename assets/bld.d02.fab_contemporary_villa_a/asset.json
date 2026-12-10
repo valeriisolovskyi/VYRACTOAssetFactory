@@ -1,0 +1,79 @@
+{
+  "id": "bld.d02.fab_contemporary_villa_a",
+  "name": "Contemporary villa (Stratos Studios)",
+  "category": "building/residential",
+  "district": "D02",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "bld_d02_fab_contemporary_villa_a",
+  "lods": [
+    0
+  ],
+  "params": {
+    "kind": "model",
+    "source_dir": "contemporary_villa",
+    "model_glob": "*.glb",
+    "weld_m": 0.0005,
+    "drop_alpha_objects": true,
+    "drop_small_m": 0.4,
+    "decimate": {
+      "0": 0.035
+    },
+    "bake": {
+      "px": 4096,
+      "samples": 4
+    },
+    "drop_regex": "leaf|leaves|plant|tree|grass|bush|foliage|flower|palm|shrub|hedge|ivy|branch|reed|car_|vehicle|wheel|tire|tyre|BreakDisc|Chrome|Highlights|Grilles|GlassRed|GlassSmoked|Plate|Body_Paint|CarPaint"
+  },
+  "budget_class": "hero_building",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "texture_max_px": 2048,
+  "normal_max_px": 1024,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/572f69e5-0abc-4e96-bf6d-94495c173952",
+    "title": "Contemporary Villa with Landscaping",
+    "local_dir": "third_party/fab/contemporary_villa",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "572f69e5-0abc-4e96-bf6d-94495c173952",
+        "name": "Contemporary Villa with Landscaping",
+        "url": "https://www.fab.com/listings/572f69e5-0abc-4e96-bf6d-94495c173952",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "personal",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": ""
+  },
+  "description": "Contemporary villa (landscaping foliage removed); decimated and baked to one atlas.",
+  "preview": {
+    "shots": [
+      {
+        "name": "hero",
+        "loc": [
+          30,
+          -45,
+          14
+        ],
+        "target": [
+          0,
+          0,
+          4
+        ],
+        "lens": 32
+      }
+    ]
+  }
+}

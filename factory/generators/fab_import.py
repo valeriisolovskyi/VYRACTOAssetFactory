@@ -181,6 +181,79 @@ def _images_to_png(out: Path, max_px: int) -> None:
         img.colorspace_settings.name = cs
 
 
+def _uses_alpha(m) -> bool:
+    if not m.use_nodes:
+        return False
+    for n in m.node_tree.nodes:
+        if n.type == "BSDF_PRINCIPLED" and n.inputs["Alpha"].is_linked:
+            return True
+    return False
+
+
+def _bake_atlas(obj, work: Path, name: str, cfg: dict) -> dict:
+    """Bake every source material's base colour into one atlas on a fresh smart-UV layout and
+    replace all materials with a single PBR material (one draw call). Normals/roughness are not
+    baked: roughness is a constant, which suits a distant/mid-range building."""
+    import time
+    px = cfg.get("px", 4096)
+    t0 = time.time()
+    me = obj.data
+    src_uv = me.uv_layers.active.name if me.uv_layers else None
+    if len(me.uv_layers) >= 8:
+        me.uv_layers.remove(me.uv_layers[-1])
+    uv = me.uv_layers.new(name="bake")
+    me.uv_layers.active = uv
+    if src_uv:
+        me.uv_layers[src_uv].active_render = True
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(cfg.get("angle_deg", 66)), island_margin=cfg.get("island_margin", 0.003), area_weight=0.0, scale_to_bounds=True)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    log.info("bake: smart UV done (%.0fs)", time.time() - t0)
+    img = bpy.data.images.new(f"{name}_atlas", px, px, alpha=False)
+    targets = []
+    for m in me.materials:
+        if not m or not m.use_nodes:
+            continue
+        n = m.node_tree.nodes.new("ShaderNodeTexImage")
+        n.image = img
+        m.node_tree.nodes.active = n
+        targets.append((m, n))
+    scn = bpy.context.scene
+    scn.render.engine = "CYCLES"
+    scn.cycles.device = "CPU"
+    scn.cycles.samples = cfg.get("samples", 4)
+    scn.render.bake.use_pass_direct = False
+    scn.render.bake.use_pass_indirect = False
+    scn.render.bake.use_pass_color = True
+    scn.render.bake.margin = cfg.get("margin", 4)
+    bpy.ops.object.bake(type="DIFFUSE", pass_filter={"COLOR"}, use_clear=True, margin=cfg.get("margin", 4))
+    log.info("bake: diffuse colour %dpx (%.0fs)", px, time.time() - t0)
+    out = work / "textures" / f"{name}_atlas.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    img.filepath_raw = str(out)
+    img.file_format = "PNG"
+    img.save()
+    # single material on the bake UV
+    for m, n in targets:
+        m.node_tree.nodes.remove(n)
+    if src_uv:
+        me.uv_layers.remove(me.uv_layers[src_uv])
+    for extra in [l for l in me.uv_layers if l.name != "bake"]:
+        me.uv_layers.remove(extra)
+    me.uv_layers["bake"].active = True
+    me.uv_layers["bake"].active_render = True
+    mat = bl.make_material(bl.MatSpec(f"{name.rsplit('_LOD', 1)[0]}_atlas", color=(1, 1, 1, 1), rough=cfg.get("roughness", 0.75),
+                                      tex={"base": out}))
+    me.materials.clear()
+    me.materials.append(mat)
+    for poly in me.polygons:
+        poly.material_index = 0
+    return {"bake": {"px": px, "seconds": round(time.time() - t0, 1), "atlas": out.name}}
+
+
 def _plain_pbr() -> None:
     """Reset IOR / specular to glTF defaults so the exporter adds no KHR_materials_ior/specular
     (the City Engine runtime check allows core PBR + basisu + meshopt only)."""
@@ -203,6 +276,7 @@ def _join(objs, name):
     for o in meshes:
         o.select_set(True)
     bpy.context.view_layer.objects.active = meshes[0]
+    bpy.ops.object.make_single_user(object=True, obdata=True)
     bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     if len(meshes) > 1:
@@ -238,6 +312,22 @@ def build_model(params: dict, lod: int, name: str, work: Path):
     for o in objs:
         if o not in keep and o.type == "MESH":
             bpy.data.objects.remove(o)
+    if params.get("drop_alpha_objects"):
+        # arch-viz landscaping: cut-out foliage cards would bake to opaque blobs; our own
+        # vegetation replaces them
+        rx = re.compile(params.get("drop_regex", r"leaf|leaves|plant|tree|grass|bush|foliage|flower|palm|shrub|hedge|ivy|branch"), re.I)
+        cut = [o for o in keep if rx.search(o.name) or any(m and rx.search(m.name) for m in o.data.materials)]
+        for o in cut:
+            keep.remove(o)
+            bpy.data.objects.remove(o)
+        log.info("dropped %d objects matching /%s/", len(cut), rx.pattern)
+    if params.get("drop_small_m"):
+        # interior clutter / tiny parts: drop meshes whose largest side is below the threshold
+        small = [o for o in keep if max(o.dimensions) * max(o.matrix_world.to_scale()) < params["drop_small_m"]]
+        for o in small:
+            keep.remove(o)
+            bpy.data.objects.remove(o)
+        log.info("dropped %d small objects (< %.2f m)", len(small), params["drop_small_m"])
     empties = [o for o in bpy.data.objects if o.type != "MESH"]
     obj = _join(keep + empties, name)
     if not params.get("keep_vertex_colors"):
@@ -253,6 +343,8 @@ def build_model(params: dict, lod: int, name: str, work: Path):
     if params.get("scale_to_height_m"):
         k = params["scale_to_height_m"] / max(dims[2], 1e-6)
         obj.data.transform(Matrix.Scale(k, 4))
+    if params.get("weld_m"):
+        bl.merge_by_distance(obj, params["weld_m"])
     ratio = (params.get("decimate") or {}).get(str(lod))
     if ratio and ratio < 1.0:
         mod = obj.modifiers.new("decimate", "DECIMATE")
@@ -260,6 +352,11 @@ def build_model(params: dict, lod: int, name: str, work: Path):
         mod.use_collapse_triangulate = True
         bpy.context.view_layer.objects.active = obj
         bpy.ops.object.modifier_apply(modifier=mod.name)
+    if ratio and ratio < 1.0:
+        _base_centre(obj)   # decimation can move the lowest point: re-seat the pivot
+    if params.get("bake"):
+        info = _bake_atlas(obj, work, name, params["bake"])
+        return [obj], {"source_meshes": len(names), "selected": sel, "decimate": ratio, **info}
     if params.get("materials"):
         # per-material rebuild from explicit maps: {"<source material regex>": {"base": rel, "opacity": rel, ...}}
         done = {}
