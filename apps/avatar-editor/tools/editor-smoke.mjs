@@ -28,6 +28,8 @@ await new Promise((r) => server.listen(0, r));
 const url = `http://127.0.0.1:${server.address().port}/`;
 
 const results = [];
+const canon = (v) => (v && typeof v === 'object' ? (Array.isArray(v) ? v.map(canon) : Object.fromEntries(Object.keys(v).sort().filter((k) => v[k] !== null && v[k] !== undefined).map((k) => [k, canon(v[k])]))) : v);
+const same = (a, b) => JSON.stringify(canon(a)) === JSON.stringify(canon(b));
 const check = (name, ok, info = '') => {
   results.push({ name, ok, info });
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? ` (${info})` : ''}`);
@@ -50,7 +52,7 @@ const stats = await page.evaluate(() => window.__editor.stats());
 check('avatar assembled', stats.items.length >= 2, `${stats.items.join(', ')}; ${stats.tris} tris, ${stats.meshes} meshes`);
 
 // Click every slot's on-screen centre, expect the organizer for that slot.
-const slots = await page.$$eval('.org-tab', (b) => b.map((x) => x.dataset.slot));
+const slots = await page.$$eval('.org-tab[data-slot]', (b) => b.map((x) => x.dataset.slot));
 for (const slot of slots) {
   await page.evaluate(() => window.__editor.open(null));
   await page.waitForTimeout(600);
@@ -72,7 +74,7 @@ for (const slot of slots) {
   await page.mouse.click((hitPt ?? pt).x, (hitPt ?? pt).y);
   await page.waitForTimeout(700);
   const open = await page.$eval('.organizer', (e) => e.dataset.open);
-  const pressed = await page.$eval('.org-tab[aria-pressed="true"]', (e) => e.dataset.slot).catch(() => null);
+  const pressed = await page.$eval('.organizer .org-tab[aria-pressed="true"]', (e) => e.dataset.slot).catch(() => null);
   check(`click ${slot} opens organizer`, open === 'true' && pressed === slot, `picked=${picked} tab=${pressed}`);
   await page.screenshot({ path: join(outDir, `10_click_${slot}.png`) });
 }
@@ -118,6 +120,56 @@ if (bodies.length > 1) {
   check('body switch keeps outfit', JSON.stringify(cfgBefore) === JSON.stringify(cfgAfter), bodies.at(-1));
   await page.screenshot({ path: join(outDir, '30_other_body.png') });
 }
+
+// Height slider
+await page.evaluate(() => window.__editor.open(null));
+await page.$eval('#height', (e) => { e.value = '1.1'; e.dispatchEvent(new Event('input')); });
+await page.waitForTimeout(700);
+const h = await page.evaluate(() => window.__editor.config().height);
+const label = await page.$eval('#heightOut', (e) => e.textContent);
+check('height slider', h === 1.1 && /\d+ см/.test(label), `${h} ${label}`);
+await page.screenshot({ path: join(outDir, '35_height_tall.png') });
+await page.$eval('#height', (e) => { e.value = '0.9'; e.dispatchEvent(new Event('input')); });
+await page.waitForTimeout(700);
+await page.screenshot({ path: join(outDir, '35_height_short.png') });
+
+// Build slider
+await page.$eval('#build', (e) => { e.value = '1'; e.dispatchEvent(new Event('input')); });
+await page.waitForTimeout(700);
+check('build slider', (await page.evaluate(() => window.__editor.config().build)) === 1);
+await page.screenshot({ path: join(outDir, '36_build_heavy.png') });
+await page.$eval('#build', (e) => { e.value = '-1'; e.dispatchEvent(new Event('input')); });
+await page.waitForTimeout(700);
+await page.screenshot({ path: join(outDir, '36_build_slim.png') });
+
+// Saved avatars + wardrobe
+await page.evaluate(() => localStorage.removeItem('vyracto.avatar-editor.avatars.v1'));
+await page.evaluate(() => localStorage.removeItem('vyracto.avatar-editor.outfits.v1'));
+await page.click('#library');
+await page.fill('.lib-name', 'Тест');
+await page.click('.lib-save-btn');
+const savedCfg = await page.evaluate(() => window.__editor.config());
+await page.click('.org-tab[data-tab="outfits"]');
+await page.click('.lib-save-btn');
+await page.waitForTimeout(300);
+await page.screenshot({ path: join(outDir, '37_library.png') });
+await page.click('#random');
+await page.evaluate(() => window.__editor.idle());
+await page.click('.org-tab[data-tab="avatars"]');
+await page.click('.lib-card .lib-use');
+await page.evaluate(() => window.__editor.idle());
+const loaded = await page.evaluate(() => window.__editor.config());
+check('saved avatar loads back', same(loaded, savedCfg), same(loaded, savedCfg) ? '' : JSON.stringify(canon(loaded)) + ' VS ' + JSON.stringify(canon(savedCfg)));
+await page.click('#random');
+await page.evaluate(() => window.__editor.idle());
+const beforeWear = await page.evaluate(() => window.__editor.config());
+await page.click('.org-tab[data-tab="outfits"]');
+await page.click('.lib-card .lib-use');
+await page.evaluate(() => window.__editor.idle());
+const worn = await page.evaluate(() => window.__editor.config());
+check('outfit from wardrobe keeps body + hair', worn.body === beforeWear.body && JSON.stringify(worn.outfit.hair) === JSON.stringify(beforeWear.outfit.hair) && worn.outfit.top?.item === savedCfg.outfit.top?.item, `${worn.body} ${worn.outfit.top?.item}`);
+await page.click('#library');
+await page.waitForTimeout(400);
 
 // Random looks
 for (let i = 0; i < 3; i++) {

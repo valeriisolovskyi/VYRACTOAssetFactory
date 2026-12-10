@@ -76,6 +76,8 @@ describe('config', () => {
     expect(c.outfit.top).toEqual({ item: 'item.top.blouse', color: null, size: 'M' });
     expect(c.outfit.bottom?.item).toBe('item.bottom.jeans');
     expect(c.hairColor).toBe('#abcdef');
+    expect(parseConfig(idx, { schema: 'vyracto.avatar-config', schemaVersion: 1, body: 'body.man.a', height: 9 }).height).toBe(1.12);
+    expect(parseConfig(idx, { schema: 'vyracto.avatar-config', schemaVersion: 1, body: 'body.man.a', height: 'x' }).height).toBe(1);
     expect(() => parseConfig(idx, { schema: 'x' })).toThrow();
   });
   it('removes optional slots set to null only', () => {

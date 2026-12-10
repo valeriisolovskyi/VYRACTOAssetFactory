@@ -27,6 +27,8 @@ import {
   OPTIONAL_SLOTS,
   SLOT_LABELS,
   changeBody,
+  clampHeight,
+  clampBuild,
   defaultConfig,
   optionsFor,
   parseConfig,
@@ -40,6 +42,7 @@ import {
 } from './core/wardrobe';
 import { Avatar } from './runtime/Avatar';
 import { Organizer } from './ui/Organizer';
+import { Library } from './ui/Library';
 import './styles.css';
 
 const STORAGE_KEY = 'vyracto.avatar-editor.config.v1';
@@ -118,6 +121,9 @@ resize();
 const bar = document.createElement('header');
 bar.className = 'topbar';
 bar.innerHTML = `<strong>VYRACTO · Редактор аватара</strong><label>Тело <select id="body"></select></label>
+<label>Рост <input id="height" type="range" min="0.88" max="1.12" step="0.005" value="1"> <output id="heightOut"></output></label>
+<label>Фигура <input id="build" type="range" min="-1" max="1" step="0.05" value="0"> <output id="buildOut"></output></label>
+<button id="library">Сохранённое</button>
 <button id="random" title="Случайный образ">Случайно</button><button id="reset">Сброс</button>
 <button id="export">Экспорт JSON</button><button id="import">Импорт</button><span id="status" class="status"></span>`;
 app.append(bar);
@@ -127,6 +133,37 @@ hint.textContent = 'Кликни на волосы, одежду или обув
 app.append(hint);
 const status = bar.querySelector<HTMLSpanElement>('#status')!;
 const bodySel = bar.querySelector<HTMLSelectElement>('#body')!;
+const heightIn = bar.querySelector<HTMLInputElement>('#height')!;
+const heightOut = bar.querySelector<HTMLOutputElement>('#heightOut')!;
+function syncAll() {
+  syncHeight();
+  syncBuild();
+}
+function syncHeight() {
+  const h = clampHeight(config.height ?? 1);
+  avatar.setHeight(h);
+  heightIn.value = String(h);
+  heightOut.textContent = `${Math.round(avatar.baseHeight * h * 100)} см`;
+}
+const buildIn = bar.querySelector<HTMLInputElement>('#build')!;
+const buildOut = bar.querySelector<HTMLOutputElement>('#buildOut')!;
+const BUILD_WORDS: Array<[number, string]> = [[-0.6, 'худая'], [-0.2, 'стройная'], [0.2, 'обычная'], [0.6, 'плотная'], [1.01, 'полная']];
+function syncBuild() {
+  const b = clampBuild(config.build ?? 0);
+  avatar.setBuild(b);
+  buildIn.value = String(b);
+  buildOut.textContent = BUILD_WORDS.find(([max]) => b < max)?.[1] ?? '';
+}
+buildIn.addEventListener('input', () => {
+  config.build = clampBuild(Number(buildIn.value));
+  syncBuild();
+  save();
+});
+heightIn.addEventListener('input', () => {
+  config.height = clampHeight(Number(heightIn.value));
+  syncHeight();
+  save();
+});
 
 // --- state -----------------------------------------------------------------------------------
 let index: WardrobeIndex;
@@ -280,6 +317,8 @@ bodySel.addEventListener('change', () =>
     const { config: next, dropped } = changeBody(index, config, bodySel.value);
     config = next;
     await avatar.apply(config);
+    syncHeight();
+    syncBuild();
     if (config.hairColor) avatar.setBodyHairColor(config.hairColor);
     if (dropped.length) status.textContent = `Сброшено: ${dropped.map((s) => SLOT_LABELS[s]).join(', ')}`;
     focusSlot(openSlot);
@@ -289,6 +328,8 @@ bar.querySelector('#reset')!.addEventListener('click', () =>
   mutate(async () => {
     config = defaultConfig(index, config.body);
     await avatar.apply(config);
+    syncHeight();
+    syncBuild();
     avatar.setBodyHairColor(null);
   }),
 );
@@ -309,8 +350,12 @@ bar.querySelector('#random')!.addEventListener('click', () =>
       };
     }
     next.hairColor = pickOne(PALETTES.hair);
+    next.build = Math.round((Math.random() * 1.6 - 0.8) * 20) / 20;
+    next.height = Math.round((0.92 + Math.random() * 0.16) * 200) / 200;
     config = next;
     await avatar.apply(config);
+    syncHeight();
+    syncBuild();
     avatar.setBodyHairColor(config.hairColor ?? null);
   }),
 );
@@ -334,11 +379,54 @@ bar.querySelector('#import')!.addEventListener('click', () => {
       config = parseConfig(index, JSON.parse(text));
       bodySel.value = config.body;
       await avatar.apply(config);
+    syncHeight();
+    syncBuild();
       avatar.setBodyHairColor(config.hairColor ?? null);
     });
   });
   inp.click();
 });
+
+// --- saved avatars + wardrobe -----------------------------------------------------------------
+const library = new Library({
+  current: () => structuredClone(config),
+  thumbnail: () => {
+    const src = renderer.domElement;
+    const c = document.createElement('canvas');
+    c.width = 160;
+    c.height = 200;
+    const g = c.getContext('2d')!;
+    // centre crop around the avatar (left of the organizer when it is open)
+    const cx = src.width / 2 - (panelShift * src.width) / Math.max(viewport.clientWidth, 1);
+    const h = src.height * 0.9;
+    const w = h * 0.8;
+    g.fillStyle = '#1b1c1e';
+    g.fillRect(0, 0, 160, 200);
+    g.drawImage(src, cx - w / 2, src.height * 0.05, w, h, 0, 0, 160, 200);
+    return c.toDataURL('image/jpeg', 0.72);
+  },
+  loadAvatar: (raw) =>
+    mutate(async () => {
+      config = parseConfig(index, raw);
+      bodySel.value = config.body;
+      await avatar.apply(config);
+      avatar.setBodyHairColor(config.hairColor ?? null);
+      syncAll();
+    }),
+  wearOutfit: (raw) =>
+    mutate(async () => {
+      if (!raw || typeof raw !== 'object') return;
+      const merged = { ...config, outfit: { ...config.outfit, ...(raw as object), hair: config.outfit.hair ?? null } };
+      const next = parseConfig(index, merged);
+      next.hairColor = config.hairColor ?? null;
+      config = next;
+      await avatar.apply(config);
+      syncAll();
+    }),
+  message: (t) => (status.textContent = t),
+});
+app.append(library.root);
+bar.querySelector('#library')!.addEventListener('click', () => library.toggle());
 
 // --- loop ------------------------------------------------------------------------------------
 const clock = new Clock();
@@ -381,6 +469,8 @@ async function boot() {
   }
   bodySel.value = config.body;
   await avatar.apply(config);
+    syncHeight();
+    syncBuild();
   if (config.hairColor) avatar.setBodyHairColor(config.hairColor);
   renderPanel();
   status.textContent = '';

@@ -22,7 +22,9 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import {
+  BUILD_OFFSET,
   SIZE_OFFSET,
+  buildWeights,
   hiddenZoneKeys,
   slotForBone,
   variantFor,
@@ -160,6 +162,8 @@ export class Avatar {
       const mats = Array.isArray(m.material) ? m.material : [m.material];
       const uniforms = mats.map((mat) => {
         const u = patchMaterial(mat, hasZones);
+        if (hasZones) u.uZoneW.value.set(buildWeights(zones!));
+        u.uBuild.value = this.buildOffset;
         if ((mat as MeshStandardMaterial).isMeshStandardMaterial) u.uBaseLum.value = baseLuminance(mat as MeshStandardMaterial, tint);
         return u;
       });
@@ -187,6 +191,7 @@ export class Avatar {
     });
     this.body = { id, scene, bones, parts: this.collectParts(scene, 'body', null) };
     this.feet = this.footRigs(scene, bones);
+    this.baseHeight = new Box3().setFromObject(scene, true).max.y;
     this.heelApplied = 0;
     this.root.add(scene);
     this.mixer?.stopAllAction();
@@ -197,6 +202,26 @@ export class Avatar {
   }
 
   private feet: FootRig[] = [];
+  /** Body height as built (metres, rest pose top of head). */
+  baseHeight = 1.8;
+
+  private buildOffset = 0;
+  /** -1 slim .. +1 heavy: body and every zoned garment move out together. */
+  setBuild(build: number) {
+    this.buildOffset = build >= 0 ? build * BUILD_OFFSET.heavy : build * BUILD_OFFSET.slim;
+    this.root.traverse((o) => {
+      const m = (o as Mesh).material;
+      if (!m) return;
+      for (const mat of Array.isArray(m) ? m : [m]) {
+        const u = mat.userData.avatarUniforms as AvatarUniforms | undefined;
+        if (u) u.uBuild.value = this.buildOffset;
+      }
+    });
+  }
+
+  setHeight(scale: number) {
+    this.root.scale.setScalar(scale);
+  }
 
   /** Rest-pose foot axes (WARDROBE.md heels: lat = fwd x up, in each bone's local frame). */
   private footRigs(scene: Object3D, bones: Map<string, Bone>): FootRig[] {

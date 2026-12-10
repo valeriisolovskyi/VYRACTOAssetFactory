@@ -10,6 +10,9 @@ export interface AvatarUniforms {
   uTintOn: { value: number };
   uBaseLum: { value: number };
   uInflate: { value: number };
+  /** Build offset (metres) times per-zone weight from uZoneW. */
+  uBuild: { value: number };
+  uZoneW: { value: Float32Array };
   uGlow: { value: number };
 }
 
@@ -21,6 +24,8 @@ export function makeUniforms(): AvatarUniforms {
     uTintOn: { value: 0 },
     uBaseLum: { value: 1 },
     uInflate: { value: 0 },
+    uBuild: { value: 0 },
+    uZoneW: { value: new Float32Array(512) },
     uGlow: { value: 0 },
   };
 }
@@ -52,13 +57,14 @@ export function patchMaterial(mat: Material, hasZones: boolean): AvatarUniforms 
       '#include <common>',
       `#include <common>
 uniform float uInflate;
-${zones ? 'attribute float _zone;\nflat varying float vZone;' : ''}`,
+${zones ? 'uniform float uBuild; uniform vec4 uZoneW[128];\nattribute float _zone;\nflat varying float vZone;' : ''}`,
     );
     vs = vs.replace(
       '#include <skinning_vertex>',
       `#include <skinning_vertex>
-transformed += normalize(objectNormal) * uInflate;
-${zones ? 'vZone = _zone;' : ''}`,
+float vyrOffset = uInflate;
+${zones ? 'int vyrZ = int(_zone + 0.5);\nvyrOffset += uBuild * uZoneW[vyrZ >> 2][vyrZ & 3];\nvZone = _zone;' : ''}
+transformed += normalize(objectNormal) * vyrOffset;`,
     );
     fs = fs.replace(
       '#include <common>',

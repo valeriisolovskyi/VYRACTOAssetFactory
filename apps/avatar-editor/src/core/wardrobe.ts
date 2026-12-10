@@ -64,7 +64,65 @@ export interface AvatarConfig {
   outfit: Partial<Record<Slot, SlotChoice>>;
   /** Colour of hair that is part of the body mesh (wardrobe v0 bodies); null = authored. */
   hairColor?: string | null;
+  /** Uniform height scale of the whole avatar (items keep fitting). 1 = as built. */
+  height?: number;
+  /** Build: -1 slim .. +1 heavy. */
+  build?: number;
 }
+
+/** Build -1 (slim) .. 0 (as built) .. +1 (heavy). Body and garments move out along normals together. */
+export const BUILD_RANGE = { min: -1, max: 1 } as const;
+export const BUILD_OFFSET = { slim: 0.012, heavy: 0.038 } as const; // metres at weight 1
+export const clampBuild = (b: unknown) =>
+  typeof b === 'number' && Number.isFinite(b) ? Math.min(BUILD_RANGE.max, Math.max(BUILD_RANGE.min, b)) : 0;
+
+/**
+ * How much a body zone (bone, band 0 = bone head .. bands-1 = tail) follows the build slider.
+ * Torso and thighs most, limbs less, head/hands/feet not at all; tapered toward the fixed parts
+ * so there is no step at the neck, wrists or ankles.
+ */
+export function buildWeight(bone: string, band: number, bands = 6): number {
+  const t = bands > 1 ? band / (bands - 1) : 0; // 0 at bone head, 1 at tail
+  const b = bone.toLowerCase().replace(/_(l|r)$/, '');
+  switch (b) {
+    case 'pelvis':
+      return 0.95;
+    case 'spine_01':
+      return 1;
+    case 'spine_02':
+      return 0.9;
+    case 'spine_03':
+      return 0.7 - 0.2 * t;
+    case 'clavicle':
+      return 0.45;
+    case 'neck_01':
+    case 'neck':
+      return 0.35 * (1 - t) + 0.02;
+    case 'thigh':
+      return 0.85 - 0.25 * t;
+    case 'calf':
+      return 0.5 * (1 - t) + 0.05;
+    case 'upperarm':
+      return 0.6 - 0.15 * t;
+    case 'lowerarm':
+      return 0.4 * (1 - t) + 0.03;
+    default:
+      return 0; // head, hands, feet, fingers, toes
+  }
+}
+
+/** Per-zone build weights for a zone table, packed 4 per vec4 (shader uniform vec4[128]). */
+export function buildWeights(table: ReadonlyArray<readonly [string, number]>, bands = 6): Float32Array {
+  const w = new Float32Array(512);
+  table.forEach(([bone, band], i) => {
+    if (i < 512) w[i] = buildWeight(bone, band, bands);
+  });
+  return w;
+}
+
+export const HEIGHT_RANGE = { min: 0.88, max: 1.12 } as const;
+export const clampHeight = (h: unknown) =>
+  typeof h === 'number' && Number.isFinite(h) ? Math.min(HEIGHT_RANGE.max, Math.max(HEIGHT_RANGE.min, h)) : 1;
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const SAFE_URL = /^[A-Za-z0-9._\-/]+\.glb$/;
@@ -205,7 +263,7 @@ export function changeBody(index: WardrobeIndex, cfg: AvatarConfig, body: string
       if (d) outfit[slot] = { ...d };
     }
   }
-  return { config: { ...base, outfit, hairColor: cfg.hairColor ?? null }, dropped };
+  return { config: { ...base, outfit, hairColor: cfg.hairColor ?? null, height: cfg.height ?? 1, build: cfg.build ?? 0 }, dropped };
 }
 
 /** Parses an imported/saved config; anything unknown or not fitting falls back to defaults. */
@@ -226,6 +284,8 @@ export function parseConfig(index: WardrobeIndex, raw: unknown): AvatarConfig {
     const size = (SIZES as readonly unknown[]).includes(v.size) ? (v.size as Size) : 'M';
     cfg.outfit[slot] = { item: v.item, color, size };
   }
+  if (raw.height !== undefined) cfg.height = clampHeight(raw.height);
+  if (raw.build !== undefined) cfg.build = clampBuild(raw.build);
   if (typeof raw.hairColor === 'string' && HEX.test(raw.hairColor)) cfg.hairColor = raw.hairColor.toLowerCase();
   return cfg;
 }
