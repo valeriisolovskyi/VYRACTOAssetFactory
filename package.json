@@ -10,7 +10,12 @@
     "validate": "node tools/validate.mjs",
     "package": "node tools/package.mjs",
     "browser-check": "node tools/browser-check.mjs",
-    "test": "node --test tools/test/*.test.mjs"
+    "test": "node --test tools/test/*.test.mjs",
+    "showroom:install": "npm --prefix apps/model-showroom ci",
+    "showroom": "npm --prefix apps/model-showroom run dev",
+    "showroom:build": "npm --prefix apps/model-showroom run build",
+    "showroom:test": "npm --prefix apps/model-showroom test",
+    "showroom:demo": "npm --prefix apps/model-showroom run demo --"
   },
   "devDependencies": {
     "@gltf-transform/core": "4.5.1",

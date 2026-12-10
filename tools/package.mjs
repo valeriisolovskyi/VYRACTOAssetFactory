@@ -3,7 +3,8 @@
 //   dist/runtime/manifest.json  exactly the City Engine's shape (apps/city/src/assets/assetManager.ts:
 //                               { assets: [{ id, kind, url, bytes, temporary, replacement? }] })
 //   dist/runtime/catalog.json   the full factory record per asset (source, licence, LODs, stats,
-//                               optimisation and validation status, previews)
+//                               animation clips, optimisation and validation status, previews).
+//                               Read by the model showroom (apps/model-showroom).
 // Only assets whose validation passed are packaged.
 //
 //   node tools/package.mjs <asset-id> [...]
@@ -12,6 +13,7 @@ import { createHash } from 'node:crypto';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { POLICY_ID, PINNED_VALIDATOR_VERSION } from './lib/validator-policy.mjs';
+import { readGlbJson, glbAnimations } from './lib/glb-info.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist', 'runtime');
@@ -57,9 +59,11 @@ async function packageAsset(id) {
   await rm(outDir, { recursive: true, force: true });
   await mkdir(outDir, { recursive: true });
   const lods = [];
+  let animations = [];
   for (const l of val.lods) {
     const src = join(work, 'opt', l.file);
     const bytes = await readFile(src);
+    if (l.lod === 0) animations = glbAnimations(readGlbJson(bytes));
     const hash = createHash('sha256').update(bytes).digest('hex');
     const name = l.file.replace(/\.glb$/, `.${hash.slice(0, 10)}.glb`);
     await copyFile(src, join(outDir, name));
@@ -78,11 +82,13 @@ async function packageAsset(id) {
   const lod0 = lods.find((l) => l.lod === 0);
   const catalog = {
     id, name: recipe.name, category: recipe.category, district: recipe.district, version: recipe.version,
+    ...(recipe.description ? { description: recipe.description } : {}),
     source: recipe.source, license: recipe.license, attribution: recipe.license?.attribution ?? null,
     generator: { file: build.generator, seed: build.seed, params: build.params, recipe_sha256: build.recipe_sha256, tools: build.tools, built_at: build.built_at },
     units: 'metres', up_axis: '+Y', front: recipe.front, pivot: recipe.pivot,
     dimensions_m: { width_x: lod0.size_m[0], height_y: lod0.size_m[1], depth_z: lod0.size_m[2] },
     triangles: lod0.triangles, materials: lod0.materials, lods,
+    animations, // clips declared in the LOD0 GLB (name, duration_s, channels); [] for static assets
     optimization: { status: 'optimized', geometry: 'EXT_meshopt_compression (glTF-Transform meshopt, level medium)', textures: opt.policy },
     validation: { status: val.status, errors: val.errors, warnings: val.warnings, validated_at: val.validated_at, report: `work/${id}/validation.json` },
     art_review: { status: 'pending', note: 'Technical validation is not artistic approval.' },

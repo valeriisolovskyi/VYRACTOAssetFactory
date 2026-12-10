@@ -16,6 +16,7 @@ factory/run.py  (Blender 5.3)   procedural PBR textures → geometry → materia
 tools/optimize.mjs (Node)       Meshopt geometry + KTX2 textures (ETC1S colour/data, UASTC normals)
 tools/validate.mjs              glTF-Validator + budgets, pivot, scale, UVs, textures, LODs, licence
 tools/package.mjs               dist/runtime/manifest.json (City Engine shape) + catalog.json
+apps/model-showroom             standalone viewer for dist/runtime/catalog.json (inspection only)
 tools/browser-check.mjs         loads every package in three.js 0.187 with the engine's loaders
 ```
 
@@ -47,6 +48,14 @@ npm test                                                                 # Node-
 - Few materials per asset: the engine instances props per sub-mesh, so each material is a draw call.
 - LODs as separate files `<stem>_LOD<n>.glb`; the engine has no LOD switching yet.
 - Runtime files are content-hashed: `<stem>_LOD0.<sha256[:10]>.glb`.
+
+## Model showroom
+
+`apps/model-showroom/` is a standalone three.js + TypeScript (Vite) app for inspecting packaged
+assets on studio podiums. It reads `dist/runtime/catalog.json`, so newly packaged assets show up
+without code changes, and keeps technical validation and art review as separate statuses. Run it
+with `npm run showroom:install && npm run showroom`. See
+[apps/model-showroom/README.md](apps/model-showroom/README.md).
 
 ## Integration boundary
 
