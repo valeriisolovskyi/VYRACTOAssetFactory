@@ -49,3 +49,6 @@ select { font: inherit; color: var(--text); background: #26282c; border: 1px sol
 .lib-card-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lib-use { padding: 5px 0; }
 .lib-del { position: absolute; top: 10px; right: 10px; padding: 2px 6px; font-size: 12px; background: rgba(20, 21, 23, 0.8); }
+.animbar { position: absolute; left: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px; max-width: min(560px, calc(100% - 420px)); padding: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.animbar button { padding: 5px 10px; border-radius: 999px; font-size: 13px; }
+.hint { bottom: auto; top: 118px; }

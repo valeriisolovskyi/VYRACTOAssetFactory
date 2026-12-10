@@ -52,7 +52,7 @@ const stats = await page.evaluate(() => window.__editor.stats());
 check('avatar assembled', stats.items.length >= 2, `${stats.items.join(', ')}; ${stats.tris} tris, ${stats.meshes} meshes`);
 
 // Click every slot's on-screen centre, expect the organizer for that slot.
-const slots = await page.$$eval('.org-tab[data-slot]', (b) => b.map((x) => x.dataset.slot));
+const slots = await page.$$eval('.org-tab[data-slot]', (b) => b.map((x) => x.dataset.slot).filter((x) => x !== 'skin'));
 for (const slot of slots) {
   await page.evaluate(() => window.__editor.open(null));
   await page.waitForTimeout(600);
@@ -170,6 +170,53 @@ const worn = await page.evaluate(() => window.__editor.config());
 check('outfit from wardrobe keeps body + hair', worn.body === beforeWear.body && JSON.stringify(worn.outfit.hair) === JSON.stringify(beforeWear.outfit.hair) && worn.outfit.top?.item === savedCfg.outfit.top?.item, `${worn.body} ${worn.outfit.top?.item}`);
 await page.click('#library');
 await page.waitForTimeout(400);
+
+// Skin tone (click on the face opens the skin panel)
+await page.evaluate(() => window.__editor.open('skin'));
+await page.waitForTimeout(600);
+await page.click('.org-swatch[data-color="#f6dcc8"]');
+await page.evaluate(() => window.__editor.idle());
+check('skin tone', (await page.evaluate(() => window.__editor.config().skin)) === '#f6dcc8');
+await page.waitForTimeout(400);
+await page.screenshot({ path: join(outDir, '38_skin_light.png') });
+await page.click('.org-swatch[data-color="#4a2a19"]');
+await page.waitForTimeout(400);
+await page.screenshot({ path: join(outDir, '38_skin_dark.png') });
+
+// Animation preview
+await page.evaluate(() => window.__editor.open(null));
+const anims = await page.$$eval('.animbar button', (b) => b.map((x) => x.dataset.anim));
+check('animation buttons', anims.includes('walk') && anims.includes('dance'), anims.join(','));
+for (const a of ['dance', 'run', 'fold_arms']) {
+  if (!anims.includes(a)) continue;
+  await page.click(`.animbar button[data-anim="${a}"]`);
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: join(outDir, `39_anim_${a}.png`) });
+}
+await page.click('.animbar button[data-anim="idle"]');
+
+// Women's body with skirt + heels (heel pose from vyr_item.pose)
+if (bodies.includes('body.woman.a')) {
+  await page.selectOption('#body', 'body.woman.a');
+  await page.evaluate(() => window.__editor.idle());
+  for (const [slot, item] of [['bottom', 'item.bottom.skirt_midi'], ['feet', 'item.feet.heels'], ['hair', 'hair.bun']]) {
+    await page.evaluate((s) => window.__editor.open(s), slot);
+    await page.waitForTimeout(300);
+    const sel = `.org-opt[data-item="${item}"]`;
+    if (await page.$(sel)) {
+      await page.click(sel);
+      await page.evaluate(() => window.__editor.idle());
+    }
+  }
+  const cfgW = await page.evaluate(() => window.__editor.config());
+  check('woman body + skirt + heels', cfgW.body === 'body.woman.a' && cfgW.outfit.feet?.item === 'item.feet.heels', `${cfgW.outfit.bottom?.item} ${cfgW.outfit.feet?.item}`);
+  await page.evaluate(() => window.__editor.open(null));
+  await page.waitForTimeout(1000);
+  await page.screenshot({ path: join(outDir, '41_woman_skirt_heels.png') });
+  await page.evaluate(() => window.__editor.open('feet'));
+  await page.waitForTimeout(1000);
+  await page.screenshot({ path: join(outDir, '42_heels_close.png') });
+}
 
 // Random looks
 for (let i = 0; i < 3; i++) {

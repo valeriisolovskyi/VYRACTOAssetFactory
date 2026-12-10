@@ -13,8 +13,11 @@ import {
   Skeleton,
   SkinnedMesh,
   type AnimationClip,
+  type AnimationAction,
   type Bone,
   type BufferGeometry,
+  Color,
+  SRGBColorSpace,
   type WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -26,7 +29,7 @@ import {
   SIZE_OFFSET,
   buildWeights,
   hiddenZoneKeys,
-  slotForBone,
+  type Panel,
   variantFor,
   zoneMask,
   type AvatarConfig,
@@ -40,6 +43,7 @@ interface ItemMeta {
   slot: Slot;
   layer: number;
   hide: Record<string, number[]>;
+  hideHair?: boolean;
   /** Heels: foot pitch (toes down) and body lift, applied after the mixer each frame. */
   pose?: { angle_deg: number; lift: number };
 }
@@ -76,7 +80,7 @@ interface Template {
   animations: AnimationClip[];
 }
 
-const SLOT_LAYER: Record<Slot, number> = { feet: 1, bottom: 2, top: 3, outer: 4, head: 5, hair: 6 };
+const SLOT_LAYER: Record<Slot, number> = { hair: 0, beard: 0, brows: 0, feet: 1, bottom: 2, top: 3, outer: 4, head: 5, eyes: 6, ears: 6, neck: 6, wrist: 6, bag: 7 };
 
 function findUp<T>(o: Object3D | null, key: string): T | undefined {
   for (let p = o; p; p = p.parent) if (p.userData && key in p.userData) return p.userData[key] as T;
@@ -103,8 +107,8 @@ export class Avatar {
   private cache = new Map<string, Promise<Template>>();
   private body: { id: string; scene: Object3D; bones: Map<string, Bone>; parts: PartMesh[] } | null = null;
   private items = new Map<Slot, LoadedItem>();
-  private glowSlot: Slot | null = null;
-  private pinnedSlot: Slot | null = null;
+  private glowSlot: Panel | null = null;
+  private pinnedSlot: Panel | null = null;
   clips: AnimationClip[] = [];
 
   constructor(
@@ -197,11 +201,26 @@ export class Avatar {
     this.mixer?.stopAllAction();
     this.mixer = new AnimationMixer(scene);
     this.clips = t.animations;
-    const idle = t.animations.find((c) => /idle/i.test(c.name)) ?? t.animations[0];
-    if (idle) this.mixer.clipAction(idle).play();
+    this.action = null;
+    this.play(this.currentClip);
   }
 
   private feet: FootRig[] = [];
+  currentClip = 'idle';
+  private action: AnimationAction | null = null;
+
+  /** Cross-fades to a clip by name (falls back to the first idle clip). */
+  play(name: string) {
+    if (!this.mixer) return;
+    const clip = this.clips.find((c) => c.name === name) ?? this.clips.find((c) => /idle/i.test(c.name)) ?? this.clips[0];
+    if (!clip) return;
+    this.currentClip = clip.name;
+    const next = this.mixer.clipAction(clip);
+    if (next === this.action) return;
+    next.reset().setEffectiveWeight(1).play();
+    if (this.action) this.action.crossFadeTo(next, 0.35, false);
+    this.action = next;
+  }
   /** Body height as built (metres, rest pose top of head). */
   baseHeight = 1.8;
 
@@ -323,7 +342,13 @@ export class Avatar {
           v.pose && Number.isFinite(v.pose.angle_deg) && Number.isFinite(v.pose.lift)
             ? { angle_deg: Math.max(-45, Math.min(45, v.pose.angle_deg)), lift: Math.max(0, Math.min(0.2, v.pose.lift)) }
             : undefined;
-        meta = { slot, layer: typeof v.layer === 'number' ? v.layer : meta.layer, hide: v.hide ?? meta.hide, ...(pose ? { pose } : {}) };
+        meta = {
+          slot,
+          layer: typeof v.layer === 'number' ? v.layer : meta.layer,
+          hide: v.hide ?? meta.hide,
+          ...(pose ? { pose } : {}),
+          ...((v as { hide_hair?: unknown }).hide_hair === true ? { hideHair: true } : {}),
+        };
       }
     });
     for (const sm of skinned) {
@@ -385,6 +410,22 @@ export class Avatar {
     }
   }
 
+  /**
+   * Skin tone: each skin material's colour = target / average texture colour, so the texture keeps
+   * its detail (pores, lips, shading) and its mean becomes the chosen tone. null = as built.
+   */
+  setSkin(hex: string | null) {
+    for (const p of this.body?.parts ?? []) {
+      if (p.isHair) continue;
+      for (const mat of materialsOf(p.mesh)) if (!/strand|lash|brow|eye|teeth|tongue/i.test(mat.name)) recolor(mat, hex);
+    }
+  }
+
+  /** Brows and stubble (body 'strands' material) follow the hair colour. */
+  setBrows(hex: string | null) {
+    for (const p of this.body?.parts ?? []) for (const mat of materialsOf(p.mesh)) if (/strand|brow/i.test(mat.name)) recolor(mat, hex);
+  }
+
   /** Hair colour when hair is part of the body (v0). */
   setBodyHairColor(hex: string | null) {
     for (const p of this.body?.parts ?? []) if (p.isHair) for (const u of p.uniforms) {
@@ -393,7 +434,8 @@ export class Avatar {
     }
   }
 
-  private partsOf(slot: Slot): PartMesh[] {
+  private partsOf(slot: Panel): PartMesh[] {
+    if (slot === 'skin') return this.body?.parts.filter((p) => !p.isHair) ?? [];
     const it = this.items.get(slot);
     if (it) return it.parts;
     if (slot === 'hair') return this.body?.parts.filter((p) => p.isHair) ?? [];
@@ -403,6 +445,9 @@ export class Avatar {
   private refreshMasks() {
     if (!this.body) return;
     const all = [...this.items.values()];
+    // A cap or hat may declare hide_hair: the hair item is not drawn while it is worn.
+    const hair = this.items.get('hair');
+    if (hair) hair.root.visible = !all.some((i) => i.meta.hideHair);
     const apply = (parts: PartMesh[], hidden: Set<string>) => {
       for (const p of parts) {
         if (!p.zones) continue;
@@ -424,27 +469,22 @@ export class Avatar {
     return out;
   }
 
-  /** Maps a raycast hit to a slot: garment -> its slot; body skin -> slot by bone; hair -> hair. */
-  slotForHit(mesh: Mesh, vertex: number): Slot | null {
+  /** Maps a raycast hit to a panel: garment -> its slot; hair -> hair; bare body skin -> skin. */
+  slotForHit(mesh: Mesh, _vertex: number): Panel | null {
     for (const [slot, it] of this.items) if (it.parts.some((p) => p.mesh === mesh)) return slot;
     const part = this.body?.parts.find((p) => p.mesh === mesh);
     if (!part) return null;
     if (part.isHair) return 'hair';
-    const z = (mesh.geometry as BufferGeometry).getAttribute('_zone');
-    if (z && part.zones) {
-      const entry = part.zones[Math.round(z.getX(vertex))];
-      if (entry) return slotForBone(entry[0]);
-    }
-    return 'top';
+    return 'skin';
   }
 
   /** Hover/selection glow for every mesh of a slot. */
-  highlight(slot: Slot | null, pinned = false) {
+  highlight(slot: Panel | null, pinned = false) {
     if (pinned) this.pinnedSlot = slot;
     else this.glowSlot = slot;
     const all = [...(this.body?.parts ?? []), ...[...this.items.values()].flatMap((i) => i.parts)];
     for (const p of all) for (const u of p.uniforms) u.uGlow.value = 0;
-    const set = (s: Slot | null, v: number) => {
+    const set = (s: Panel | null, v: number) => {
       if (s) for (const p of this.partsOf(s)) for (const u of p.uniforms) u.uGlow.value = Math.max(u.uGlow.value, v);
     };
     // Selection stays unlit (camera focus shows it) so colours read true; hover gets a soft glow.
@@ -452,7 +492,7 @@ export class Avatar {
   }
 
   /** World-space box of a slot's meshes (for camera focus). */
-  slotBox(slot: Slot): Box3 | null {
+  slotBox(slot: Panel): Box3 | null {
     const parts = this.partsOf(slot);
     if (!parts.length) return null;
     const box = new Box3();
@@ -479,4 +519,52 @@ export class Avatar {
     });
     return { tris: Math.round(tris), meshes, items: [...this.items.values()].map((i) => i.entry.id) };
   }
+}
+
+function materialsOf(m: Mesh): MeshStandardMaterial[] {
+  return (Array.isArray(m.material) ? m.material : [m.material]).filter(
+    (x): x is MeshStandardMaterial => (x as MeshStandardMaterial).isMeshStandardMaterial,
+  );
+}
+
+/** Average linear colour of a material's base colour texture (8x8 downsample), cached on the material. */
+function averageColor(mat: MeshStandardMaterial): Color {
+  const cached = mat.userData.avgColor as Color | undefined;
+  if (cached) return cached;
+  const avg = new Color(1, 1, 1);
+  const img = mat.map?.image as CanvasImageSource | undefined;
+  if (img) {
+    try {
+      const c = document.createElement('canvas');
+      c.width = c.height = 8;
+      const g = c.getContext('2d', { willReadFrequently: true })!;
+      g.drawImage(img, 0, 0, 8, 8);
+      const d = g.getImageData(0, 0, 8, 8).data;
+      let r = 0, gg = 0, b = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3]! < 128) continue;
+        r += d[i]!; gg += d[i + 1]!; b += d[i + 2]!; n++;
+      }
+      if (n) avg.setRGB(r / n / 255, gg / n / 255, b / n / 255, SRGBColorSpace);
+    } catch {
+      /* non-drawable image (e.g. compressed KTX2): keep white */
+    }
+  }
+  avg.multiply(mat.userData.origColor ?? mat.color);
+  mat.userData.avgColor = avg;
+  return avg;
+}
+
+/** Sets a material's colour factor so its average becomes `hex`; null restores the authored colour. */
+function recolor(mat: MeshStandardMaterial, hex: string | null) {
+  if (!mat.userData.origColor) mat.userData.origColor = mat.color.clone();
+  if (!hex) {
+    mat.color.copy(mat.userData.origColor as Color);
+    return;
+  }
+  const avg = averageColor(mat);
+  const t = new Color(hex);
+  const orig = mat.userData.origColor as Color;
+  const k = (a: number, o: number, x: number) => Math.min(4, (x / Math.max(a, 0.01)) * o);
+  mat.color.setRGB(k(avg.r, orig.r, t.r), k(avg.g, orig.g, t.g), k(avg.b, orig.b, t.b));
 }

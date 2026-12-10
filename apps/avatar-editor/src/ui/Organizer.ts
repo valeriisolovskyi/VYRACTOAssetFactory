@@ -5,7 +5,8 @@ import {
   OPTIONAL_SLOTS,
   PALETTES,
   SIZES,
-  SLOT_LABELS,
+  PANEL_LABELS,
+  type Panel,
   fitsNatively,
   optionsFor,
   type AvatarConfig,
@@ -18,7 +19,8 @@ export interface OrganizerCallbacks {
   onItem(slot: Slot, logical: string | null): void;
   onColor(slot: Slot, hex: string | null): void;
   onSize(slot: Slot, size: Size): void;
-  onTab(slot: Slot): void;
+  onTab(slot: Panel): void;
+  onSkin(hex: string | null): void;
   onClose(): void;
 }
 
@@ -33,7 +35,7 @@ export class Organizer {
   readonly root = el('aside', 'organizer');
   private tabs = el('nav', 'org-tabs');
   private body = el('div', 'org-body');
-  slot: Slot | null = null;
+  slot: Panel | null = null;
 
   constructor(private readonly cb: OrganizerCallbacks) {
     const head = el('header', 'org-head');
@@ -47,12 +49,12 @@ export class Organizer {
   }
 
   /** Re-renders for the given slot (null closes). `hairBuiltIn`: v0 bodies carry hair; only colour applies. */
-  render(index: WardrobeIndex, cfg: AvatarConfig, slots: Slot[], slot: Slot | null, hairBuiltIn: boolean) {
+  render(index: WardrobeIndex, cfg: AvatarConfig, slots: Panel[], slot: Panel | null, hairBuiltIn: boolean) {
     this.slot = slot;
     this.root.dataset.open = slot ? 'true' : 'false';
     this.tabs.replaceChildren(
       ...slots.map((s) => {
-        const b = el('button', 'org-tab', SLOT_LABELS[s]);
+        const b = el('button', 'org-tab', PANEL_LABELS[s]);
         b.dataset.slot = s;
         b.setAttribute('aria-pressed', String(s === slot));
         b.addEventListener('click', () => this.cb.onTab(s));
@@ -61,6 +63,7 @@ export class Organizer {
     );
     this.body.replaceChildren();
     if (!slot) return;
+    if (slot === 'skin') return this.renderSkin(cfg);
     const choice = cfg.outfit[slot];
 
     // Type
@@ -125,6 +128,34 @@ export class Organizer {
       sizeSec.append(row);
       sizeSec.toggleAttribute('data-disabled', !choice);
     }
+  }
+
+  private renderSkin(cfg: AvatarConfig) {
+    const sec = this.section('Тон кожи');
+    const sw = el('div', 'org-swatches');
+    const current = cfg.skin ?? null;
+    const orig = el('button', 'org-swatch org-swatch-orig', 'Исходный');
+    orig.setAttribute('aria-pressed', String(current === null));
+    orig.addEventListener('click', () => this.cb.onSkin(null));
+    sw.append(orig);
+    for (const hex of PALETTES.skin) {
+      const b = el('button', 'org-swatch');
+      b.style.background = hex;
+      b.dataset.color = hex;
+      b.setAttribute('aria-pressed', String(current === hex));
+      b.addEventListener('click', () => this.cb.onSkin(hex));
+      sw.append(b);
+    }
+    const picker = el('input', 'org-picker');
+    picker.type = 'color';
+    picker.value = current ?? '#c98e66';
+    picker.addEventListener('input', () => this.cb.onSkin(picker.value));
+    sw.append(picker);
+    sec.append(sw);
+    const note = this.section('Лицо');
+    note.append(
+      el('p', 'org-note', 'Брови и щетина берут цвет волос. Форма лица, борода и брови разных форм появятся, когда фабрика сделает их отдельными вещами (тело и рост меняются сверху).'),
+    );
   }
 
   private section(title: string): HTMLElement {

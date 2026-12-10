@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   changeBody,
   defaultConfig,
+  figureBody,
   fitsNatively,
   hiddenZoneKeys,
   optionsFor,
@@ -101,5 +102,34 @@ describe('zones', () => {
     expect(slotForBone('calf_r')).toBe('bottom');
     expect(slotForBone('spine_02')).toBe('top');
     expect(slotForBone('hand_l')).toBe('top');
+  });
+});
+
+describe('figure bodies', () => {
+  const idx = parseIndex({
+    items: [
+      { id: 'body.man.a', role: 'body', file: 'a.glb' },
+      { id: 'body.man.a.heavy', role: 'body', file: 'ah.glb', figure: 'heavy', base_body: 'body.man.a' },
+      { id: 'body.man.b', role: 'body', file: 'b.glb' },
+      { id: 'item.top.tee.man_a', role: 'item', logical: 'item.top.tee', slot: 'top', body: 'body.man.a', file: 't.glb' },
+      { id: 'item.top.tee.man_a_heavy', role: 'item', logical: 'item.top.tee', slot: 'top', body: 'body.man.a.heavy', file: 'th.glb' },
+      { id: 'hair.fade.man_b', role: 'item', logical: 'hair.fade', slot: 'hair', body: 'body.man.b', file: 'hb.glb' },
+      { id: 'hair.fade.man_a', role: 'item', logical: 'hair.fade', slot: 'hair', body: 'body.man.a', file: 'ha.glb' },
+    ],
+  });
+  it('reads the factory index format with figure/base_body', () => {
+    expect(idx.bodies.map((b) => [b.id, b.base, b.figure])).toEqual([
+      ['body.man.a', 'body.man.a', 'base'],
+      ['body.man.a.heavy', 'body.man.a', 'heavy'],
+      ['body.man.b', 'body.man.b', 'base'],
+    ]);
+    expect(figureBody(idx, 'body.man.a', 'heavy')).toBe('body.man.a.heavy');
+    expect(figureBody(idx, 'body.man.b', 'heavy')).toBe('body.man.b');
+  });
+  it('uses the figure variant, else the base body variant, else any', () => {
+    expect(variantFor(idx, 'item.top.tee', 'body.man.a.heavy')?.id).toBe('item.top.tee.man_a_heavy');
+    expect(variantFor(idx, 'hair.fade', 'body.man.a.heavy')?.id).toBe('hair.fade.man_a');
+    expect(fitsNatively(idx, 'hair.fade', 'body.man.a.heavy')).toBe(true);
+    expect(variantFor(idx, 'item.top.tee', 'body.man.b')?.id).toBe('item.top.tee.man_a');
   });
 });

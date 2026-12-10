@@ -8,7 +8,7 @@
 // Items are built per body; the config names the logical id and the editor picks the variant
 // that fits the current body (AVATAR_STUDIO_ARCHITECTURE.md §4.1).
 
-export const SLOTS = ['hair', 'top', 'outer', 'bottom', 'feet', 'head'] as const;
+export const SLOTS = ['hair', 'beard', 'brows', 'top', 'outer', 'bottom', 'feet', 'head', 'eyes', 'ears', 'neck', 'wrist', 'bag'] as const;
 export type Slot = (typeof SLOTS)[number];
 
 /** Slots shown in the organizer, in order. 'outer' and 'head' appear only when items exist. */
@@ -19,10 +19,22 @@ export const SLOT_LABELS: Record<Slot, string> = {
   bottom: 'Низ',
   feet: 'Обувь',
   head: 'Головной убор',
+  beard: 'Борода',
+  brows: 'Брови',
+  eyes: 'Очки',
+  ears: 'Серьги',
+  neck: 'Цепочка',
+  wrist: 'Часы',
+  bag: 'Сумка',
 };
 
+/** Organizer panels that are not item slots. */
+export type Panel = Slot | 'skin';
+export const PANEL_LABELS: Record<Panel, string> = { ...SLOT_LABELS, skin: 'Кожа' };
+export const ACCESSORY_SLOTS: ReadonlySet<Slot> = new Set(['head', 'eyes', 'ears', 'neck', 'wrist', 'bag', 'beard', 'brows']);
+
 /** Slots that may be empty ("none" option). Hair may be bald, bottom/top may not. */
-export const OPTIONAL_SLOTS: ReadonlySet<Slot> = new Set(['hair', 'outer', 'head', 'feet']);
+export const OPTIONAL_SLOTS: ReadonlySet<Slot> = new Set(['hair', 'beard', 'brows', 'outer', 'head', 'feet', 'eyes', 'ears', 'neck', 'wrist', 'bag']);
 
 export const SIZES = ['S', 'M', 'L', 'XL'] as const;
 export type Size = (typeof SIZES)[number];
@@ -33,6 +45,9 @@ export interface BodyEntry {
   id: string;
   label: string;
   url: string;
+  /** Figure variants (body.man.a.slim) point at their base body; base bodies point at themselves. */
+  base: string;
+  figure: 'slim' | 'base' | 'heavy';
 }
 export interface ItemEntry {
   id: string;
@@ -64,6 +79,8 @@ export interface AvatarConfig {
   outfit: Partial<Record<Slot, SlotChoice>>;
   /** Colour of hair that is part of the body mesh (wardrobe v0 bodies); null = authored. */
   hairColor?: string | null;
+  /** Skin tone ('#rrggbb'), null = as built. */
+  skin?: string | null;
   /** Uniform height scale of the whole avatar (items keep fitting). 1 = as built. */
   height?: number;
   /** Build: -1 slim .. +1 heavy. */
@@ -72,7 +89,7 @@ export interface AvatarConfig {
 
 /** Build -1 (slim) .. 0 (as built) .. +1 (heavy). Body and garments move out along normals together. */
 export const BUILD_RANGE = { min: -1, max: 1 } as const;
-export const BUILD_OFFSET = { slim: 0.012, heavy: 0.038 } as const; // metres at weight 1
+export const BUILD_OFFSET = { slim: 0.012, heavy: 0.055 } as const; // metres at weight 1
 export const clampBuild = (b: unknown) =>
   typeof b === 'number' && Number.isFinite(b) ? Math.min(BUILD_RANGE.max, Math.max(BUILD_RANGE.min, b)) : 0;
 
@@ -159,7 +176,9 @@ export function parseIndex(raw: unknown): WardrobeIndex {
   };
   for (const b of Array.isArray(raw.bodies) ? raw.bodies : []) {
     if (!isObj(b) || typeof b.id !== 'string' || !ID.test(b.id)) throw new Error('index: bad body');
-    bodies.push({ id: b.id, label: typeof b.label === 'string' ? b.label : b.id, url: url(b.url, b.id) });
+    const figure = b.figure === 'slim' || b.figure === 'heavy' ? b.figure : 'base';
+    const base = typeof b.base_body === 'string' && ID.test(b.base_body) ? b.base_body : b.id;
+    bodies.push({ id: b.id, label: typeof b.label === 'string' ? b.label : b.id, url: url(b.url, b.id), base, figure });
   }
   const bodyIds = new Set(bodies.map((b) => b.id));
   for (const it of Array.isArray(raw.items) ? raw.items : []) {
@@ -213,16 +232,24 @@ export function optionsFor(index: WardrobeIndex, body: string, slot: Slot): Item
 
 /** The variant built for this body, else the first variant of any body (null = unknown item). */
 export function variantFor(index: WardrobeIndex, logical: string, body: string): ItemEntry | null {
+  const base = index.bodies.find((b) => b.id === body)?.base;
   return (
     index.items.find((it) => it.logical === logical && it.body === body) ??
+    (base ? index.items.find((it) => it.logical === logical && it.body === base) : undefined) ??
     index.items.find((it) => it.logical === logical) ??
     null
   );
 }
 
-/** True when the item has a variant made for this body (no runtime re-fit needed). */
+/** True when the item has a variant made for this body or its base body (no runtime re-fit needed). */
 export function fitsNatively(index: WardrobeIndex, logical: string, body: string): boolean {
-  return index.items.some((it) => it.logical === logical && it.body === body);
+  const base = index.bodies.find((b) => b.id === body)?.base;
+  return index.items.some((it) => it.logical === logical && (it.body === body || it.body === base));
+}
+
+/** The figure variant of a base body (slim/heavy), or the base body itself when none exists. */
+export function figureBody(index: WardrobeIndex, base: string, figure: 'slim' | 'base' | 'heavy'): string {
+  return index.bodies.find((b) => b.base === base && b.figure === figure)?.id ?? base;
 }
 
 /** Slots that have at least one item for this body, in SLOTS order. */
@@ -238,7 +265,7 @@ export function defaultConfig(index: WardrobeIndex, body?: string): AvatarConfig
   const b = body && index.bodies.some((x) => x.id === body) ? body : index.bodies[0]!.id;
   const outfit: AvatarConfig['outfit'] = {};
   for (const slot of slotsFor(index, b)) {
-    if (slot === 'outer' || slot === 'head') continue;
+    if (slot === 'outer' || ACCESSORY_SLOTS.has(slot)) continue;
     const opts = optionsFor(index, b, slot);
     const first = opts.find((o) => DEFAULT_LOOK.includes(o.logical)) ?? opts[0];
     if (first) outfit[slot] = { item: first.logical, color: null, size: 'M' };
@@ -263,7 +290,7 @@ export function changeBody(index: WardrobeIndex, cfg: AvatarConfig, body: string
       if (d) outfit[slot] = { ...d };
     }
   }
-  return { config: { ...base, outfit, hairColor: cfg.hairColor ?? null, height: cfg.height ?? 1, build: cfg.build ?? 0 }, dropped };
+  return { config: { ...base, outfit, hairColor: cfg.hairColor ?? null, skin: cfg.skin ?? null, height: cfg.height ?? 1, build: cfg.build ?? 0 }, dropped };
 }
 
 /** Parses an imported/saved config; anything unknown or not fitting falls back to defaults. */
@@ -284,6 +311,7 @@ export function parseConfig(index: WardrobeIndex, raw: unknown): AvatarConfig {
     const size = (SIZES as readonly unknown[]).includes(v.size) ? (v.size as Size) : 'M';
     cfg.outfit[slot] = { item: v.item, color, size };
   }
+  if (typeof raw.skin === 'string' && HEX.test(raw.skin)) cfg.skin = raw.skin.toLowerCase();
   if (raw.height !== undefined) cfg.height = clampHeight(raw.height);
   if (raw.build !== undefined) cfg.build = clampBuild(raw.build);
   if (typeof raw.hairColor === 'string' && HEX.test(raw.hairColor)) cfg.hairColor = raw.hairColor.toLowerCase();
@@ -318,7 +346,8 @@ export function slotForBone(bone: string): Slot {
   return 'top';
 }
 
-export const PALETTES: Record<'hair' | 'cloth', string[]> = {
+export const PALETTES: Record<'hair' | 'cloth' | 'skin', string[]> = {
+  skin: ['#f6dcc8', '#efc8a8', '#e0ac85', '#c98e66', '#a8704a', '#8a5636', '#6b3f26', '#4a2a19', '#36200f'],
   hair: ['#0d0b0a', '#2a1c14', '#4a2f1d', '#7a4e2c', '#a8743f', '#d8b47a', '#e8d6b0', '#9a9a98', '#e9e9e6', '#7a1f1f', '#c0442b', '#2b4a8a', '#5a2a7a', '#2f7a5a'],
   cloth: ['#f2f1ec', '#c9c6be', '#7d7b77', '#3a3a3c', '#141416', '#2b3a55', '#3f6ea6', '#9cc3e6', '#2f5a3a', '#7a8a4a', '#c8b48a', '#8a5a3a', '#7a1f2a', '#c0392b', '#e67e22', '#f1c40f', '#e8a0b4', '#6a3d8a'],
 };

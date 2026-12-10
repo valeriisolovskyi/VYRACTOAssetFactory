@@ -12,7 +12,9 @@ done
 node -e '
 const fs = require("fs");
 const d = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+d.items = d.items.filter((i) => fs.existsSync("public/wardrobe/glb/" + i.file.replace(/^.*\//, "")));
 for (const i of d.items) i.file = "glb/" + i.file.replace(/^.*\//, "");
+console.log("index entries with a GLB:", d.items.length);
 fs.writeFileSync("public/wardrobe/index.json", JSON.stringify(d, null, 1));
 ' "$SRC/index.json"
 npm run build

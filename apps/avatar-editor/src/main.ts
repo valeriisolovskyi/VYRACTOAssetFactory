@@ -26,7 +26,10 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   OPTIONAL_SLOTS,
   SLOT_LABELS,
+  PANEL_LABELS,
+  type Panel,
   changeBody,
+  figureBody,
   clampHeight,
   clampBuild,
   defaultConfig,
@@ -37,7 +40,6 @@ import {
   PALETTES,
   SIZES,
   type AvatarConfig,
-  type Slot,
   type WardrobeIndex,
 } from './core/wardrobe';
 import { Avatar } from './runtime/Avatar';
@@ -138,6 +140,8 @@ const heightOut = bar.querySelector<HTMLOutputElement>('#heightOut')!;
 function syncAll() {
   syncHeight();
   syncBuild();
+  avatar.setSkin(config.skin ?? null);
+  avatar.setBrows(config.outfit.hair?.color ?? config.hairColor ?? null);
 }
 function syncHeight() {
   const h = clampHeight(config.height ?? 1);
@@ -148,14 +152,31 @@ function syncHeight() {
 const buildIn = bar.querySelector<HTMLInputElement>('#build')!;
 const buildOut = bar.querySelector<HTMLOutputElement>('#buildOut')!;
 const BUILD_WORDS: Array<[number, string]> = [[-0.6, 'худая'], [-0.2, 'стройная'], [0.2, 'обычная'], [0.6, 'плотная'], [1.01, 'полная']];
+const baseOf = (id: string) => index.bodies.find((b) => b.id === id)?.base ?? id;
+/** Slider position -> figure body (slim/heavy factory bodies when they exist) + residual shader offset. */
+function figureFor(build: number): { body: string; residual: number } {
+  const base = baseOf(config.body);
+  const fig = build < -0.5 ? 'slim' : build > 0.5 ? 'heavy' : 'base';
+  const body = figureBody(index, base, fig);
+  const residual = body === base ? build : fig === 'slim' ? build + 0.75 : build - 0.75;
+  return { body, residual };
+}
 function syncBuild() {
   const b = clampBuild(config.build ?? 0);
-  avatar.setBuild(b);
+  avatar.setBuild(figureFor(b).residual);
   buildIn.value = String(b);
   buildOut.textContent = BUILD_WORDS.find(([max]) => b < max)?.[1] ?? '';
 }
 buildIn.addEventListener('input', () => {
   config.build = clampBuild(Number(buildIn.value));
+  const { body } = figureFor(config.build);
+  if (body !== config.body)
+    void mutate(async () => {
+      config = changeBody(index, config, body).config;
+      await avatar.apply(config);
+      syncAll();
+      renderAnimBar();
+    });
   syncBuild();
   save();
 });
@@ -169,11 +190,16 @@ heightIn.addEventListener('input', () => {
 let index: WardrobeIndex;
 let avatar: Avatar;
 let config: AvatarConfig;
-let openSlot: Slot | null = null;
+let openSlot: Panel | null = null;
 let busy = Promise.resolve();
 
 const organizer = new Organizer({
   onTab: (s) => open(s),
+  onSkin: (hex) =>
+    mutate(async () => {
+      config.skin = hex;
+      avatar.setSkin(hex);
+    }),
   onClose: () => open(null),
   onItem: (slot, logical) =>
     mutate(async () => {
@@ -191,6 +217,7 @@ const organizer = new Organizer({
       if (c) {
         c.color = hex;
         avatar.setColor(slot, hex);
+        if (slot === 'hair') avatar.setBrows(hex);
       } else if (slot === 'hair' && avatar.bodyHasHair) {
         config.hairColor = hex;
         avatar.setBodyHairColor(hex);
@@ -209,16 +236,17 @@ app.append(organizer.root);
 function hairBuiltIn() {
   return avatar.bodyHasHair && !optionsFor(index, config.body, 'hair').length;
 }
-function visibleSlots(): Slot[] {
-  const s = slotsFor(index, config.body);
+function visibleSlots(): Panel[] {
+  const s: Panel[] = slotsFor(index, config.body);
   if (hairBuiltIn() && !s.includes('hair')) s.unshift('hair');
+  s.splice(s.includes('hair') ? 1 : 0, 0, 'skin');
   return s;
 }
 function renderPanel() {
   organizer.render(index, config, visibleSlots(), openSlot, hairBuiltIn());
 }
 
-function open(slot: Slot | null) {
+function open(slot: Panel | null) {
   openSlot = slot;
   avatar.highlight(slot, true);
   const wide = viewport.clientWidth > 800;
@@ -255,7 +283,7 @@ function save() {
 
 // --- camera focus ----------------------------------------------------------------------------
 let focusAnim: { from: [Vector3, Vector3]; to: [Vector3, Vector3]; t: number } | null = null;
-function focusSlot(slot: Slot | null) {
+function focusSlot(slot: Panel | null) {
   let target = HOME.target.clone();
   let pos = HOME.pos.clone();
   const box = slot ? avatar.slotBox(slot) : null;
@@ -275,7 +303,7 @@ function focusSlot(slot: Slot | null) {
 // --- picking ---------------------------------------------------------------------------------
 const ray = new Raycaster();
 const ndc = new Vector2();
-function pick(clientX: number, clientY: number): Slot | null {
+function pick(clientX: number, clientY: number): Panel | null {
   const r = renderer.domElement.getBoundingClientRect();
   ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
@@ -304,7 +332,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
   const ok = slot && visibleSlots().includes(slot) ? slot : null;
   avatar.highlight(ok);
   renderer.domElement.style.cursor = ok ? 'pointer' : '';
-  hint.textContent = ok ? `${SLOT_LABELS[ok]}: кликни, чтобы настроить` : 'Кликни на волосы, одежду или обувь, чтобы открыть органайзер';
+  hint.textContent = ok ? `${PANEL_LABELS[ok]}: кликни, чтобы настроить` : 'Кликни на волосы, одежду или обувь, чтобы открыть органайзер';
 });
 renderer.domElement.addEventListener('pointerleave', () => avatar?.highlight(null));
 window.addEventListener('keydown', (e) => {
@@ -314,11 +342,12 @@ window.addEventListener('keydown', (e) => {
 // --- top bar actions -------------------------------------------------------------------------
 bodySel.addEventListener('change', () =>
   mutate(async () => {
-    const { config: next, dropped } = changeBody(index, config, bodySel.value);
+    const fig = index.bodies.find((b) => b.id === config.body)?.figure ?? 'base';
+    const { config: next, dropped } = changeBody(index, config, figureBody(index, bodySel.value, fig));
     config = next;
     await avatar.apply(config);
-    syncHeight();
-    syncBuild();
+    syncAll();
+    renderAnimBar();
     if (config.hairColor) avatar.setBodyHairColor(config.hairColor);
     if (dropped.length) status.textContent = `Сброшено: ${dropped.map((s) => SLOT_LABELS[s]).join(', ')}`;
     focusSlot(openSlot);
@@ -328,8 +357,8 @@ bar.querySelector('#reset')!.addEventListener('click', () =>
   mutate(async () => {
     config = defaultConfig(index, config.body);
     await avatar.apply(config);
-    syncHeight();
-    syncBuild();
+    syncAll();
+    renderAnimBar();
     avatar.setBodyHairColor(null);
   }),
 );
@@ -354,8 +383,8 @@ bar.querySelector('#random')!.addEventListener('click', () =>
     next.height = Math.round((0.92 + Math.random() * 0.16) * 200) / 200;
     config = next;
     await avatar.apply(config);
-    syncHeight();
-    syncBuild();
+    syncAll();
+    renderAnimBar();
     avatar.setBodyHairColor(config.hairColor ?? null);
   }),
 );
@@ -377,15 +406,40 @@ bar.querySelector('#import')!.addEventListener('click', () => {
     const text = await f.text();
     mutate(async () => {
       config = parseConfig(index, JSON.parse(text));
-      bodySel.value = config.body;
+      bodySel.value = baseOf(config.body);
       await avatar.apply(config);
-    syncHeight();
-    syncBuild();
+    syncAll();
+    renderAnimBar();
       avatar.setBodyHairColor(config.hairColor ?? null);
     });
   });
   inp.click();
 });
+
+// --- animation preview -------------------------------------------------------------------------
+const ANIMS: Array<[string, string]> = [
+  ['idle', 'Стоит'], ['walk', 'Ходьба'], ['walk_casual', 'Прогулка'], ['run', 'Бег'], ['dance', 'Танец'],
+  ['fold_arms', 'Поза: руки скрещены'], ['phone', 'Телефон'], ['talk', 'Разговор'], ['sit', 'Сидит'],
+];
+const animBar = document.createElement('div');
+animBar.className = 'animbar';
+app.append(animBar);
+function renderAnimBar() {
+  const have = new Set(avatar.clips.map((c) => c.name));
+  animBar.replaceChildren(
+    ...ANIMS.filter(([n]) => have.has(n)).map(([n, label]) => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.dataset.anim = n;
+      b.setAttribute('aria-pressed', String(avatar.currentClip === n));
+      b.addEventListener('click', () => {
+        avatar.play(n);
+        renderAnimBar();
+      });
+      return b;
+    }),
+  );
+}
 
 // --- saved avatars + wardrobe -----------------------------------------------------------------
 const library = new Library({
@@ -408,10 +462,11 @@ const library = new Library({
   loadAvatar: (raw) =>
     mutate(async () => {
       config = parseConfig(index, raw);
-      bodySel.value = config.body;
+      bodySel.value = baseOf(config.body);
       await avatar.apply(config);
       avatar.setBodyHairColor(config.hairColor ?? null);
       syncAll();
+    renderAnimBar();
     }),
   wearOutfit: (raw) =>
     mutate(async () => {
@@ -422,6 +477,7 @@ const library = new Library({
       config = next;
       await avatar.apply(config);
       syncAll();
+    renderAnimBar();
     }),
   message: (t) => (status.textContent = t),
 });
@@ -453,7 +509,7 @@ async function boot() {
   avatar = new Avatar(renderer, index, DATA_BASE);
   scene.add(avatar.root);
   bodySel.replaceChildren(
-    ...index.bodies.map((b) => {
+    ...index.bodies.filter((b) => b.figure === 'base').map((b) => {
       const o = document.createElement('option');
       o.value = b.id;
       o.textContent = b.label;
@@ -467,10 +523,10 @@ async function boot() {
   } catch {
     config = defaultConfig(index);
   }
-  bodySel.value = config.body;
+  bodySel.value = baseOf(config.body);
   await avatar.apply(config);
-    syncHeight();
-    syncBuild();
+    syncAll();
+    renderAnimBar();
   if (config.hairColor) avatar.setBodyHairColor(config.hairColor);
   renderPanel();
   status.textContent = '';
@@ -483,7 +539,7 @@ async function boot() {
     stats: () => avatar.stats(),
     feetPose: (p: { angle_deg: number; lift: number } | null) => avatar.debugFeetPose(p),
     idle: () => busy,
-    project: (slot: Slot) => {
+    project: (slot: Panel) => {
       const b = avatar.slotBox(slot);
       if (!b) return null;
       const p = b.getCenter(new Vector3()).project(camera);
