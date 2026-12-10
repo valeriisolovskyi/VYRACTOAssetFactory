@@ -125,6 +125,26 @@ describe('asset paths', () => {
     expect(parseCatalog(catalogOf(entry({ lods: [{ lod: 0, url: path }] })), CATALOG_URL).assets).toEqual([]);
   });
 
+  // URL parsing strips tabs/newlines and trims edge spaces, so these would be requested as "..".
+  it.each([
+    ['..\t/secret.glb', /control characters/],
+    ['..\n/secret.glb', /control characters/],
+    ['..\r/secret.glb', /control characters/],
+    ['assets/..\t/..\t/secret.glb', /control characters/],
+    ['assets/%09../secret.glb', /control characters/],
+    ['assets/..%0a/secret.glb', /control characters/],
+    ['assets/..%7f/secret.glb', /control characters/],
+    ['\tassets/x.glb', /control characters/],
+    [' ../secret.glb', /whitespace/],
+    ['assets/.. /secret.glb', /whitespace/],
+    ['assets/..%20/secret.glb', /whitespace/],
+    ['assets/%20../secret.glb', /whitespace/],
+    ['assets/x.glb ', /whitespace/],
+  ])('rejects control character / edge whitespace %j', (path, msg) => {
+    expect(checkPackagePath(path, ['.glb'])).toMatch(msg);
+    expect(parseCatalog(catalogOf(entry({ lods: [{ lod: 0, url: path }] })), CATALOG_URL).assets).toEqual([]);
+  });
+
   it('keeps legitimate percent-encoded file names (spaces, Unicode, a literal percent sign)', () => {
     for (const path of ['assets/tree%20a/leaf%20atlas.glb', 'assets/%C3%A1rbol/%E6%9C%A8_LOD0.glb', 'assets/a/100%25_LOD0.glb', 'assets/a/%7Etilde.glb']) {
       expect(checkPackagePath(path, ['.glb'])).toBeNull();

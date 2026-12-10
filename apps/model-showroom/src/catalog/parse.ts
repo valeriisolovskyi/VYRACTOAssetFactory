@@ -62,8 +62,9 @@ export function normalizeArtReviewStatus(raw: unknown): ArtReviewStatus {
 /**
  * Checks a package-relative path from the catalog. Returns an error message, or null when the
  * path is acceptable. Absolute URLs, root-relative paths, "." / ".." segments (also percent-encoded),
- * encoded separators or NUL inside a segment and nested (double) encodings are refused so that a
- * catalog can only point inside its own runtime package.
+ * encoded separators or NUL inside a segment, nested (double) encodings, control characters and
+ * edge whitespace in a segment are refused so that a catalog can only point inside its own
+ * runtime package.
  */
 export function checkPackagePath(path: unknown, extensions: readonly string[]): string | null {
   if (typeof path !== 'string' || path.trim() === '') return 'path is missing';
@@ -85,6 +86,11 @@ export function checkPackagePath(path: unknown, extensions: readonly string[]): 
   // A segment that still holds an escape after decoding (%252e -> %2e) would turn into a
   // separator or dot segment for any server that decodes twice; package files never need one.
   if (segments.some((seg) => /%[0-9a-f]{2}/i.test(seg!))) return `nested percent-encoding not allowed: ${path}`;
+  // Browsers drop tabs/newlines anywhere in a URL and trim edge spaces/control characters, so
+  // "..<TAB>" or " .." would be checked as a plain name but requested as "..".
+  if (/[\x00-\x1f\x7f]/.test(path) || segments.some((seg) => /[\x00-\x1f\x7f]/.test(seg!)))
+    return `control characters (tab, newline, ...) not allowed: ${path}`;
+  if (segments.some((seg) => seg !== seg!.trim())) return `leading or trailing whitespace in a path segment not allowed: ${path}`;
   const lower = path.toLowerCase().split('?')[0] ?? '';
   if (!extensions.some((e) => lower.endsWith(e))) return `expected ${extensions.join(' / ')} file: ${path}`;
   return null;
