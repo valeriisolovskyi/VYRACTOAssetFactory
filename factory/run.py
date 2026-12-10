@@ -57,9 +57,12 @@ def make_textures(names, work: Path, overrides: dict) -> tuple[dict, dict]:
     for name in names:
         kw = overrides.get(name, {})
         t0 = time.time()
-        ts = textures.LIBRARY[name](**kw)
+        if "scan" in kw:   # recipe swaps a procedural set for a scanned Megascans surface
+            ts = textures.scan(kw["scan"], name, **{k: v for k, v in kw.items() if k != "scan"})
+        else:
+            ts = textures.LIBRARY[name](**kw)
         paths[name] = ts.save(work / "textures")
-        record[name] = {"generator": f"factory/textures.py:{textures.LIBRARY[name].__name__}", "params": {**ts.params, **kw},
+        record[name] = {"generator": "factory/textures.py:scan" if "scan" in kw else f"factory/textures.py:{textures.LIBRARY[name].__name__}", "params": {**ts.params, **kw},
                         "tile_m": ts.size_m, "size_px": int(ts.base.shape[0]),
                         "files": {k: str(v.relative_to(ROOT)) for k, v in paths[name].items()},
                         "seconds": round(time.time() - t0, 2)}

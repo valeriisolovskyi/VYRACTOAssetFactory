@@ -75,3 +75,14 @@ plants/surfaces hold up well.
 Import notes: Megascans plants carry wind/AO masks in vertex colours; fab_import drops them
 (three.js would tint and cut the leaves). The Node optimiser decodes PNG only, so `material:
 source` rewrites every image as power-of-two PNG first and resets IOR/specular to glTF defaults.
+
+## Megascans scans on our procedural buildings (2026-12-10)
+
+`factory/textures.py:scan()` swaps a procedural texture set for a scanned Megascans surface
+(`texture_params.<name> = {"scan": "<third_party/fab dir>", "tile_to_m": 4.0, ...}` in a recipe;
+`tile_to_m` repeats the 2 m scan to fill the generator's fixed tile size).
+Pilot: `bld.d02.coastal_a_ms`, `bld.d02.coastal_b_ms` (Megascans stucco on the render walls).
+Both pass validate + three.js browser-check (LOD0 3.2 / 3.9 MB vs 3.0 MB procedural).
+Verdict: the stucco scan adds a subtle real trowel texture; the visible gain is small because render
+walls are a small share of these facades. Bigger wins expected from scanned stone base, travertine and
+paving (not downloaded yet). Scan sources stay in git-ignored `third_party/`.
