@@ -1,5 +1,6 @@
 // The organizer panel: opens for one slot (from a click on the avatar or a tab) and offers type,
 // colour and size. It only edits the config through callbacks; the app applies it to the avatar.
+import { Color } from 'three';
 import {
   OPTIONAL_SLOTS,
   PALETTES,
@@ -88,7 +89,10 @@ export class Organizer {
     orig.setAttribute('aria-pressed', String(current === null));
     orig.addEventListener('click', () => this.cb.onColor(slot, null));
     sw.append(orig);
-    for (const hex of PALETTES[slot === 'hair' ? 'hair' : 'cloth']) {
+    const item = choice ? opts.find((o) => o.logical === choice.item) : undefined;
+    const factory = (item?.palette ?? []).slice(1).map((c) => '#' + new Color().setRGB(c[0], c[1], c[2]).getHexString());
+    const all = [...factory, ...PALETTES[slot === 'hair' ? 'hair' : 'cloth'].filter((h) => !factory.includes(h))];
+    for (const hex of all) {
       const b = el('button', 'org-swatch');
       b.style.background = hex;
       b.title = hex;

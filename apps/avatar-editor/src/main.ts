@@ -96,12 +96,20 @@ const HOME = { target: new Vector3(0, 0.95, 0), pos: new Vector3(0.6, 1.25, 4.1)
 camera.position.copy(HOME.pos);
 controls.target.copy(HOME.target);
 
+let panelShift = 0; // px the view centre moves left while the organizer is open
+function applyViewOffset() {
+  const w = Math.max(viewport.clientWidth, 1);
+  const h = Math.max(viewport.clientHeight, 1);
+  if (panelShift) camera.setViewOffset(w, h, panelShift, 0, w, h);
+  else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+}
 function resize() {
   const w = Math.max(viewport.clientWidth, 1);
   const h = Math.max(viewport.clientHeight, 1);
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  camera.updateProjectionMatrix();
+  applyViewOffset();
 }
 new ResizeObserver(resize).observe(viewport);
 resize();
@@ -176,6 +184,9 @@ function renderPanel() {
 function open(slot: Slot | null) {
   openSlot = slot;
   avatar.highlight(slot, true);
+  const wide = viewport.clientWidth > 800;
+  panelShift = slot && wide ? Math.round((organizer.root.getBoundingClientRect().width + 24) / 2) : 0;
+  applyViewOffset();
   renderPanel();
   focusSlot(slot);
   hint.hidden = !!slot;
@@ -215,12 +226,10 @@ function focusSlot(slot: Slot | null) {
     const c = box.getCenter(new Vector3());
     const size = box.getSize(new Vector3());
     const r = Math.max(size.y, size.x, 0.25);
-    const dist = Math.min(Math.max(r * 2.6, 0.9), 4.1);
+    const dist = Math.min(Math.max(r * 3.4, 1.4), 4.1);
     const dir = camera.position.clone().sub(controls.target).setY(0).normalize();
     if (dir.lengthSq() < 0.1) dir.set(0.15, 0, 1).normalize();
-    // keep the avatar left of the panel: shift target to the right of the view
-    const right = new Vector3().crossVectors(new Vector3(0, 1, 0), dir).normalize().multiplyScalar(-dist * 0.18);
-    target = c.clone().add(right);
+    target = c.clone();
     pos = target.clone().add(dir.multiplyScalar(dist)).setY(c.y + r * 0.25);
   }
   focusAnim = { from: [camera.position.clone(), controls.target.clone()], to: [pos, target], t: 0 };

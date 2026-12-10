@@ -59,9 +59,17 @@ for (const slot of slots) {
     check(`click ${slot}`, false, 'slot not on avatar');
     continue;
   }
-  // nudge up a bit for hair (centre of the box can be inside the skull = still hair/head)
-  const picked = await page.evaluate(({ x, y }) => window.__editor.pick(x, y), pt);
-  await page.mouse.click(pt.x, pt.y);
+  // The box centre can fall between the legs/feet: search nearby for a pixel on that part.
+  let hitPt = null;
+  for (const [dx, dy] of [[0, 0], [-20, 0], [20, 0], [-40, 0], [40, 0], [0, -20], [0, 20], [-60, 0], [60, 0], [-30, -20], [30, -20], [-30, 20], [30, 20]]) {
+    const q = { x: pt.x + dx, y: pt.y + dy };
+    if ((await page.evaluate(({ x, y }) => window.__editor.pick(x, y), q)) === slot) {
+      hitPt = q;
+      break;
+    }
+  }
+  const picked = hitPt ? slot : null;
+  await page.mouse.click((hitPt ?? pt).x, (hitPt ?? pt).y);
   await page.waitForTimeout(700);
   const open = await page.$eval('.organizer', (e) => e.dataset.open);
   const pressed = await page.$eval('.org-tab[aria-pressed="true"]', (e) => e.dataset.slot).catch(() => null);

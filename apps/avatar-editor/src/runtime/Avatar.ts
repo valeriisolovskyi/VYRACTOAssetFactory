@@ -2,6 +2,7 @@
 // Items are re-bound to the body's bones by name; hide masks are recomputed on every change.
 import {
   AnimationMixer,
+  DoubleSide,
   Box3,
   Group,
   Mesh,
@@ -40,6 +41,8 @@ type ZoneTable = Array<[string, number]>;
 
 interface PartMesh {
   mesh: Mesh;
+  /** Garment colour = material colour (factory 'multiply' tint): default colour, linear. */
+  multiply: { mats: MeshStandardMaterial[]; base: [number, number, number] } | null;
   zones: ZoneTable | null;
   uniforms: AvatarUniforms[];
   /** Slot this mesh answers to when clicked ('body' parts are resolved per hit vertex). */
@@ -117,6 +120,11 @@ export class Avatar {
       const m = o as Mesh;
       if (!m.isMesh) return;
       m.material = Array.isArray(m.material) ? m.material.map((x) => x.clone()) : m.material.clone();
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material])
+        if (mat.alphaTest > 0) {
+          mat.alphaToCoverage = true; // hair cards
+          mat.side = DoubleSide;
+        }
       m.castShadow = true;
       m.receiveShadow = true;
       m.frustumCulled = false;
@@ -124,7 +132,12 @@ export class Avatar {
     return clone;
   }
 
-  private collectParts(root: Object3D, slot: Slot | 'body', tint: [number, number, number] | null): PartMesh[] {
+  private collectParts(
+    root: Object3D,
+    slot: Slot | 'body',
+    tint: [number, number, number] | null,
+    tintMode: 'multiply' | 'luminance' = 'luminance',
+  ): PartMesh[] {
     const parts: PartMesh[] = [];
     root.traverse((o) => {
       const m = o as Mesh;
@@ -139,7 +152,10 @@ export class Avatar {
         return u;
       });
       const name = `${m.name} ${mats.map((x) => x.name).join(' ')}`;
-      parts.push({ mesh: m, zones: hasZones ? zones : null, uniforms, slot, isHair: slot === 'hair' || isHairName(name) });
+      const std = mats.filter((x): x is MeshStandardMaterial => (x as MeshStandardMaterial).isMeshStandardMaterial);
+      const multiply = tintMode === 'multiply' && tint ? { mats: std, base: tint } : null;
+      if (multiply) for (const x of std) x.color.setRGB(...tint!);
+      parts.push({ mesh: m, multiply, zones: hasZones ? zones : null, uniforms, slot, isHair: slot === 'hair' || isHairName(name) });
     });
     return parts;
   }
@@ -210,7 +226,7 @@ export class Avatar {
     }
     // Rigid meshes (no skin) stay as they are; rare for garments.
     if (!skinned.length) holder.add(inst);
-    const parts = this.collectParts(holder, slot, entry.tint);
+    const parts = this.collectParts(holder, slot, entry.tint, entry.tintMode);
     if (old) old.root.removeFromParent();
     body.scene.add(holder);
     this.items.set(slot, { entry, meta, root: holder, parts });
@@ -218,11 +234,19 @@ export class Avatar {
   }
 
   setColor(slot: Slot, hex: string | null): void {
-    for (const p of this.partsOf(slot))
+    for (const p of this.partsOf(slot)) {
+      if (p.multiply) {
+        for (const m of p.multiply.mats) {
+          if (hex) m.color.set(hex);
+          else m.color.setRGB(...p.multiply.base);
+        }
+        continue;
+      }
       for (const u of p.uniforms) {
         u.uTintOn.value = hex ? 1 : 0;
         if (hex) u.uTint.value.set(hex); // Color.set(hex) converts sRGB -> linear
       }
+    }
   }
 
   setSize(slot: Slot, size: keyof typeof SIZE_OFFSET): void {
@@ -309,8 +333,8 @@ export class Avatar {
     const set = (s: Slot | null, v: number) => {
       if (s) for (const p of this.partsOf(s)) for (const u of p.uniforms) u.uGlow.value = Math.max(u.uGlow.value, v);
     };
-    set(this.pinnedSlot, 0.35);
-    set(this.glowSlot, 0.8);
+    // Selection stays unlit (camera focus shows it) so colours read true; hover gets a soft glow.
+    set(this.glowSlot === this.pinnedSlot ? null : this.glowSlot, 0.3);
   }
 
   /** World-space box of a slot's meshes (for camera focus). */

@@ -41,6 +41,10 @@ export interface ItemEntry {
   body: string;
   url: string;
   tint: [number, number, number] | null;
+  /** 'multiply': the texture is neutral and the material colour is the garment colour (factory v0). */
+  tintMode: 'multiply' | 'luminance';
+  /** Factory palette: final colours (default x multiplier), linear RGB. */
+  palette: Array<[number, number, number]>;
   label: string;
 }
 export interface WardrobeIndex {
@@ -82,6 +86,12 @@ export function prettyName(logical: string): string {
 /** Validates index.json. Relative URLs only (no '..', no scheme): the editor never fetches elsewhere. */
 export function parseIndex(raw: unknown): WardrobeIndex {
   if (!isObj(raw)) throw new Error('index: not an object');
+  // Factory format (wardrobe glb/index.json): one `items` list with role body|item and `file`.
+  if (!Array.isArray(raw.bodies) && Array.isArray(raw.items)) {
+    const all = raw.items.filter(isObj).map((x): Record<string, unknown> => ({ ...x, url: x.url ?? x.file }));
+    raw = { bodies: all.filter((x) => x.role === 'body'), items: all.filter((x) => x.role !== 'body') };
+    if (!isObj(raw)) throw new Error('index: not an object');
+  }
   const bodies: BodyEntry[] = [];
   const items: ItemEntry[] = [];
   const url = (v: unknown, where: string) => {
@@ -99,10 +109,18 @@ export function parseIndex(raw: unknown): WardrobeIndex {
     if (!isSlot(it.slot)) throw new Error(`index: bad slot in ${it.id}`);
     if (typeof it.body !== 'string' || !bodyIds.has(it.body)) throw new Error(`index: ${it.id} fits unknown body`);
     const logical = typeof it.logical === 'string' && ID.test(it.logical) ? it.logical : it.id;
+    const rawTint = isObj(it.tint) ? it.tint.default : it.tint;
     const tint =
-      Array.isArray(it.tint) && it.tint.length === 3 && it.tint.every((n) => typeof n === 'number' && n >= 0 && n <= 1)
-        ? (it.tint as [number, number, number])
+      Array.isArray(rawTint) && rawTint.length === 3 && rawTint.every((n) => typeof n === 'number' && n >= 0 && n <= 1)
+        ? (rawTint as [number, number, number])
         : null;
+    const mode = isObj(it.tint) ? it.tint.mode : it.tintMode;
+    const tintMode = mode === 'multiply' && tint ? 'multiply' : 'luminance';
+    const palette: Array<[number, number, number]> = [];
+    const rawPal = isObj(it.tint) && Array.isArray(it.tint.palette) ? it.tint.palette : [];
+    for (const k of rawPal.slice(0, 16))
+      if (tint && Array.isArray(k) && k.length === 3 && k.every((n) => typeof n === 'number' && n >= 0 && n <= 8))
+        palette.push([0, 1, 2].map((i) => Math.min(tint[i]! * (k[i] as number), 1)) as [number, number, number]);
     items.push({
       id: it.id,
       logical,
@@ -110,6 +128,8 @@ export function parseIndex(raw: unknown): WardrobeIndex {
       body: it.body,
       url: url(it.url, it.id),
       tint,
+      tintMode,
+      palette,
       label: typeof it.label === 'string' ? it.label : prettyName(logical),
     });
   }
@@ -152,13 +172,17 @@ export function slotsFor(index: WardrobeIndex, _body: string): Slot[] {
   return SLOTS.filter((s) => index.items.some((it) => it.slot === s));
 }
 
+/** Preferred default items when present (plain everyday look), else the first option per slot. */
+export const DEFAULT_LOOK = ['hair.fade', 'item.top.tee_basic', 'item.bottom.jeans', 'item.feet.sneakers'];
+
 /** Default look: first option for every mandatory slot, first hair if any. */
 export function defaultConfig(index: WardrobeIndex, body?: string): AvatarConfig {
   const b = body && index.bodies.some((x) => x.id === body) ? body : index.bodies[0]!.id;
   const outfit: AvatarConfig['outfit'] = {};
   for (const slot of slotsFor(index, b)) {
     if (slot === 'outer' || slot === 'head') continue;
-    const first = optionsFor(index, b, slot)[0];
+    const opts = optionsFor(index, b, slot);
+    const first = opts.find((o) => DEFAULT_LOOK.includes(o.logical)) ?? opts[0];
     if (first) outfit[slot] = { item: first.logical, color: null, size: 'M' };
   }
   return { schema: 'vyracto.avatar-config', schemaVersion: 1, body: b, outfit };
