@@ -1,0 +1,28 @@
+{
+  "name": "vyracto-model-showroom",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Standalone Three.js showroom for inspecting VYRACTO Asset Factory runtime packages.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run && node --test tools/build-demo.test.mjs",
+    "demo": "node tools/build-demo.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "@types/three": "0.187.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}
