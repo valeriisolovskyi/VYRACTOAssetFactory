@@ -176,8 +176,6 @@ def acc_material(name, m: dict):
     b.inputs["Base Color"].default_value = (*lin, 1.0)
     b.inputs["Roughness"].default_value = m.get("rough", 0.5)
     b.inputs["Metallic"].default_value = 1.0 if m["kind"] == "metal" else 0.0
-    if "Specular IOR Level" in b.inputs:
-        b.inputs["Specular IOR Level"].default_value = {"lens": 1.0, "plastic": 0.6, "fabric": 0.25, "hair": 0.3}.get(m["kind"], 0.5)
     if m.get("tex"):
         nt = mat.node_tree
         tb = nt.nodes.new("ShaderNodeTexImage")
@@ -213,8 +211,6 @@ def card_material(name, atlas: Path, cutoff=0.4, rough=0.55, spec=0.35):
     nt.links.new(lt.outputs[0], inv.inputs[1])
     nt.links.new(inv.outputs[0], bsdf.inputs["Alpha"])
     bsdf.inputs["Roughness"].default_value = rough
-    if "Specular IOR Level" in bsdf.inputs:
-        bsdf.inputs["Specular IOR Level"].default_value = spec
     m.use_backface_culling = False
     try:
         m.surface_render_method = "DITHERED"
@@ -549,6 +545,8 @@ def cloth_top(B: human.Body, spec: dict, body_obj_rest, off):
     print("cloth sim displacement mean/max (m):", float(np.linalg.norm(after - before, axis=1).mean()), float(np.linalg.norm(after - before, axis=1).max()))
     bpy.context.view_layer.objects.active = obj
     bpy.ops.object.modifier_apply(modifier="Cloth")
+    if spec.get("tris"):                       # game budget: the solidify below doubles this, plus rims
+        decimate_plain(obj, int(spec["tris"]))
     col.modifiers.remove(cm)
     scn.frame_set(1)
     # thickness and a soft hem
@@ -599,6 +597,83 @@ def hide_under(obj, region: str, keep_rings=3) -> int:
     bm.free()
     me.update()
     return len(kill)
+
+
+def tri_count(obj) -> int:
+    return sum(len(p.vertices) - 2 for p in obj.data.polygons)
+
+
+def budget_decimate(obj, B, A, target: int, face_keep=0.06):
+    """Collapse-decimate the body to the game budget, spending the triangles on the face.
+    Per-vertex collapse weight (Blender: 0 = keep): face front ~face_keep, rest of the head (scalp
+    under the hair, back, neck) 0.5, hands 0.4, garment openings 0.35, everything else 1."""
+    vg = obj.vertex_groups.new(name="collapse")
+    c = (B.lm["eye_l"] + B.lm["eye_r"]) / 2
+    hidx = B.names.index("head")
+    hand_ids = [i for i, b in enumerate(B.names) if any(k in b for k in ("index", "middle", "ring", "pinky", "thumb", "hand"))]
+    edge = {v for f, r in zip(A.faces, A.face_region) if r.endswith("_lip") for v in f}
+    # vertex ids in obj follow A (build_objects keeps A's vertex order; hidden faces only drop faces)
+    n = len(obj.data.vertices)
+    for vi in range(n):
+        src = A.vsrc[vi] if vi < len(A.vsrc) else -1
+        if src < 0:
+            w = 0.5
+        else:
+            p = B.v[src]
+            hw = B.W[src, hidx]
+            face = hw > 0.5 and (c[1] - p[1]) > -0.05 and p[2] > c[2] - 0.12
+            if face:
+                w = face_keep
+            elif hw > 0.5:
+                w = 0.5
+            elif B.W[src, hand_ids].sum() > 0.5:
+                w = 0.4
+            else:
+                w = 1.0
+            if vi in edge:
+                w = min(w, 0.35)
+        vg.add([vi], w, "REPLACE")
+    md = obj.modifiers.new("Decimate", "DECIMATE")
+    md.decimate_type = "COLLAPSE"
+    md.use_collapse_triangulate = True
+    md.vertex_group = vg.name
+    md.vertex_group_factor = 1.0
+    obj.modifiers.move(obj.modifiers.find("Decimate"), 0)
+    arm = obj.modifiers.get("Armature")
+    if arm:
+        arm.show_viewport = False
+    full = tri_count(obj)
+    ratio = min(1.0, target / full)
+    for _ in range(14):
+        md.ratio = ratio
+        deps = bpy.context.evaluated_depsgraph_get()
+        me = obj.evaluated_get(deps).to_mesh()
+        tris = sum(len(p.vertices) - 2 for p in me.polygons)
+        obj.evaluated_get(deps).to_mesh_clear()
+        if (tris <= target and tris > target * 0.95) or ratio <= 0.01:
+            break
+        ratio = max(0.01, min(1.0, ratio * (target / max(tris, 1)) ** 1.2))
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.modifier_apply(modifier="Decimate")
+    if arm:
+        arm.show_viewport = True
+    g = obj.vertex_groups.get("collapse")
+    if g is not None:
+        obj.vertex_groups.remove(g)
+
+
+def decimate_plain(obj, target: int):
+    """Collapse-decimate a separate mesh (garment, accessory) to about `target` triangles."""
+    full = tri_count(obj)
+    if full <= target:
+        return
+    md = obj.modifiers.new("Dec", "DECIMATE")
+    md.decimate_type = "COLLAPSE"
+    md.use_collapse_triangulate = True
+    md.ratio = target / full
+    obj.modifiers.move(obj.modifiers.find("Dec"), 0)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.modifier_apply(modifier="Dec")
 
 
 def transfer_weights(dst, src, smooth=0):
@@ -911,7 +986,8 @@ def build(params: dict, tex: dict, lod: int, seed: int):
         obj.data.polygons.foreach_set("material_index", mi.tolist())
         obj.data.update()
 
-    if lod > 0:   # LOD0 keeps full resolution: collapse-decimation across the head/body UV seams smears UVs
+    budget = params.get("budget", {})
+    if lod > 0:
         human._detail_group(obj, B, A)
         human.decimate(obj, params.get("lod_tris", {}).get(str(lod), 16000), 1.0)
         obj.vertex_groups.remove(obj.vertex_groups["lod_keep"])
@@ -959,8 +1035,6 @@ def build(params: dict, tex: dict, lod: int, seed: int):
         ti.image = bpy.data.images.load(str(atlas), check_existing=True)
         nt.links.new(ti.outputs["Color"], bs.inputs["Base Color"])
         bs.inputs["Roughness"].default_value = hc.get("roughness", 0.42)
-        if "Specular IOR Level" in bs.inputs:
-            bs.inputs["Specular IOR Level"].default_value = 0.6
     if params.get("brows", {}).get("tufts", 1) == 0:
         cards.pop("brows")
     for name, (V, F, UV, W) in cards.items():
@@ -1038,6 +1112,11 @@ def build(params: dict, tex: dict, lod: int, seed: int):
         md.object = rig
         objs.append(t_obj)
         info["top_tris"] = sum(len(p.vertices) - 2 for p in t_obj.data.polygons)
+
+    if lod == 0 and budget.get("body"):          # after the garment: hidden faces do not count
+        info["body_tris_before"] = tri_count(obj)
+        budget_decimate(obj, B, A, budget["body"], budget.get("face_keep", 0.06))
+        info["body_tris_after"] = tri_count(obj)
 
     if params.get("anim_source") == "ual":
         from factory import retarget

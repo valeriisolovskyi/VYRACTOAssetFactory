@@ -161,7 +161,7 @@ def cap(B, skin, spec: dict) -> list[Part]:
     off = spec.get("offset", 0.005)
     front_z = eye[2] + spec.get("front_h", 0.035)
     back_z = eye[2] + spec.get("back_h", -0.005)
-    nu, nv = 36, 10
+    nu, nv = spec.get("res", (24, 8))
     verts, uvs, rows = [], [], []
     for j in range(nv + 1):
         el = math.radians(84 * j / nv)           # 0 = rim .. near the top (closed by a fan)
@@ -282,7 +282,7 @@ def chain(B, skin, spec: dict) -> list[Part]:
     # resample to equal spacing (link pitch)
     seg = np.linalg.norm(np.roll(pts, -1, 0) - pts, axis=1)
     L = seg.sum()
-    pitch = spec.get("link", 0.0075)
+    pitch = spec.get("link", 0.009)
     n_links = int(L / pitch)
     cum = np.concatenate([[0], np.cumsum(seg)])
     P = np.concatenate([pts, pts[:1]])
@@ -303,7 +303,7 @@ def chain(B, skin, spec: dict) -> list[Part]:
         ax /= np.linalg.norm(ax)
         bvec = np.cross(ax, tan)
         verts, faces = [], []
-        nu_, nv_ = 10, 4
+        nu_, nv_ = spec.get("link_res", (6, 3))
         for a in range(nu_):
             th = 2 * math.pi * a / nu_
             ring_c = c + tan * math.cos(th) * rl * 0.62 + bvec * math.sin(th) * rl * 0.38
@@ -370,7 +370,7 @@ def afro(B, skin, spec: dict) -> list[Part]:
     rng = np.random.default_rng(spec.get("seed", 11))
     waves = [(rng.normal(size=3), rng.uniform(0, 6.3), f) for f in rng.uniform(140, 260, 26)]
     big = [(rng.normal(size=3), rng.uniform(0, 6.3), f) for f in rng.uniform(35, 60, 6)]
-    nu, nv = 72, 30
+    nu, nv = spec.get("res", (48, 20))
     verts, rows = [], []
     rim_pts, rim_el = [], []
     for i in range(nu):                                   # hairline ring first

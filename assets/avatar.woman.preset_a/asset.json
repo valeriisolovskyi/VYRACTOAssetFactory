@@ -198,7 +198,7 @@
         0.008,
         0.014
       ],
-      "segments": 9,
+      "segments": 5,
       "sweep": [
         0.0,
         1.0,
@@ -209,7 +209,7 @@
       "whorl_back": 0.07,
       "passes": [
         {
-          "cards": 500,
+          "cards": 300,
           "len_top": [
             0.05,
             0.08
@@ -220,8 +220,8 @@
           ],
           "volume": 0.002,
           "width": [
-            0.006,
-            0.012
+            0.008100000000000001,
+            0.016200000000000003
           ]
         }
       ],
@@ -276,7 +276,8 @@
       "bending": 1.0,
       "shrink": 0.0,
       "edge_smooth": 30,
-      "collider_smooth": 12
+      "collider_smooth": 12,
+      "tris": 1400
     },
     "brow_paint": 0.95,
     "card_cutoff": 0.5,
@@ -308,6 +309,10 @@
           0.36
         ]
       }
+    },
+    "budget": {
+      "body": 9000,
+      "face_keep": 0.06
     }
   },
   "budget_class": "character",

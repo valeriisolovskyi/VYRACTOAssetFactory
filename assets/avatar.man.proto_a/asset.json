@@ -175,7 +175,7 @@
       "whorl_back": 0.07,
       "passes": [
         {
-          "cards": 900,
+          "cards": 228,
           "len_top": [
             0.03,
             0.045
@@ -186,12 +186,12 @@
           ],
           "volume": 0.003,
           "width": [
-            0.014,
-            0.02
+            0.0189,
+            0.027000000000000003
           ]
         },
         {
-          "cards": 600,
+          "cards": 152,
           "len_top": [
             0.05,
             0.075
@@ -202,8 +202,8 @@
           ],
           "volume": 0.01,
           "width": [
-            0.012,
-            0.018
+            0.016200000000000003,
+            0.0243
           ]
         }
       ]
@@ -260,12 +260,17 @@
       "tile": 7.0,
       "bending": 0.4,
       "shrink": 0.0,
-      "edge_smooth": 30
+      "edge_smooth": 30,
+      "tris": 1400
     },
     "brow_paint": 0.6,
     "card_cutoff": 0.5,
     "lip_strength": 0.55,
-    "anim_source": "ual"
+    "anim_source": "ual",
+    "budget": {
+      "body": 9000,
+      "face_keep": 0.06
+    }
   },
   "budget_class": "character",
   "pivot": "base_centre",

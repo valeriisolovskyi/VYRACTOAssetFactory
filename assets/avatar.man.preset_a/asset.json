@@ -272,7 +272,8 @@
       "bending": 1.0,
       "shrink": 0.0,
       "edge_smooth": 30,
-      "collider_smooth": 14
+      "collider_smooth": 14,
+      "tris": 1400
     },
     "brow_paint": 0.95,
     "card_cutoff": 0.5,
@@ -309,7 +310,11 @@
         ]
       }
     },
-    "normal_strength": 2.4
+    "normal_strength": 2.4,
+    "budget": {
+      "body": 9000,
+      "face_keep": 0.06
+    }
   },
   "budget_class": "character",
   "pivot": "base_centre",
