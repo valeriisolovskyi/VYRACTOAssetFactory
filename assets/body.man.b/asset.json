@@ -1,6 +1,6 @@
 {
   "id": "body.man.b",
-  "name": "Wardrobe base body (swept black hair), template man_m",
+  "name": "Wardrobe base body (swept black hair), bald (hair is a separate hair.* item)",
   "category": "character/avatar",
   "district": "any",
   "version": "0.0.1",
@@ -54,29 +54,6 @@
       0.06
     ],
     "outfit": {
-      "hair": {
-        "thick": 0.007,
-        "smooth": 6,
-        "top_extra": 0.016,
-        "front": 0.058,
-        "back": -0.05,
-        "ear": 0.032,
-        "fade": 0.0,
-        "shell_color": [
-          0.05,
-          0.045,
-          0.04
-        ],
-        "tousle": 0.25,
-        "post_smooth": 1,
-        "grooves": {
-          "n": 40,
-          "amp": 0.5,
-          "whorl_back": 0.07
-        },
-        "lic_len": 40,
-        "lic_grain": 2
-      },
       "bottom": {
         "kind": "chinos",
         "length": 0.16,
@@ -136,19 +113,19 @@
       "whorl_back": 0.07,
       "passes": [
         {
-          "cards": 380,
+          "cards": 0,
           "len_top": [
-            0.035,
-            0.06
-          ],
-          "len_side": [
-            0.015,
+            0.02,
             0.03
           ],
-          "volume": 0.002,
+          "len_side": [
+            0.01,
+            0.02
+          ],
+          "volume": 0.001,
           "width": [
-            0.008100000000000001,
-            0.016200000000000003
+            0.006,
+            0.01
           ]
         }
       ],
@@ -187,7 +164,10 @@
       "body": 9500,
       "face_keep": 0.06
     },
-    "role": "body"
+    "role": "body",
+    "wardrobe": {
+      "label": "Тело B"
+    }
   },
   "budget_class": "character",
   "pivot": "base_centre",
@@ -210,7 +190,7 @@
     ]
   },
   "engine": {
-    "suggested_id": "npc.man.casual_a",
+    "suggested_id": "body.man.b",
     "notes": "Skinned GLB, 53-bone game_engine skeleton (UE-style names), clips 'walk' (in place; move the root at extras.vyr_clips.walk.speed_mps) and 'idle'. Needs SkeletonUtils.clone + AnimationMixer per instance (or GPU skinning/instancing later). Not used by the City Engine yet."
   },
   "texture_max_px": 2048,

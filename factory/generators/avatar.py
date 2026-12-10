@@ -1123,10 +1123,14 @@ def build(params: dict, tex: dict, lod: int, seed: int):
         src = it["source"]
         if src == "cloth_top":
             garments = [o for o in objs if o.name == f"{stem}_top"]
+        elif src == "hair":                     # shell (body region) + cards + hair accessories
+            garments = [wardrobe.extract_regions(obj, {"hair", "hair_lip"}, f"{stem}_shell")] if outfit.get("hair") else []
+            garments += [o for o in objs if o.name == f"{stem}_hair" or o.name.startswith(f"{stem}_acc_")]
         else:
             g = src.split(":", 1)[1]
             garments = [wardrobe.extract_regions(obj, {g, g + "_lip"}, f"{stem}_{it['slot']}")]
-        hide = wardrobe.coverage_hide(B, garments, off, it.get("hide_threshold", 0.85))   # before decimation
+        # hair hides nothing and carries no zones (clothing layers must never cut a ponytail)
+        hide = {} if src == "hair" else wardrobe.coverage_hide(B, garments, off, it.get("hide_threshold", 0.85))
         for gobj in garments:
             if it.get("tris"):
                 decimate_plain(gobj, int(it["tris"]))
@@ -1136,8 +1140,9 @@ def build(params: dict, tex: dict, lod: int, seed: int):
         for gobj in garments:
             # garments carry body zones too, so an outer layer can hide the parts of inner
             # layers it covers (jeans waistband under a tee hem) with the same mask mechanism
-            wardrobe.add_zone_attribute(gobj, B, off)
-            gobj["vyr_item"] = {"slot": it["slot"], "layer": layer, "hide": hide,
+            if src != "hair":
+                wardrobe.add_zone_attribute(gobj, B, off)
+            gobj["vyr_item"] = {"slot": it["slot"], "style": it.get("style"), "layer": layer, "hide": hide,
                                 "tint": it.get("tint"), "fits": it.get("fits")}
         if rig.animation_data:
             rig.animation_data.action = None

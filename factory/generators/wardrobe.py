@@ -18,7 +18,7 @@ from mathutils.bvhtree import BVHTree
 
 ZONE_BANDS = 6
 # draw/hide order: an item hides body zones AND the same zones on items of a lower layer
-SLOT_LAYER = {"feet": 1, "bottom": 2, "top": 3, "outer": 4, "head": 5}
+SLOT_LAYER = {"hair": 0, "feet": 1, "bottom": 2, "top": 3, "outer": 4, "head": 5}
 # bones whose skin is folded into a parent zone (fingers -> hand, toes -> foot)
 FOLD = {"index": "hand", "middle": "hand", "ring": "hand", "pinky": "hand", "thumb": "hand", "ball": "foot"}
 

@@ -1,6 +1,6 @@
 {
   "id": "body.man.a",
-  "name": "Wardrobe base body (athletic, fade), template man_m",
+  "name": "Wardrobe base body (athletic, bald (hair is a separate hair.* item)",
   "category": "character/avatar",
   "district": "any",
   "version": "0.0.1",
@@ -59,25 +59,6 @@
       0.08
     ],
     "outfit": {
-      "hair": {
-        "thick": 0.0025,
-        "smooth": 6,
-        "top_extra": 0.003,
-        "front": 0.058,
-        "back": -0.05,
-        "ear": 0.032,
-        "fade": 0.25,
-        "tousle": 0.0,
-        "post_smooth": 1,
-        "lic_len": 20,
-        "lic_grain": 1,
-        "shell_color": [
-          0.06,
-          0.05,
-          0.045
-        ],
-        "fade_low": 0.9
-      },
       "bottom": {
         "kind": "chinos",
         "length": 0.16,
@@ -189,7 +170,10 @@
       "body": 9500,
       "face_keep": 0.06
     },
-    "role": "body"
+    "role": "body",
+    "wardrobe": {
+      "label": "Тело A"
+    }
   },
   "budget_class": "character",
   "pivot": "base_centre",
@@ -212,7 +196,7 @@
     ]
   },
   "engine": {
-    "suggested_id": "npc.man.casual_a",
+    "suggested_id": "body.man.a",
     "notes": "Skinned GLB, 53-bone game_engine skeleton (UE-style names), clips 'walk' (in place; move the root at extras.vyr_clips.walk.speed_mps) and 'idle'. Needs SkeletonUtils.clone + AnimationMixer per instance (or GPU skinning/instancing later). Not used by the City Engine yet."
   },
   "texture_max_px": 2048,

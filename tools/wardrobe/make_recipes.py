@@ -1,0 +1,159 @@
+"""Generate wardrobe recipes (bodies stay hand-written): every item style x every body.
+
+    python3 tools/wardrobe/make_recipes.py            # writes assets/item.* and assets/hair.*
+
+A style is a small patch on top of the body recipe (same macro/details, so the garment fits that
+body). Item ids: item.<slot>.<style>.<body suffix>, hair.<style>.<body suffix>; the logical id
+(without the suffix) is what an avatar config stores (docs/WARDROBE.md).
+"""
+import copy
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+BODIES = ["body.man.a", "body.man.b", "body.man.c"]
+
+WHITE = [0.86, 0.86, 0.84]
+TEE = {"region": {"sleeve": 0.42, "thick": 0.002, "smooth": 24,
+                  "fit": {"upperarm": [[0, 0.0], [0.3, 0.055], [1, 0.06]]}, "color": WHITE},
+       "color": WHITE, "ease": 0.009, "smooth": 30, "hem_drop": 0.025, "thickness": 0.0025, "frames": 30,
+       "tile": 7.0, "bending": 1.0, "shrink": 0.0, "edge_smooth": 30, "collider_smooth": 14, "tris": 1400}
+
+
+def tee(**kw):
+    t = copy.deepcopy(TEE)
+    for k, v in kw.items():
+        if k == "region":
+            t["region"].update(v)
+        else:
+            t[k] = v
+    t["region"]["color"] = t["color"]
+    return t
+
+
+# palette = suggested editor colours (sRGB multipliers on the baked colour; [1,1,1] = as built)
+TINT_LIGHT = [[1, 1, 1], [0.2, 0.2, 0.22], [0.25, 0.33, 0.55], [0.62, 0.08, 0.07], [0.36, 0.45, 0.3],
+              [0.95, 0.85, 0.6], [0.55, 0.55, 0.57]]
+TINT_DARK = [[1, 1, 1], [0.55, 0.55, 0.55], [0.3, 0.3, 0.32], [0.85, 0.72, 0.6], [0.65, 0.8, 1.0]]
+TOPS = {
+    "tee_basic": ("Tee, crew neck, short sleeve", tee()),
+    "tee_vneck": ("Tee, V-neck, short sleeve", tee(region={"neck_depth": 0.075, "neck_width": 0.02})),
+    "tee_oversized": ("Tee, oversized, dropped sleeve", tee(
+        ease=0.024, hem_drop=0.07, bending=1.4,
+        region={"sleeve": 0.62, "fit": {"upperarm": [[0, 0.0], [0.3, 0.07], [1, 0.075]]}})),
+    "longsleeve": ("Long-sleeve tee", tee(
+        ease=0.01, tris=1800, region={"sleeve": 1.92, "fit": {"upperarm": [[0, 0.0], [0.3, 0.05], [1, 0.05]],
+                                                             "lowerarm": [[0, 0.045], [1, 0.035]]}})),
+    "hoodie": ("Sweatshirt, crew neck", tee(
+        color=[0.42, 0.43, 0.45], ease=0.02, hem_drop=0.06, thickness=0.004, bending=2.0, tris=1900,
+        region={"sleeve": 1.9, "fit": {"upperarm": [[0, 0.0], [0.3, 0.05], [1, 0.055]],
+                                       "lowerarm": [[0, 0.05], [1, 0.04]]}})),
+}
+JEANS_FIT = {"thigh": [[0, 0.0], [1, 0.062]], "calf": [[0, 0.062], [1, 0.058]]}
+BOTTOMS = {
+    "jeans": ("Jeans, straight", {"kind": "jeans", "length": 1.95, "thick": 0.008, "smooth": 14, "fit": JEANS_FIT,
+                                  "color": [0.11, 0.16, 0.26], "fade": 0.7}),
+    "jean_shorts": ("Denim shorts", {"kind": "jeans", "length": 0.62, "thick": 0.008, "smooth": 14,
+                                     "fit": {"thigh": [[0, 0.0], [1, 0.07]]}, "color": [0.2, 0.3, 0.45], "fade": 0.8}),
+    "chinos": ("Chinos", {"kind": "chinos", "length": 1.95, "thick": 0.007, "smooth": 14,
+                          "fit": {"thigh": [[0, 0.0], [1, 0.058]], "calf": [[0, 0.056], [1, 0.05]]},
+                          "color": [0.62, 0.55, 0.42]}),
+    "shorts": ("Chino shorts", {"kind": "chinos", "length": 0.6, "thick": 0.007, "smooth": 14,
+                                "fit": {"thigh": [[0, 0.0], [1, 0.075]]}, "color": [0.62, 0.55, 0.42]}),
+    "joggers": ("Joggers, cuffed", {"kind": "chinos", "length": 1.96, "thick": 0.007, "smooth": 14,
+                                    "fit": {"thigh": [[0, 0.0], [1, 0.064]], "calf": [[0, 0.06], [0.8, 0.04], [1, 0.012]]},
+                                    "color": [0.32, 0.32, 0.34]}),
+}
+FEET = {
+    "sneakers": ("Sneakers, low", {"thick": 0.008, "smooth": 25, "sole": 0.025, "color": [0.88, 0.88, 0.86],
+                                   "accent": [0.12, 0.12, 0.14], "sole_color": [0.9, 0.89, 0.86]}),
+    "sneakers_dark": ("Sneakers, black", {"thick": 0.008, "smooth": 25, "sole": 0.025, "color": [0.1, 0.1, 0.11],
+                                          "accent": [0.85, 0.85, 0.83], "sole_color": [0.9, 0.89, 0.86]}),
+    "boots": ("Boots, ankle", {"model": "shell", "collar": 0.78, "thick": 0.009, "smooth": 25, "sole": 0.03,
+                               "color": [0.26, 0.15, 0.08], "accent": [0.18, 0.1, 0.05], "sole_color": [0.1, 0.08, 0.06]}),
+}
+LABEL_RU = {'tee_basic': 'Футболка', 'tee_vneck': 'Футболка с V-вырезом', 'tee_oversized': 'Футболка оверсайз', 'longsleeve': 'Лонгслив', 'hoodie': 'Свитшот', 'jeans': 'Джинсы', 'jean_shorts': 'Джинсовые шорты', 'chinos': 'Чиносы', 'shorts': 'Шорты', 'joggers': 'Джоггеры', 'sneakers': 'Кеды белые', 'sneakers_dark': 'Кеды чёрные', 'boots': 'Ботинки', 'fade': 'Фейд', 'buzz': 'Под машинку', 'crop': 'Кроп', 'swept': 'Зачёс назад', 'bun': 'Пучок', 'afro': 'Афро'}
+HAIR_BASE = [0.22, 0.15, 0.1]          # medium brown: tint palette goes darker and warmer
+TINT_HAIR = [[1, 1, 1], [0.25, 0.25, 0.27], [0.55, 0.48, 0.45], [1.9, 1.7, 1.3], [1.6, 0.85, 0.55], [2.6, 2.6, 2.6]]
+SHELL = {"thick": 0.0025, "smooth": 6, "top_extra": 0.003, "front": 0.058, "back": -0.05, "ear": 0.032,
+         "tousle": 0.0, "post_smooth": 1, "lic_len": 20, "lic_grain": 1, "shell_color": HAIR_BASE}
+CARDS_OFF = [{"cards": 0, "len_top": [0.02, 0.03], "len_side": [0.01, 0.02], "volume": 0.001, "width": [0.006, 0.01]}]
+HAIR = {
+    "fade": ("Skin fade", {**SHELL, "fade": 0.25, "fade_low": 0.9}, CARDS_OFF, None),
+    "buzz": ("Buzz cut", {**SHELL, "thick": 0.0015, "top_extra": 0.0, "lic_len": 6, "fade": 0.1}, CARDS_OFF, None),
+    "crop": ("Textured crop", {**SHELL, "thick": 0.007, "top_extra": 0.016, "fade": 0.0, "tousle": 0.25, "lic_len": 40,
+                               "lic_grain": 2, "grooves": {"n": 40, "amp": 0.5, "whorl_back": 0.07}},
+             [{"cards": 260, "len_top": [0.035, 0.06], "len_side": [0.015, 0.03], "volume": 0.002,
+               "width": [0.0081, 0.0162]}], None),
+    "swept": ("Swept back, longer top", {**SHELL, "thick": 0.006, "top_extra": 0.012, "fade": 0.35, "fade_low": 0.7,
+                                         "lic_len": 40, "lic_grain": 2, "grooves": {"n": 36, "amp": 0.4, "whorl_back": 0.07}},
+              [{"cards": 280, "len_top": [0.05, 0.08], "len_side": [0.012, 0.02], "volume": 0.006,
+                "width": [0.0081, 0.0162]}], None),
+    "bun": ("Top knot", {**SHELL, "thick": 0.008, "top_extra": 0.006, "front": 0.06, "back": -0.09, "ear": 0.0,
+                         "tousle": 0.15, "lic_len": 40, "lic_grain": 2, "grooves": {"n": 44, "amp": 0.45, "whorl_back": 0.09},
+                         "ponytail": True, "pony_len": 0.09, "pony_r": 0.026, "pony_strands": 24}, CARDS_OFF, None),
+    "afro": ("Afro", {**SHELL, "thick": 0.004, "top_extra": 0.004, "front": 0.055, "back": -0.07, "ear": 0.0,
+                      "lic_len": 6, "lic_grain": 2},
+             CARDS_OFF, {"color": HAIR_BASE, "front_h": 0.05, "side_h": 0.02, "side": 0.034, "top": 0.045,
+                         "back": 0.045, "front_thin": 0.85, "fade_rows": 8}),
+}
+
+
+def base(body: dict, iid: str, name: str) -> dict:
+    r = copy.deepcopy(body)
+    sfx = body["id"].rsplit(".", 1)[1]
+    r.update(id=iid, name=f"{name} (fits {body['id']})", file_stem=iid.replace(".", "_"), lods=[0], showroom=False)
+    r["engine"] = {**r["engine"], "suggested_id": iid}
+    r.pop("preview", None)
+    p = r["params"]
+    p.update(role="item", outfit={}, accessories={})
+    p.pop("budget", None)
+    p.pop("cloth_top", None)
+    p["hair_cards"] = {**p["hair_cards"], "passes": CARDS_OFF}
+    p["texture_px"] = 1024
+    p["head_texture_px"] = 1024
+    return r, p, sfx
+
+
+def write(r):
+    d = ROOT / "assets" / r["id"]
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "asset.json").write_text(json.dumps(r, indent=2, ensure_ascii=False) + "\n")
+
+
+def main():
+    n = 0
+    for bid in BODIES:
+        body = json.loads((ROOT / "assets" / bid / "asset.json").read_text())
+        for slot, table in (("top", TOPS), ("bottom", BOTTOMS), ("feet", FEET)):
+            for style, (name, spec) in table.items():
+                sfx = bid.rsplit(".", 1)[1]
+                r, p, sfx = base(body, f"item.{slot}.{style}.man_{sfx}", name)
+                if slot == "top":
+                    p["cloth_top"] = copy.deepcopy(spec)
+                    src, tris, color = "cloth_top", None, spec["color"]
+                else:
+                    g = "bottom" if slot == "bottom" else "shoes"
+                    p["outfit"] = {g: copy.deepcopy(spec)}
+                    src, tris, color = f"shell:{g}", 2400 if slot == "bottom" else 1600, spec["color"]
+                p["item"] = {"slot": slot, "style": style, "label": LABEL_RU[style], "source": src, "tris": tris, "fits": [bid],
+                             "tint": {"default": color, "mode": "multiply",
+                                      "palette": TINT_LIGHT if max(color) > 0.5 else TINT_DARK}}
+                write(r)
+                n += 1
+        for style, (name, shell, passes, afro) in HAIR.items():
+            r, p, sfx = base(body, f"hair.{style}.man_{bid.rsplit('.', 1)[1]}", name)
+            p["outfit"] = {"hair": copy.deepcopy(shell)}
+            p["hair_color"] = HAIR_BASE
+            p["hair_cards"] = {**p["hair_cards"], "passes": passes, "on_shell": True}
+            if afro:
+                p["accessories"] = {"afro": afro}
+            p["item"] = {"slot": "hair", "style": style, "label": LABEL_RU[style], "source": "hair", "tris": None, "fits": [bid],
+                         "tint": {"default": HAIR_BASE, "mode": "multiply", "palette": TINT_HAIR}}
+            write(r)
+            n += 1
+    print("recipes:", n)
+
+
+if __name__ == "__main__":
+    main()
