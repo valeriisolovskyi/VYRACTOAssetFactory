@@ -10,11 +10,34 @@ export type CatalogResult =
   | { kind: 'missing'; url: string }
   | { kind: 'error'; url: string; message: string };
 
-/** Catalog location: ?catalog=<url> wins, then VITE_SHOWROOM_CATALOG, then runtime/catalog.json. */
-export function catalogUrlFrom(location: { href: string; search: string }, envValue?: string): string {
+export type CatalogUrl = { ok: true; url: string } | { ok: false; url: string; message: string };
+
+/**
+ * Catalog location: ?catalog=<url> wins, then VITE_SHOWROOM_CATALOG, then runtime/catalog.json.
+ * Anyone can craft a link, so ?catalog= must stay on the page's own origin (http/https only);
+ * a cross-origin or non-http value is refused instead of fetched. The build-time setting is
+ * trusted and may point anywhere.
+ */
+export function catalogUrlFrom(location: { href: string; search: string }, envValue?: string): CatalogUrl {
   const fromQuery = new URLSearchParams(location.search).get('catalog');
-  const path = fromQuery || envValue || DEFAULT_CATALOG_PATH;
-  return new URL(path, location.href).href;
+  if (fromQuery) {
+    let resolved: URL;
+    try {
+      resolved = new URL(fromQuery, location.href);
+    } catch {
+      return { ok: false, url: fromQuery, message: '?catalog= is not a valid URL' };
+    }
+    const page = new URL(location.href);
+    if (!/^https?:$/.test(resolved.protocol) || resolved.origin !== page.origin) {
+      return {
+        ok: false,
+        url: resolved.href,
+        message: `?catalog= must be on this page's origin (${page.origin}); refusing ${resolved.origin === 'null' ? resolved.protocol : resolved.origin}`,
+      };
+    }
+    return { ok: true, url: resolved.href };
+  }
+  return { ok: true, url: new URL(envValue || DEFAULT_CATALOG_PATH, location.href).href };
 }
 
 export async function loadCatalog(url: string, fetchImpl: typeof fetch = fetch): Promise<CatalogResult> {

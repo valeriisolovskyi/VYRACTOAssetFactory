@@ -43,7 +43,9 @@ tools/package.mjs  ->  dist/runtime/catalog.json      (schema vyracto.asset-cata
   an unzipped `vyracto_runtime_package_*.zip`. A missing file returns 404, so missing assets are
   reported as missing.
 - The page loads `runtime/catalog.json` relative to itself. You can override that with
-  `?catalog=<url>` or with `VITE_SHOWROOM_CATALOG` at build time.
+  `?catalog=<url>` or with `VITE_SHOWROOM_CATALOG` at build time. `?catalog=` must point at the
+  page's own origin; a link to another site (or a `data:`/`javascript:` URL) is refused and shown
+  as a catalog error. Use `VITE_SHOWROOM_CATALOG` for a catalog on another host.
 - `npm run showroom:build` copies the Basis transcoder into the build. It doesn't copy the runtime
   package unless you set `SHOWROOM_BUNDLE_RUNTIME=1`. Without it, deploy `dist/` next to a
   `runtime/` folder. `npm run preview` serves the runtime package the same way the dev server does.
