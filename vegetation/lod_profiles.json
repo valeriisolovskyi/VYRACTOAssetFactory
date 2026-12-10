@@ -156,6 +156,52 @@
           "texture_px": 256
         }
       ]
+    },
+    "tree_street": {
+      "switch_m": [
+        0,
+        30,
+        80
+      ],
+      "lods": [
+        {
+          "lod": 0,
+          "foliage": 1.0,
+          "card_scale": 1.0,
+          "min_branch_r": 0.02,
+          "stride": 2,
+          "ring_sides": 1.0,
+          "fold": false,
+          "material": "full",
+          "texture_px": 2048,
+          "max_chains": 90
+        },
+        {
+          "lod": 1,
+          "foliage": 0.42,
+          "card_scale": 1.4,
+          "min_branch_r": 0.04,
+          "stride": 3,
+          "ring_sides": 0.6,
+          "fold": false,
+          "material": "full",
+          "texture_px": 1024,
+          "max_chains": 36
+        },
+        {
+          "lod": 2,
+          "foliage": 0.1,
+          "card_scale": 2.4,
+          "min_branch_r": 0.07,
+          "stride": 5,
+          "ring_sides": 0.4,
+          "fold": false,
+          "material": "base_only",
+          "texture_px": 512,
+          "max_chains": 10
+        }
+      ],
+      "_doc": "Large street trees (12-25 m, Boston/NY). Like tree_large, plus max_chains: only the thickest bark chains are kept per LOD, so big skeletons stay in budget."
     }
   }
 }

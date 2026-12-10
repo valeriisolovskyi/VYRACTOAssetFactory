@@ -12,6 +12,9 @@
     "specimen",
     "plaza"
   ],
+  "districts": [
+    "coastal_subtropical"
+  ],
   "botany": {
     "habit": "Broad, irregular rounded crown on a short, thick, gnarled and often hollow or multi-leader trunk; open canopy with visible limbs.",
     "leaf": "Opposite, narrow lanceolate 4-9 cm, leathery; grey-green above, silvery-white below.",

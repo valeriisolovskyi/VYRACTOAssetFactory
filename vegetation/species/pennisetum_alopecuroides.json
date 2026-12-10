@@ -12,6 +12,10 @@
     "ornamental",
     "drift_planting"
   ],
+  "districts": [
+    "coastal_subtropical",
+    "temperate_northeast"
+  ],
   "botany": {
     "habit": "Dense fountain-shaped clump of fine arching leaves with bottlebrush flower plumes arching above.",
     "leaf": "Linear, 4-8 mm wide, 40-90 cm, mid green, tips arching.",

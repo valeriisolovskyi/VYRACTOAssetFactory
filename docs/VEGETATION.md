@@ -133,6 +133,32 @@ Previews: [Cycles art-review renders](previews/vegetation/demo_cycles_previews.j
 [LOD0/1/2 comparison](previews/vegetation/lod_comparison_threejs.jpg),
 [bench street](previews/vegetation/bench_street_sidewalk_threejs.jpg).
 
+## District biomes and the Northeast street trees
+
+Every species declares `districts` (`coastal_subtropical` = District 02 coastal modern,
+`temperate_northeast` = Boston / New York type districts). The recipe exports it as
+`tags.biome` (joined with `+`, the same tag the Fab/Megascans imports use) and the catalog keeps
+`tags` plus `vegetation.districts`, so the engine and the showroom can filter planting per district.
+
+`python factory/veg.py run --batch northeast` builds six common Boston / New York street trees,
+two variants each, in summer foliage with the crown raised for pedestrians:
+
+| species | crown | leaf / bark | LOD0 tris | LOD0 MB |
+|---|---|---|---|---|
+| London plane (Platanus x acerifolia) | broad oval, 4 scaffold limbs | palmate 5-lobed / exfoliating camouflage | 26-27k | 1.7-1.8 |
+| Honey locust (Gleditsia triacanthos inermis) | open vase, airy | fine bipinnate / dark fissured | 21-22k | 2.0 |
+| Red maple (Acer rubrum) | upright oval, central trunk | palmate 3-lobed, pale underside, red petioles / smooth grey | 21-22k | 1.6 |
+| Norway maple (Acer platanoides) | dense broad dome | palmate 5-lobed, dark / regular fissures | 25-27k | 1.7-1.8 |
+| Littleleaf linden (Tilia cordata) | pyramidal oval (`ovate`), central leader | cordate / grey-brown fissured | 22-24k | 1.5 |
+| Pin oak (Quercus palustris) | pyramidal oval, central leader | deeply lobed / smooth grey | 24k | 1.8 |
+
+They use the `tree_street` LOD profile: as `tree_large`, plus `max_chains` (only the thickest bark
+chains are kept per LOD), because 15-25 m skeletons otherwise produce 40-50k bark triangles. Crowns
+use `lobe_shell` so the silhouette gaps never hollow out the crown centre. All 12 pass validation
+and rebuild byte-identically. `node tools/veg-lineup.mjs [--lods] <ids>` renders the standard
+three.js lineup ([northeast lineup](previews/vegetation/northeast_trees_threejs.jpg),
+[LOD0/1/2](previews/vegetation/northeast_lod_comparison_threejs.jpg)).
+
 ## Performance
 
 `node tools/veg-bench.mjs` plants a 120 m street (30 trees in pits, shrub and perennial strips at

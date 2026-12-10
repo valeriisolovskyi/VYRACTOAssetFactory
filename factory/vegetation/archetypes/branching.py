@@ -11,7 +11,7 @@ support plane), cone (conifers).
 Parameters (strategy.params) - all optional, metres / degrees:
   trunk:   {height_m, radius_m, stems, stem_spread_deg, stem_ring_m, split_height_m, leaders,
             leader_spread_deg, lean_deg, sinuosity, flare, bulge, lobes, twist}
-  crown:   {shape, centre_z, radii, attractors, influence_m, kill_m, step_m, tropism, iterations,
+  crown:   {shape (ellipsoid|umbrella|vase|dome|column|ovate|cone|wall), lobe_shell, centre_z, radii, attractors, influence_m, kill_m, step_m, tropism, iterations,
             shell_bias, lobes}
   pipe:    {exponent, tip_radius_m, min_radius_m}
   foliage: {cards, card_m, fold_deg, tip_depth, normal_bend, flower_fraction, flower_card_m,
@@ -27,7 +27,7 @@ from ...bl import MeshBuilder
 from .common import UP, ao_ellipsoid, card, pick_sprite, tube, unit
 
 
-def _envelope(shape, n, rng, radii, shell_bias, lobes):
+def _envelope(shape, n, rng, radii, shell_bias, lobes, lobe_shell=False):
     d = rng.normal(size=(n * 3, 3))
     d /= np.linalg.norm(d, axis=1, keepdims=True)
     r = (1 - shell_bias) + shell_bias * rng.uniform(0, 1, n * 3) ** 0.45
@@ -42,6 +42,9 @@ def _envelope(shape, n, rng, radii, shell_bias, lobes):
         pts[:, 2] = np.abs(pts[:, 2])
     elif shape == "column":
         pts[:, :2] *= (1 - np.abs(pts[:, 2] / radii[2]) ** 3 * 0.6)[:, None]
+    elif shape == "ovate":        # pyramidal-oval (pin oak, linden): broad base, tapering top, round shoulders
+        z = (pts[:, 2] / radii[2] + 1) / 2
+        pts[:, :2] *= (1.08 - 0.6 * z ** 1.6)[:, None]
     elif shape == "cone":
         z = (pts[:, 2] / radii[2] + 1) / 2
         pts[:, :2] *= (1 - z)[:, None] * 1.2
@@ -52,7 +55,10 @@ def _envelope(shape, n, rng, radii, shell_bias, lobes):
     else:
         raise ValueError(f"unknown crown shape {shape}")
     keep = np.ones(len(pts), bool)
-    for lb in rng.normal(size=(lobes, 3)) * radii * 0.5:   # carve gaps -> irregular silhouette
+    lbs = rng.normal(size=(lobes, 3))
+    if lobe_shell:   # gaps only bite into the silhouette, never hollow out the crown centre
+        lbs = lbs / np.linalg.norm(lbs, axis=1, keepdims=True) * 1.25
+    for lb in lbs * radii * 0.5:   # carve gaps -> irregular silhouette
         keep &= np.linalg.norm((pts - lb * 1.7) / radii, axis=1) > 0.55
     return pts[keep][:n]
 
@@ -70,7 +76,8 @@ def grow(p: dict, knobs: dict, rng: np.random.Generator):
     influence = cr.get("influence_m", 1.6)
     kill = cr.get("kill_m", 0.35)
     tropism = np.array(cr.get("tropism", [0, 0, 0.1]), float)
-    attr = _envelope(shape, n_attr, rng, radii, cr.get("shell_bias", 0.6), cr.get("lobes", 2)) + centre
+    attr = _envelope(shape, n_attr, rng, radii, cr.get("shell_bias", 0.6), cr.get("lobes", 2),
+                     cr.get("lobe_shell", False)) + centre
 
     # ---- stems
     nodes, parent = [], []
@@ -179,7 +186,9 @@ def grow(p: dict, knobs: dict, rng: np.random.Generator):
     return N, P, R, children, roots, centre, radii
 
 
-def chains(N, P, R, children, roots, min_r, stride):
+def chains(N, P, R, children, roots, min_r, stride, max_chains=None):
+    """Bark tubes as chains following the thickest child. max_chains keeps only the thickest chains
+    (pipe-model radii shrink outward, so a parent chain always outranks its children)."""
     out = []
     stack = list(roots)
     while stack:
@@ -198,6 +207,9 @@ def chains(N, P, R, children, roots, min_r, stride):
         if len(chain) >= 2:
             keep = chain[:1] + chain[1:-1][::stride] + chain[-1:]
             out.append(keep)
+    if max_chains and len(out) > max_chains:
+        rank = sorted(range(len(out)), key=lambda k: -R[out[k][1]])[:max_chains]
+        out = [out[k] for k in sorted(rank)]
     return out
 
 
@@ -217,7 +229,8 @@ def build(recipe: dict, tex: dict, lod_cfg: dict, seed: int):
     floor = fo.get("ao_floor", 0.35)
     ao = lambda q: max(0.5, ao_ellipsoid(q, centre, radii, floor=0.5))
     tile = tex["bark"]["tile_m"]
-    ch = chains(N, P, R, children, roots, lod_cfg.get("min_branch_r", 0.012), lod_cfg.get("stride", 1))
+    ch = chains(N, P, R, children, roots, lod_cfg.get("min_branch_r", 0.012), lod_cfg.get("stride", 1),
+                lod_cfg.get("max_chains"))
     lob = tr.get("lobes", 0.0)
     for c in ch:
         rad = R[c]

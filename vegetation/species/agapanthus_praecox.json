@@ -12,6 +12,9 @@
     "coastal",
     "border"
   ],
+  "districts": [
+    "coastal_subtropical"
+  ],
   "botany": {
     "habit": "Clump-forming perennial: fountain of arching strap leaves with tall leafless flower stems above.",
     "leaf": "Strap-shaped, glossy mid-green, 30-60 cm x 2-3 cm.",

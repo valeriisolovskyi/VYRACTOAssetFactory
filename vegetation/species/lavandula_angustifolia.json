@@ -13,6 +13,10 @@
     "drought_tolerant",
     "aromatic"
   ],
+  "districts": [
+    "coastal_subtropical",
+    "temperate_northeast"
+  ],
   "botany": {
     "habit": "Compact rounded sub-shrub: dense mound of grey-green foliage with many upright flower spikes above.",
     "leaf": "Linear, 2-5 cm, grey-green, felted.",

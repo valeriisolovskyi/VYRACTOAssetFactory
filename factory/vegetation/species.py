@@ -162,6 +162,7 @@ def resolve(species_id: str, index: int) -> dict:
             "category": spec["category"],
             "pivot_mode": pivot_mode(spec["strategy"]),
             "botanical_name": spec["botanical_name"],
+            "districts": spec["districts"],
             "dimensions_expected": spec["dimensions"],
             "variation": knobs,
             "strategy": spec["strategy"],
@@ -170,6 +171,7 @@ def resolve(species_id: str, index: int) -> dict:
             "lod_profile": {"name": spec["lod_profile"], **lodp},
         },
         "preview": spec.get("preview", {}),
+        "tags": {"biome": "+".join(spec["districts"]), "districts": spec["districts"]},
     }
 
 

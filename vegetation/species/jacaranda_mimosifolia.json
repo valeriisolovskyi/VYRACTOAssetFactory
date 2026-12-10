@@ -12,6 +12,9 @@
     "coastal",
     "in_bloom"
   ],
+  "districts": [
+    "coastal_subtropical"
+  ],
   "botany": {
     "habit": "Spreading, often vase- to umbrella-shaped crown on a short trunk that splits low into a few ascending scaffold limbs; open, airy canopy.",
     "leaf": "Bipinnate, fern-like, 20-45 cm; leaflets 6-12 mm, bright to mid green.",

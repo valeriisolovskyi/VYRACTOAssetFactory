@@ -1,0 +1,261 @@
+{
+  "schema": "vyracto.vegetation.species/1",
+  "id": "gleditsia_triacanthos",
+  "version": "0.1.0",
+  "display_name": "Honey locust",
+  "botanical_name": "Gleditsia triacanthos var. inermis",
+  "category": "deciduous_tree",
+  "tags": [
+    "street_tree",
+    "deciduous",
+    "northeast",
+    "boston",
+    "new_york"
+  ],
+  "districts": [
+    "temperate_northeast"
+  ],
+  "botany": {
+    "habit": "Open, vase-shaped to spreading crown with arching limbs; fine, airy foliage casting dappled shade.",
+    "leaf": "Pinnate / bipinnate, 15-20 cm; many small leaflets 1.5-3 cm, bright yellow-green.",
+    "flowering": "Inconspicuous greenish racemes; thornless, mostly seedless cultivars on streets.",
+    "bark": "Dark grey-brown, long narrow plates with fissures.",
+    "native_range": "Central and eastern North America; very common NYC street tree.",
+    "notes": "Street-tree form as planted in Boston / New York sidewalks: crown raised to ~2.5-3 m for pedestrians and vehicles, summer foliage."
+  },
+  "dimensions": {
+    "height_m": [
+      10,
+      20
+    ],
+    "crown_width_m": [
+      8,
+      16
+    ],
+    "trunk_diameter_m": [
+      0.25,
+      0.6
+    ]
+  },
+  "strategy": {
+    "type": "procedural",
+    "archetype": "branching",
+    "params": {
+      "trunk": {
+        "height_m": 3.2,
+        "radius_m": 0.2,
+        "leaders": 3,
+        "leader_length_m": 2.4,
+        "leader_spread_deg": 36,
+        "sinuosity": 0.1,
+        "flare": 0.5,
+        "lobes": 0.03,
+        "step_m": 0.24,
+        "clear_stem_m": 2.8
+      },
+      "crown": {
+        "lobe_shell": true,
+        "shape": "vase",
+        "centre_z": 9.0,
+        "radii": [
+          5.8,
+          5.8,
+          4.2
+        ],
+        "attractors": 3000,
+        "influence_m": 2.0,
+        "kill_m": 0.45,
+        "step_m": 0.26,
+        "tropism": [
+          0,
+          0,
+          0.02
+        ],
+        "shell_bias": 0.8,
+        "lobes": 4,
+        "iterations": 180
+      },
+      "pipe": {
+        "exponent": 2.3,
+        "tip_radius_m": 0.007,
+        "min_radius_m": 0.007
+      },
+      "foliage": {
+        "cards": 3300,
+        "card_m": 1.45,
+        "fold_deg": 18,
+        "tip_depth": 4,
+        "normal_bend": 0.7,
+        "tint_jitter": 0.06,
+        "ao_floor": 0.36,
+        "droop": 0.2
+      }
+    }
+  },
+  "materials": {
+    "bark": {
+      "style": "fissured",
+      "color": [
+        0.27,
+        0.24,
+        0.21
+      ],
+      "contrast": 1.2,
+      "lichen": 0.03,
+      "tile_m": [
+        0.8,
+        1.4
+      ]
+    },
+    "foliage": {
+      "rough": 0.86,
+      "atlas": {
+        "grid": [
+          2,
+          2
+        ],
+        "size": [
+          2048,
+          2048
+        ],
+        "roughness": [
+          0.6,
+          0.6
+        ],
+        "translucency_lift": 0.04,
+        "normal_strength": 1.6,
+        "palette": [
+          [
+            0.255,
+            0.34,
+            0.093
+          ],
+          [
+            0.297,
+            0.374,
+            0.111
+          ],
+          [
+            0.221,
+            0.306,
+            0.076
+          ],
+          [
+            0.323,
+            0.391,
+            0.136
+          ]
+        ],
+        "stem_color": [
+          0.3,
+          0.35,
+          0.16
+        ],
+        "pinna_len": 0.34,
+        "leaflets_per_pinna": 16,
+        "leaflet_len": 0.1,
+        "leaf_aspect": 0.42,
+        "cells": [
+          {
+            "painter": "bipinnate",
+            "kind": "leaf"
+          },
+          {
+            "painter": "bipinnate",
+            "kind": "leaf"
+          },
+          {
+            "painter": "bipinnate",
+            "kind": "leaf"
+          },
+          {
+            "painter": "bipinnate",
+            "kind": "leaf"
+          }
+        ]
+      }
+    }
+  },
+  "variation": {
+    "height_m": {
+      "dist": "normal",
+      "mean": 14.0,
+      "sd": 1.6
+    },
+    "crown_width_m": {
+      "dist": "normal",
+      "mean": 11.5,
+      "sd": 1.4
+    },
+    "yaw_deg": {
+      "dist": "uniform",
+      "min": 0,
+      "max": 360
+    },
+    "leaf_density": {
+      "dist": "uniform",
+      "min": 0.9,
+      "max": 1.1
+    },
+    "leaf_hue_shift": {
+      "dist": "normal",
+      "mean": 0,
+      "sd": 0.008,
+      "clamp": [
+        -0.02,
+        0.02
+      ]
+    },
+    "leaf_value": {
+      "dist": "uniform",
+      "min": 0.93,
+      "max": 1.07
+    },
+    "branch_density": {
+      "dist": "uniform",
+      "min": 0.9,
+      "max": 1.1
+    },
+    "crown_shape": {
+      "dist": "uniform",
+      "min": 0.92,
+      "max": 1.08
+    },
+    "trunk_lean_deg": {
+      "dist": "normal",
+      "mean": 0,
+      "sd": 1.5,
+      "clamp": [
+        -4,
+        4
+      ]
+    }
+  },
+  "lod_profile": "tree_street",
+  "budget_class": "veg_tree_large",
+  "texture_px": {
+    "foliage": 2048,
+    "bark": 512
+  },
+  "source": {
+    "type": "procedural",
+    "origin": "factory/vegetation (branching archetype) + procedural atlas, this repository",
+    "references": [
+      "Botanical descriptions (habit, leaf, flower) summarised in botany; no third-party images are shipped or traced."
+    ],
+    "license_requirements": "None: fully procedural."
+  },
+  "license": {
+    "spdx": "LicenseRef-VYRACTO-Proprietary",
+    "attribution": null,
+    "third_party": []
+  },
+  "variants": {
+    "count": 2,
+    "base_seed": 611
+  },
+  "engine": {
+    "suggested_id": "veg.honey_locust",
+    "notes": "Northeast street tree (Boston / New York districts). Instanced per sub-mesh: 2 draw calls (bark, foliage). LODs are separate files."
+  }
+}

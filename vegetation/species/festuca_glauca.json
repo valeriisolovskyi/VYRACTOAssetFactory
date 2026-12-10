@@ -12,6 +12,10 @@
     "edging",
     "drought_tolerant"
   ],
+  "districts": [
+    "coastal_subtropical",
+    "temperate_northeast"
+  ],
   "botany": {
     "habit": "Small, dense, hemispherical tuft of fine, stiff, blue-grey needle-like leaves.",
     "leaf": "Inrolled, 1-2 mm wide, 10-25 cm, glaucous blue-grey.",

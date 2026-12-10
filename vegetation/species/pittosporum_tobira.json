@@ -12,6 +12,9 @@
     "coastal",
     "salt_tolerant"
   ],
+  "districts": [
+    "coastal_subtropical"
+  ],
   "botany": {
     "habit": "Dense, rounded to mounded multi-stemmed evergreen shrub, often clipped; foliage to the ground.",
     "leaf": "Obovate, leathery, glossy dark green 5-10 cm, crowded in whorls at branch tips.",

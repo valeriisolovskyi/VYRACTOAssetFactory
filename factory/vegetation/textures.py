@@ -47,8 +47,36 @@ def rgba(c, a=255):
 
 # ---------------------------------------------------------------- primitive shapes
 
+def palmate_outline(base, ang, L, W, lobes=5, depth=0.55, n=96):
+    """Palmately lobed blade (maple, plane): pointed lobes fanning from the petiole end.
+    Radius in polar form around the blade centre; lobes spread over +-spread around the axis."""
+    ca, sa = math.cos(ang), math.sin(ang)
+    R = L * 0.5
+    cx, cy = base[0] + ca * R * 0.95, base[1] + sa * R * 0.95
+    spread = {3: 1.25, 5: 1.95}.get(lobes, 1.8)
+    centres = np.linspace(-spread, spread, lobes)
+    lens = 1 - 0.28 * (np.abs(centres) / spread) ** 1.6     # middle lobe longest
+    hw = spread / max(lobes - 1, 1) * 0.95                    # lobe half-width (radians)
+    pts = []
+    for th in np.linspace(-math.pi, math.pi, n, endpoint=False):
+        r = 1 - depth
+        for c, ln in zip(centres, lens):
+            d = abs(th - c) / hw
+            if d < 1:
+                r = max(r, (1 - depth) + (ln - (1 - depth)) * (1 - d) ** 1.25)
+        if abs(abs(th) - math.pi) < 0.35:                    # notch at the petiole
+            r *= 0.55 + 0.45 * abs(abs(th) - math.pi) / 0.35
+        x, y = math.cos(th) * r * R, math.sin(th) * r * R * (W / L) * 2.0
+        pts.append((cx + ca * x - sa * y, cy + sa * x + ca * y))
+    return pts
+
+
 def leaf_outline(base, ang, L, W, shape="lanceolate", n=20):
     """Polygon of one leaf. ang in image space radians (0 = +x, -pi/2 = up)."""
+    if shape.startswith("palmate"):          # palmate3 / palmate5
+        return palmate_outline(base, ang, L, W, lobes=int(shape[7:] or 5))
+    if shape in ("oak_lobed", "cordate"):
+        n = max(n, 48)
     ca, sa = math.cos(ang), math.sin(ang)
     left, right = [], []
     for t in np.linspace(0, 1, n):
@@ -64,6 +92,12 @@ def leaf_outline(base, ang, L, W, shape="lanceolate", n=20):
             w = min(1.0, 4 * t) * (1 - max(0.0, t - 0.75) / 0.25) ** 0.7
         elif shape == "needle":
             w = min(1.0, 6 * t) * (1 - t) ** 0.5
+        elif shape == "cordate":    # linden: broad heart-shaped base, short acuminate tip
+            w = (math.sin(math.pi * min(1.0, t * 1.15)) ** 0.45) * (1 - 0.15 * t) if t < 0.87 else (1 - t) / 0.13 * 0.35
+            w *= min(1.0, 0.55 + t * 4)
+        elif shape == "oak_lobed":  # pin oak: deep sinuses, bristle-tipped lobes
+            env = math.sin(math.pi * t ** 0.9) ** 0.6
+            w = env * (0.22 + 0.78 * abs(math.sin(3.5 * math.pi * t)) ** 2.2)
         elif shape == "petal":
             w = math.sin(math.pi * t ** 0.6) ** 0.5
         else:
@@ -492,6 +526,23 @@ def bark(style: str = "fissured", n: int = 1024, seed: int = 61, color=(0.42, 0.
         h = ring * 0.7 + fine * 0.3
         tone = 0.75 + h * 0.3
         rough = 0.88
+    elif style == "exfoliating":  # london plane: bark sheds in plates -> cream/olive/grey camouflage
+        pd, pid = cellular(n, 9, rng)
+        warp = spectral_noise(n, rng, beta=2.6, fmin=2)
+        pd2, pid2 = cellular(n, 22, rng)
+        patch = ((pid * 37 + (warp > 0.5) * 3 + (pid2 % 3 == 0)) % 4).astype(float)
+        cols = np.array([[1.0, 1.0, 1.0], [1.38, 1.36, 1.24], [0.8, 0.82, 0.74], [1.16, 1.17, 1.07]])
+        edge = np.clip(np.minimum(pd, pd2 * 1.6) / 0.08, 0, 1)
+        fine = spectral_noise(n, rng, beta=1.3, fmin=n / 24)
+        h = 0.6 + 0.25 * (patch == 0) - 0.35 * (1 - edge) + (fine - 0.5) * 0.15
+        tone = 1.0 + (fine - 0.5) * 0.12 - (1 - edge) * 0.12
+        rough = 0.82 - (patch == 1) * 0.06
+        base = tint(tone, tuple(color)) * cols[patch.astype(int)]
+        base = np.clip(base, 0, 1)
+        ao = np.clip(0.6 + 0.4 * edge, 0, 1)
+        rough = np.broadcast_to(np.asarray(rough, float), (n, n))
+        return TextureSet(f"bark_{style}", 0.0, to_u8(base), orm(np.clip(rough, 0, 1), ao=ao), normal_from_height(h, 4.0),
+                          {"seed": seed, "style": style, "color": list(map(float, color)), "tile_m": list(tile_m)})
     elif style == "smooth_stem":  # shrub stems, young branches
         streak = spectral_noise(n, rng, beta=2.0, fmin=3, aniso=(0.12, 1.0))
         lent, _ = cellular(n, 30, rng)

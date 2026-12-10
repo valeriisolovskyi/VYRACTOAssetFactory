@@ -22,6 +22,16 @@ class SpeciesDefinitions(unittest.TestCase):
             with self.subTest(sid):
                 self.assertEqual(vs.validate_species(vs.load_json(vs.species_path(sid))), [])
 
+    def test_district_tags(self):
+        ids = vs.expand_batch(vs.load_json(ROOT / "vegetation" / "batches" / "northeast.json"))
+        self.assertEqual(len({vs.parse_asset_id(a)[0] for a in ids}), 6)
+        for a in ids:
+            r = vs.resolve(*vs.parse_asset_id(a))
+            self.assertIn("temperate_northeast", r["tags"]["biome"].split("+"))
+            self.assertEqual(r["vegetation"]["lod_profile"]["name"], "tree_street")
+        jac = vs.resolve("jacaranda_mimosifolia", 1)
+        self.assertEqual(jac["tags"]["biome"], "coastal_subtropical")
+
     def test_demo_batch_covers_brief(self):
         ids = vs.expand_batch(vs.load_json(ROOT / "vegetation" / "batches" / "demo.json"))
         cats = [vs.resolve(*vs.parse_asset_id(a))["vegetation"]["category"] for a in ids]
