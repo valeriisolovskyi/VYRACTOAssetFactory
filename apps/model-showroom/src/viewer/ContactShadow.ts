@@ -44,6 +44,9 @@ export class ContactShadow {
     this.group.add(this.plane);
     this.blurPlane = new Mesh(geo, this.hBlur);
     this.blurPlane.visible = false;
+    // The blur passes render this plane with the contact camera, which only sees CONTACT_LAYER.
+    // On the default layer it would be culled and each pass would just clear the target.
+    this.blurPlane.layers.set(CONTACT_LAYER);
     this.group.add(this.blurPlane);
 
     this.camera = new OrthographicCamera(-width / 2, width / 2, depth / 2, -depth / 2, 0, Math.max(height, 0.01));

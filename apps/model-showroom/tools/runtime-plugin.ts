@@ -10,7 +10,7 @@
 // SHOWROOM_BUNDLE_RUNTIME=1, so a production build does not freeze a snapshot of the catalog
 // unless asked to.
 import { createReadStream } from 'node:fs';
-import { cp, stat } from 'node:fs/promises';
+import { cp, realpath, stat } from 'node:fs/promises';
 import { extname, isAbsolute, join, normalize, resolve, sep } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
@@ -52,17 +52,38 @@ export function resolveInside(root: string, urlPath: string): string | null {
   return target.startsWith(base) ? target : null;
 }
 
+/**
+ * resolveInside plus a symlink check: the real path of an existing file must stay below the real
+ * path of `root`. Returns 'bad' for a lexical escape, 'outside' when a symlink leads out of the
+ * package, 'missing' when there is no such file, otherwise the real path to read.
+ */
+export async function resolveServedFile(root: string, urlPath: string): Promise<{ file: string } | { error: 'bad' | 'outside' | 'missing' }> {
+  const lexical = resolveInside(root, urlPath);
+  if (!lexical) return { error: 'bad' };
+  let realFile: string, realRoot: string;
+  try {
+    [realFile, realRoot] = await Promise.all([realpath(lexical), realpath(root)]);
+  } catch {
+    return { error: 'missing' };
+  }
+  const base = realRoot.endsWith(sep) ? realRoot : realRoot + sep;
+  if (!realFile.startsWith(base)) return { error: 'outside' };
+  return { file: realFile };
+}
+
 function serveDir(prefix: string, dir: () => string) {
   return async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
     const url = req.url ?? '';
     if (!url.startsWith(prefix)) return next();
-    const file = resolveInside(dir(), url.slice(prefix.length));
-    if (!file) {
-      res.statusCode = 400;
-      res.end('Bad path');
+    const r = await resolveServedFile(dir(), url.slice(prefix.length));
+    if ('error' in r && r.error !== 'missing') {
+      res.statusCode = r.error === 'bad' ? 400 : 403;
+      res.end(r.error === 'bad' ? 'Bad path' : 'Path leaves the package');
       return;
     }
     try {
+      if ('error' in r) throw new Error('missing');
+      const file = r.file;
       const s = await stat(file);
       if (!s.isFile()) throw new Error('not a file');
       res.setHeader('Content-Type', TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream');
