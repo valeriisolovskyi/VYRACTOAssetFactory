@@ -153,3 +153,146 @@ def extract_regions(obj, regions: set, name: str):
         if i not in used and len(new.data.materials) > 1:
             new.data.materials.pop(index=i)
     return new
+
+
+def skirt(B, spec: dict):
+    """Lofted skirt around the hips and both legs (B coordinates, z up). Rings from the waist down;
+    each ring is the body's radial envelope at that height (arms excluded) plus ease, never narrower
+    than the ring above (A-line), plus `flare` per metre of drop. Weights blend pelvis -> thighs.
+    spec: rise (waist above hip joint), length (waist to hem, m), ease, flare, rings, segments.
+    Returns V, F, UV (per face corner), W ({bone: w} per vertex)."""
+    hip_l, hip_r = B.bones["thigh_l"]["head"], B.bones["thigh_r"]["head"]
+    c = (hip_l + hip_r) / 2
+    z_top = c[2] + spec.get("rise", 0.07)
+    length = spec.get("length", 0.5)
+    nr, na = spec.get("rings", 16), spec.get("segments", 56)
+    ease, flare = spec.get("ease", 0.012), spec.get("flare", 0.12)
+    legw = B.w("pelvis", "spine_01", "thigh_l", "thigh_r", "calf_l", "calf_r")
+    armw = B.w("hand_l", "hand_r", "lowerarm_l", "lowerarm_r", "upperarm_l", "upperarm_r")
+    sel = np.nonzero((legw > 0.5) & (armw < 0.05))[0]
+    P = B.v[sel]
+    ang = np.arctan2(P[:, 1] - c[1], P[:, 0] - c[0])
+    rad = np.hypot(P[:, 0] - c[0], P[:, 1] - c[1])
+    th = np.linspace(-np.pi, np.pi, na, endpoint=False)
+    bins = ((ang + np.pi) / (2 * np.pi) * na).astype(int) % na
+    V, W, prev = [], [], None
+    sgn_l = np.sign(hip_l[0] - c[0]) or 1.0
+    for i in range(nr + 1):
+        s = i / nr
+        z = z_top - length * s
+        band = np.abs(P[:, 2] - z) < 0.015
+        env = np.full(na, np.nan)
+        for k in range(na):
+            m = band & (bins == k)
+            if m.any():
+                env[k] = rad[m].max()
+        if np.isnan(env).all():
+            env[:] = prev if prev is not None else 0.15
+        ok = ~np.isnan(env)
+        idx = np.arange(na)
+        env = np.interp(idx, idx[ok], env[ok], period=na)
+        for _ in range(3):                                   # circular smoothing
+            env = 0.25 * np.roll(env, 1) + 0.5 * env + 0.25 * np.roll(env, -1)
+        r = env + ease
+        if prev is not None:
+            r = np.maximum(r, prev + flare * length / nr)
+        prev = r
+        for k in range(na):
+            x, y = c[0] + r[k] * np.cos(th[k]), c[1] + r[k] * np.sin(th[k])
+            V.append(np.array([x, y, z]))
+            side = 1.0 / (1.0 + np.exp(-((x - c[0]) * sgn_l) / 0.035))   # 1 = left leg side
+            leg = 0.65 * smoothstep_np(0.15, 1.0, s)
+            top = 0.35 * (1 - smoothstep_np(0.0, 0.25, s))
+            wd = {"pelvis": max(1e-3, 1.0 - leg - top), "thigh_l": leg * side, "thigh_r": leg * (1 - side)}
+            if top > 0:
+                wd["spine_01"] = top
+            W.append({b: w for b, w in wd.items() if w > 1e-3})
+    F, UV = [], []
+    circ = 2 * np.pi * 0.2
+    for i in range(nr):
+        for k in range(na):
+            k1 = (k + 1) % na
+            a, b, cc, d = i * na + k, i * na + k1, (i + 1) * na + k1, (i + 1) * na + k
+            F.append([a, d, cc, b])
+            u0, u1 = k / na * circ * 2.0, (k + 1) / na * circ * 2.0
+            v0, v1 = -i / nr * length * 2.0, -(i + 1) / nr * length * 2.0
+            UV.append([(u0, v0), (u0, v1), (u1, v1), (u1, v0)])
+    return V, F, UV, W
+
+
+def smoothstep_np(a, b, x):
+    t = min(max((x - a) / (b - a), 0.0), 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def _rot(axis, ang):
+    """Rotation matrix about a unit axis (Rodrigues)."""
+    a = np.asarray(axis, float) / np.linalg.norm(axis)
+    K = np.array([[0, -a[2], a[1]], [a[2], 0, -a[0]], [-a[1], a[0], 0]])
+    return np.eye(3) + np.sin(ang) * K + (1 - np.cos(ang)) * K @ K
+
+
+def heel_pose(B, angle_deg: float):
+    """Pose for heeled shoes: each foot rotates about its ankle (toes down) by angle, the ball bone
+    counter-rotates so the toes stay flat, and the whole body lifts so the toes touch the floor.
+    Returns {side: {ankle, ball, R, Rb}, lift}. The runtime applies the same pose (docs/WARDROBE.md)."""
+    floor = B.lm["floor"][2] if np.ndim(B.lm["floor"]) else B.lm["floor"]
+    out, lifts = {}, []
+    for s in ("l", "r"):
+        ank = np.asarray(B.bones[f"foot_{s}"]["head"], float)
+        ball = np.asarray(B.bones[f"ball_{s}"]["head"], float)
+        fwd = ball - ank
+        fwd[2] = 0
+        fwd /= np.linalg.norm(fwd)
+        lat = np.cross(fwd, [0, 0, 1.0])
+        a = np.radians(angle_deg)
+        R = _rot(lat, a)
+        if (R @ fwd)[2] > 0:                      # pick the sign that points the toes down
+            R = _rot(lat, -a)
+        Rb = R.T                                   # ball: undo the foot rotation (toes flat)
+        ball_p = ank + R @ (ball - ank)
+        toes = B.v[np.nonzero(B.w(f"ball_{s}") > 0.5)[0]]
+        toes_p = ball_p + (toes - ball)            # R then Rb about the posed ball = translation
+        lifts.append(floor - toes_p[:, 2].min())
+        out[s] = {"ankle": ank, "ball": ball, "R": R, "fwd": fwd}
+    out["lift"] = float(max(lifts))
+    return out
+
+
+def stiletto(B, pose: dict, spec: dict):
+    """Heel block + stiletto per foot, modelled in the posed (heeled) space and mapped back to the
+    rest pose through the foot bone, so it is vertical when the runtime applies `pose`."""
+    floor = B.lm["floor"][2] if np.ndim(B.lm["floor"]) else B.lm["floor"]
+    lift = pose["lift"]
+    V, F, UV, W = [], [], [], []
+    seg = spec.get("segments", 10)
+    r_top, r_bot = spec.get("r_top", 0.014), spec.get("r_bottom", 0.005)
+    for s in ("l", "r"):
+        p = pose[s]
+        ank, R = p["ankle"], p["R"]
+        foot = B.v[np.nonzero(B.w(f"foot_{s}") > 0.5)[0]]
+        heel = foot[((foot - ank) @ p["fwd"]) < -0.01]
+        posed = ank + (heel - ank) @ R.T
+        posed[:, 2] += lift
+        hp = posed[np.argmin(posed[:, 2])].copy()
+        hp[2] += 0.004                             # start just inside the shoe shell
+        hp += p["fwd"] * 0.012                     # under the heel bone, not at its back edge
+        top, bot = hp, np.array([hp[0], hp[1], floor])
+        base = len(V)
+        rings = [(top, r_top), (top + (bot - top) * 0.35, r_top * 0.55), (bot, r_bot)]
+        for c, r in rings:
+            for k in range(seg):
+                t = 2 * np.pi * k / seg
+                v = c + r * np.array([np.cos(t), np.sin(t), 0.0])
+                v_rest = ank + R.T @ (v - [0, 0, lift] - ank)   # posed -> rest through the foot bone
+                V.append(v_rest)
+                W.append({f"foot_{s}": 1.0})
+        for i in range(len(rings) - 1):
+            for k in range(seg):
+                k1 = (k + 1) % seg
+                a, b = base + i * seg + k, base + i * seg + k1
+                F.append([a, a + seg, b + seg, b])
+                UV.append([(0.5, 0.5)] * 4)
+        F.append([base + (len(rings) - 1) * seg + k for k in range(seg)][::-1])   # cap
+        UV.append([(0.5, 0.5)] * seg)
+    return V, F, UV, W

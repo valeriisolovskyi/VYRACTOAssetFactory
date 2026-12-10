@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-BODIES = ["body.man.a", "body.man.b", "body.man.c"]
+BODIES = ["body.man.a", "body.man.b", "body.man.c", "body.man.old", "body.woman.a", "body.woman.b"]
 
 WHITE = [0.86, 0.86, 0.84]
 TEE = {"region": {"sleeve": 0.42, "thick": 0.002, "smooth": 24,
@@ -32,7 +32,7 @@ def tee(**kw):
 
 
 # palette = suggested editor colours (sRGB multipliers on the baked colour; [1,1,1] = as built)
-TINT_LIGHT = [[1, 1, 1], [0.2, 0.2, 0.22], [0.25, 0.33, 0.55], [0.62, 0.08, 0.07], [0.36, 0.45, 0.3],
+TINT_LIGHT = [[1, 1, 1], [1.0, 0.55, 0.72], [0.2, 0.2, 0.22], [0.25, 0.33, 0.55], [0.62, 0.08, 0.07], [0.36, 0.45, 0.3],
               [0.95, 0.85, 0.6], [0.55, 0.55, 0.57]]
 TINT_DARK = [[1, 1, 1], [0.55, 0.55, 0.55], [0.3, 0.3, 0.32], [0.85, 0.72, 0.6], [0.65, 0.8, 1.0]]
 TOPS = {
@@ -64,6 +64,16 @@ BOTTOMS = {
                                     "fit": {"thigh": [[0, 0.0], [1, 0.064]], "calf": [[0, 0.06], [0.8, 0.04], [1, 0.012]]},
                                     "color": [0.32, 0.32, 0.34]}),
 }
+SKIRTS = {
+    "skirt_mini": ("Mini skirt", {"rise": 0.06, "length": 0.3, "ease": 0.012, "flare": 0.3, "color": WHITE}),
+    "skirt_pencil": ("Pencil skirt", {"rise": 0.08, "length": 0.52, "ease": 0.016, "flare": 0.1, "color": WHITE}),
+    "skirt_midi": ("Midi skirt, A-line", {"rise": 0.08, "length": 0.72, "ease": 0.015, "flare": 0.35, "color": WHITE}),
+}
+HEELS = {
+    "heels": ("Heels, pumps", {"model": "shell", "collar": 0.97, "thick": 0.004, "smooth": 25, "sole": 0.008,
+                               "color": [0.86, 0.86, 0.84], "accent": [0.8, 0.8, 0.78], "sole_color": [0.1, 0.1, 0.1]},
+              {"angle_deg": 30, "heel_color": [0.08, 0.08, 0.09]}),
+}
 FEET = {
     "sneakers": ("Sneakers, low", {"thick": 0.008, "smooth": 25, "sole": 0.025, "color": [0.88, 0.88, 0.86],
                                    "accent": [0.12, 0.12, 0.14], "sole_color": [0.9, 0.89, 0.86]}),
@@ -72,7 +82,7 @@ FEET = {
     "boots": ("Boots, ankle", {"model": "shell", "collar": 0.78, "thick": 0.009, "smooth": 25, "sole": 0.03,
                                "color": [0.26, 0.15, 0.08], "accent": [0.18, 0.1, 0.05], "sole_color": [0.1, 0.08, 0.06]}),
 }
-LABEL_RU = {'tee_basic': 'Футболка', 'tee_vneck': 'Футболка с V-вырезом', 'tee_oversized': 'Футболка оверсайз', 'longsleeve': 'Лонгслив', 'hoodie': 'Свитшот', 'jeans': 'Джинсы', 'jean_shorts': 'Джинсовые шорты', 'chinos': 'Чиносы', 'shorts': 'Шорты', 'joggers': 'Джоггеры', 'sneakers': 'Кеды белые', 'sneakers_dark': 'Кеды чёрные', 'boots': 'Ботинки', 'fade': 'Фейд', 'buzz': 'Под машинку', 'crop': 'Кроп', 'swept': 'Зачёс назад', 'bun': 'Пучок', 'afro': 'Афро'}
+LABEL_RU = {'tee_basic': 'Футболка', 'tee_vneck': 'Футболка с V-вырезом', 'tee_oversized': 'Футболка оверсайз', 'longsleeve': 'Лонгслив', 'hoodie': 'Свитшот', 'jeans': 'Джинсы', 'jean_shorts': 'Джинсовые шорты', 'chinos': 'Чиносы', 'shorts': 'Шорты', 'joggers': 'Джоггеры', 'sneakers': 'Кеды белые', 'sneakers_dark': 'Кеды чёрные', 'boots': 'Ботинки', 'skirt_mini': 'Мини-юбка', 'skirt_pencil': 'Юбка-карандаш', 'skirt_midi': 'Юбка миди', 'heels': 'Туфли на каблуке', 'fade': 'Фейд', 'buzz': 'Под машинку', 'crop': 'Кроп', 'swept': 'Зачёс назад', 'bun': 'Пучок', 'afro': 'Афро'}
 HAIR_BASE = [0.22, 0.15, 0.1]          # medium brown: tint palette goes darker and warmer
 TINT_HAIR = [[1, 1, 1], [0.25, 0.25, 0.27], [0.55, 0.48, 0.45], [1.9, 1.7, 1.3], [1.6, 0.85, 0.55], [2.6, 2.6, 2.6]]
 SHELL = {"thick": 0.0025, "smooth": 6, "top_extra": 0.003, "front": 0.058, "back": -0.05, "ear": 0.032,
@@ -101,7 +111,6 @@ HAIR = {
 
 def base(body: dict, iid: str, name: str) -> dict:
     r = copy.deepcopy(body)
-    sfx = body["id"].rsplit(".", 1)[1]
     r.update(id=iid, name=f"{name} (fits {body['id']})", file_stem=iid.replace(".", "_"), lods=[0], showroom=False)
     r["engine"] = {**r["engine"], "suggested_id": iid}
     r.pop("preview", None)
@@ -112,7 +121,7 @@ def base(body: dict, iid: str, name: str) -> dict:
     p["hair_cards"] = {**p["hair_cards"], "passes": CARDS_OFF}
     p["texture_px"] = 1024
     p["head_texture_px"] = 1024
-    return r, p, sfx
+    return r, p
 
 
 def write(r):
@@ -121,14 +130,19 @@ def write(r):
     (d / "asset.json").write_text(json.dumps(r, indent=2, ensure_ascii=False) + "\n")
 
 
+def sfx_of(bid: str) -> str:
+    """body.man.a -> man_a, body.woman.b -> woman_b, body.man.old -> man_old."""
+    return "_".join(bid.split(".")[1:])
+
+
 def main():
     n = 0
     for bid in BODIES:
         body = json.loads((ROOT / "assets" / bid / "asset.json").read_text())
+        sfx = sfx_of(bid)
         for slot, table in (("top", TOPS), ("bottom", BOTTOMS), ("feet", FEET)):
             for style, (name, spec) in table.items():
-                sfx = bid.rsplit(".", 1)[1]
-                r, p, sfx = base(body, f"item.{slot}.{style}.man_{sfx}", name)
+                r, p = base(body, f"item.{slot}.{style}.{sfx}", name)
                 if slot == "top":
                     p["cloth_top"] = copy.deepcopy(spec)
                     src, tris, color = "cloth_top", None, spec["color"]
@@ -136,20 +150,37 @@ def main():
                     g = "bottom" if slot == "bottom" else "shoes"
                     p["outfit"] = {g: copy.deepcopy(spec)}
                     src, tris, color = f"shell:{g}", 2400 if slot == "bottom" else 1600, spec["color"]
-                p["item"] = {"slot": slot, "style": style, "label": LABEL_RU[style], "source": src, "tris": tris, "fits": [bid],
-                             "tint": {"default": color, "mode": "multiply",
-                                      "palette": TINT_LIGHT if max(color) > 0.5 else TINT_DARK}}
+                p["item"] = {"slot": slot, "style": style, "label": LABEL_RU[style], "source": src, "tris": tris,
+                             "fits": [bid], "tint": {"default": color, "mode": "multiply",
+                                                     "palette": TINT_LIGHT if max(color) > 0.5 else TINT_DARK}}
+                if style in ("shorts", "jean_shorts"):
+                    p["item"]["hide_drop_last"] = ["thigh_l", "thigh_r"]
                 write(r)
                 n += 1
+        for style, (name, spec) in SKIRTS.items():
+            r, p = base(body, f"item.bottom.{style}.{sfx}", name)
+            p["item"] = {"slot": "bottom", "style": style, "label": LABEL_RU[style], "source": "skirt",
+                         "skirt": copy.deepcopy(spec), "tris": None, "fits": [bid],
+                         "tint": {"default": spec["color"], "mode": "multiply", "palette": TINT_LIGHT}}
+            write(r)
+            n += 1
+        for style, (name, shoe, hs) in HEELS.items():
+            r, p = base(body, f"item.feet.{style}.{sfx}", name)
+            p["outfit"] = {"shoes": copy.deepcopy(shoe)}
+            p["item"] = {"slot": "feet", "style": style, "label": LABEL_RU[style], "source": "heels",
+                         "heels": copy.deepcopy(hs), "tris": 1600, "fits": [bid],
+                         "tint": {"default": shoe["color"], "mode": "multiply", "palette": TINT_LIGHT}}
+            write(r)
+            n += 1
         for style, (name, shell, passes, afro) in HAIR.items():
-            r, p, sfx = base(body, f"hair.{style}.man_{bid.rsplit('.', 1)[1]}", name)
+            r, p = base(body, f"hair.{style}.{sfx}", name)
             p["outfit"] = {"hair": copy.deepcopy(shell)}
             p["hair_color"] = HAIR_BASE
             p["hair_cards"] = {**p["hair_cards"], "passes": passes, "on_shell": True}
             if afro:
                 p["accessories"] = {"afro": afro}
-            p["item"] = {"slot": "hair", "style": style, "label": LABEL_RU[style], "source": "hair", "tris": None, "fits": [bid],
-                         "tint": {"default": HAIR_BASE, "mode": "multiply", "palette": TINT_HAIR}}
+            p["item"] = {"slot": "hair", "style": style, "label": LABEL_RU[style], "source": "hair", "tris": None,
+                         "fits": [bid], "tint": {"default": HAIR_BASE, "mode": "multiply", "palette": TINT_HAIR}}
             write(r)
             n += 1
     print("recipes:", n)

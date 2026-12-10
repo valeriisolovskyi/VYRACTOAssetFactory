@@ -64,7 +64,7 @@ for (const id of fs.readdirSync(path.join(ROOT, 'assets')).sort()) {
     continue;
   }
   const it = r.params.item;
-  const logical = id.replace(/\.man_[a-z]$/, '');
+  const logical = id.replace(/\.(man|woman)_[a-z0-9]+$/, "");
   if (!byLogical.has(logical)) {
     const e = { logical, slot: it.slot, style: it.style, name: it.label || r.name.replace(/ \(fits .*\)$/, ''), tint: it.tint, variants: {} };
     byLogical.set(logical, e);

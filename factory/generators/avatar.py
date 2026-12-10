@@ -1123,6 +1123,23 @@ def build(params: dict, tex: dict, lod: int, seed: int):
         src = it["source"]
         if src == "cloth_top":
             garments = [o for o in objs if o.name == f"{stem}_top"]
+        elif src == "skirt":                    # lofted around hips + legs, own fabric material
+            sk = it["skirt"]
+            V, F, UV, W = wardrobe.skirt(B, sk)
+            gobj = new_mesh_obj(f"{stem}_skirt", np.array(V) - off, F, UV)
+            gobj.data.materials.append(fabric_material(f"{stem}_skirt", knit_textures(tdir / "skirt", sk["color"], 512, seed), 1.0))
+            bind(gobj, rig, W)
+            garments = [gobj]
+        elif src == "heels":                    # shell pump (body region) + stiletto in the heel pose
+            hs = it["heels"]
+            pose = wardrobe.heel_pose(B, hs.get("angle_deg", 30))
+            garments = [wardrobe.extract_regions(obj, {"shoes", "shoes_lip"}, f"{stem}_feet")]
+            V, F, UV, W = wardrobe.stiletto(B, pose, hs)
+            hobj = new_mesh_obj(f"{stem}_heel", np.array(V) - off, F, UV)
+            hobj.data.materials.append(acc_material(f"{stem}_heel", {"kind": "plastic", "color": hs.get("heel_color", [0.08, 0.08, 0.09]), "rough": 0.3}))
+            bind(hobj, rig, W)
+            garments.append(hobj)
+            it = {**it, "pose": {"angle_deg": hs.get("angle_deg", 30), "lift": round(pose["lift"], 4)}}
         elif src == "hair":                     # shell (body region) + cards + hair accessories
             garments = [wardrobe.extract_regions(obj, {"hair", "hair_lip"}, f"{stem}_shell")] if outfit.get("hair") else []
             garments += [o for o in objs if o.name == f"{stem}_hair" or o.name.startswith(f"{stem}_acc_")]
@@ -1131,6 +1148,9 @@ def build(params: dict, tex: dict, lod: int, seed: int):
             garments = [wardrobe.extract_regions(obj, {g, g + "_lip"}, f"{stem}_{it['slot']}")]
         # hair hides nothing and carries no zones (clothing layers must never cut a ponytail)
         hide = {} if src == "hair" else wardrobe.coverage_hide(B, garments, off, it.get("hide_threshold", 0.85))
+        for bone in it.get("hide_drop_last", []):     # short hems: the band the hem ends in stays visible
+            if hide.get(bone):
+                hide[bone] = sorted(hide[bone])[:-1]
         for gobj in garments:
             if it.get("tris"):
                 decimate_plain(gobj, int(it["tris"]))
@@ -1144,6 +1164,8 @@ def build(params: dict, tex: dict, lod: int, seed: int):
                 wardrobe.add_zone_attribute(gobj, B, off)
             gobj["vyr_item"] = {"slot": it["slot"], "style": it.get("style"), "layer": layer, "hide": hide,
                                 "tint": it.get("tint"), "fits": it.get("fits")}
+            if it.get("pose"):
+                gobj["vyr_item"]["pose"] = it["pose"]
         if rig.animation_data:
             rig.animation_data.action = None
         return [rig] + garments, info

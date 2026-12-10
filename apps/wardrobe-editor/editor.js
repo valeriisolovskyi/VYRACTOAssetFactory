@@ -98,7 +98,9 @@ async function buildBody(bodyId) {
   const masks = [];
   const table = zoneTable(gltf.scene);
   body.traverse((o) => { if (o.isSkinnedMesh) { const mk = installMask(o, table); if (mk) masks.push(mk); } });
-  return { body, bones, masks, clips: gltf.animations, items: {} };
+  const av = { body, bones, masks, clips: gltf.animations, items: {} };
+  av.footRig = footRig(av);
+  return av;
 }
 
 async function equip(av, slot, itemUrl) {
@@ -139,6 +141,35 @@ function refreshMasks(av) {
     const outer = all.filter((o) => (o.meta.layer || 0) > (it.meta.layer || 0));
     const h = unionHide(outer);
     for (const mk of it.masks) applyMask(mk, h);
+  }
+}
+
+// ---- heels pose (vyr_item.pose = {angle_deg, lift}) ------------------------------------------
+// Feet rotate toes-down about their lateral axis, ball bones counter-rotate (toes flat), the body
+// lifts by `lift`. Axes are taken from the rest pose once per body, in each bone's local frame.
+function footRig(av) {
+  av.body.updateMatrixWorld(true);
+  const up = new THREE.Vector3(0, 1, 0), rig = [];
+  for (const s of ['l', 'r']) {
+    const foot = av.bones['foot_' + s], ball = av.bones['ball_' + s];
+    if (!foot || !ball) continue;
+    const pf = foot.getWorldPosition(new THREE.Vector3()), pb = ball.getWorldPosition(new THREE.Vector3());
+    const fwd = pb.clone().sub(pf); fwd.y = 0; fwd.normalize();
+    const lat = new THREE.Vector3().crossVectors(fwd, up).normalize();
+    const sign = fwd.clone().applyAxisAngle(lat, 0.3).y < 0 ? 1 : -1;   // + rotation must lower the toes
+    const local = (bone) => lat.clone().applyQuaternion(bone.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize();
+    rig.push({ foot, ball, af: local(foot), ab: local(ball), sign });
+  }
+  return rig;
+}
+function applyPose(av) {
+  const pose = Object.values(av.items).map((it) => it.meta.pose).find(Boolean);
+  av.body.position.y = pose ? pose.lift : 0;
+  if (!pose) return;
+  const a = THREE.MathUtils.degToRad(pose.angle_deg), q = new THREE.Quaternion();
+  for (const f of av.footRig) {
+    f.foot.quaternion.multiply(q.setFromAxisAngle(f.af, f.sign * a));
+    f.ball.quaternion.multiply(q.setFromAxisAngle(f.ab, -f.sign * a));
   }
 }
 
@@ -255,5 +286,10 @@ ui();
 resize();
 await rebuild();
 const clock = new THREE.Clock();
-renderer.setAnimationLoop(() => { const dt = clock.getDelta(); mixer?.update(dt); controls.update(); renderer.render(scene, camera); });
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta();
+  mixer?.update(dt);
+  if (avatar) applyPose(avatar);   // after the mixer: clips rewrite every bone each frame
+  controls.update(); renderer.render(scene, camera);
+});
 window.__wardrobe = { state, rebuild, ready: true, scene, camera, controls, renderer, select: async (patch) => { Object.assign(state, patch); await rebuild(); } };

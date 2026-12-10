@@ -220,7 +220,11 @@
             1.0
           ]
         ]
-      }
+      },
+      "hide_drop_last": [
+        "thigh_l",
+        "thigh_r"
+      ]
     }
   },
   "budget_class": "character",
