@@ -124,3 +124,117 @@ test('every recipe in assets/ is complete and uses a known budget class', async 
     assert.ok(r.license.spdx, `${id}: no licence`);
   }
 });
+
+// Regression for the PR #1 review finding: counts must come from the filtered message list.
+import { summarizeIssues, isKtx2Notice, glbImageInfo } from '../validate.mjs';
+
+const KTX2_IMG = { mimeType: 'image/ktx2', ktx2Bytes: true };
+const PNG_IMG = { mimeType: 'image/png', ktx2Bytes: false };
+const ktxMime = (i) => ({ code: 'VALUE_NOT_IN_LIST', message: "Invalid value 'image/ktx2'. Valid values are ('image/jpeg', 'image/png').", severity: 1, pointer: `/images/${i}/mimeType` });
+const unrecognized = (i, severity = 1) => ({ code: 'IMAGE_UNRECOGNIZED_FORMAT', message: 'Image format not recognized.', severity, pointer: `/images/${i}` });
+
+test('summarizeIssues drops the two KTX2 notices only for KTX2 images and recounts all severities', () => {
+  const images = [KTX2_IMG, PNG_IMG];
+  const raw = {
+    numErrors: 1, numWarnings: 4, numInfos: 1, numHints: 0,
+    messages: [
+      ktxMime(0), unrecognized(0),                           // KTX2 image: both dropped
+      unrecognized(1),                                       // PNG image: kept
+      { code: 'ACCESSOR_INDEX_OOB', message: 'Index out of bounds.', severity: 0, pointer: '/accessors/0' },
+      { code: 'MESH_PRIMITIVE_GENERATED_TANGENT_SPACE', message: 'tangents', severity: 1, pointer: '/meshes/0' },
+      { code: 'UNUSED_OBJECT', message: 'unused', severity: 2, pointer: '/images/0' },
+    ],
+  };
+  const s = summarizeIssues(raw, images);
+  assert.deepEqual([s.numErrors, s.numWarnings, s.numInfos, s.numHints], [1, 2, 1, 0]);
+  assert.deepEqual(s.messages.map((m) => `${m.code} ${m.pointer}`),
+    ['IMAGE_UNRECOGNIZED_FORMAT /images/1', 'ACCESSOR_INDEX_OOB /accessors/0', 'MESH_PRIMITIVE_GENERATED_TANGENT_SPACE /meshes/0', 'UNUSED_OBJECT /images/0']);
+  assert.equal(raw.messages.length, 6, 'input is not mutated');
+});
+
+test('IMAGE_UNRECOGNIZED_FORMAT is not filtered by its code alone', () => {
+  // no image context, a PNG, a ktx2 MIME type over non-KTX2 bytes, an out-of-range index
+  assert.equal(isKtx2Notice(unrecognized(0), []), false);
+  assert.equal(isKtx2Notice(unrecognized(0), [PNG_IMG]), false);
+  assert.equal(isKtx2Notice(unrecognized(0), [{ mimeType: 'image/ktx2', ktx2Bytes: false }]), false);
+  assert.equal(isKtx2Notice(unrecognized(3), [KTX2_IMG]), false);
+  assert.equal(isKtx2Notice(unrecognized(0), [KTX2_IMG]), true);
+});
+
+test('VALUE_NOT_IN_LIST is filtered only for the mimeType of a KTX2 image', () => {
+  assert.equal(isKtx2Notice(ktxMime(0), [KTX2_IMG]), true);
+  assert.equal(isKtx2Notice({ code: 'VALUE_NOT_IN_LIST', message: "Invalid value 'BLEND2'", severity: 0, pointer: '/materials/0/alphaMode' }, [KTX2_IMG]), false);
+  assert.equal(isKtx2Notice({ ...ktxMime(0), pointer: '/images/0' }, [KTX2_IMG]), false);
+  assert.equal(summarizeIssues({ messages: [{ code: 'VALUE_NOT_IN_LIST', message: "Invalid value 'BLEND2'", severity: 0, pointer: '/materials/0/alphaMode' }] }).numErrors, 1);
+});
+
+/** Rewrites the JSON chunk of a GLB (rebuilding chunk lengths and padding). */
+function rewriteGlbJson(buf, edit) {
+  const jsonLen = buf.readUInt32LE(12);
+  const json = edit(JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8')));
+  let text = Buffer.from(JSON.stringify(json), 'utf8');
+  const pad = (4 - (text.length % 4)) % 4;
+  text = Buffer.concat([text, Buffer.alloc(pad, 0x20)]);
+  const rest = buf.subarray(20 + jsonLen); // BIN chunk (header + data)
+  const header = Buffer.alloc(20);
+  header.writeUInt32LE(0x46546c67, 0); header.writeUInt32LE(2, 4);
+  header.writeUInt32LE(12 + 8 + text.length + rest.length, 8);
+  header.writeUInt32LE(text.length, 12); header.writeUInt32LE(0x4e4f534a, 16);
+  return Buffer.concat([header, text, rest]);
+}
+
+test('a real validator error fails the asset even when KTX2 notices are present', async () => {
+  const { root, id } = await fixture();
+  const glbPath = join(root, 'work', id, 'opt', 'prop_test_box_LOD0.glb');
+  // Point the scene at a node that does not exist: the validator reports an error
+  // (UNRESOLVED_REFERENCE) next to its KTX2 notices.
+  const bad = rewriteGlbJson(Buffer.from(await readFile(glbPath)), (j) => { j.scenes[0].nodes = [0, 7]; return j; });
+  await writeFile(glbPath, bad);
+  const r = await validateAsset(id, { root });
+  assert.equal(r.status, 'fail');
+  const v = r.checks.find((c) => c.check === 'gltf_validator.errors');
+  assert.equal(v.status, 'error');
+  assert.match(v.detail, /^1 errors?, /);
+  assert.match(v.detail, /UNRESOLVED_REFERENCE/);
+  assert.doesNotMatch(v.detail, /ktx2|IMAGE_UNRECOGNIZED_FORMAT/i);
+  await rm(root, { recursive: true });
+});
+
+test('glbImageInfo identifies KTX2 images by declared MIME type and file identifier', async () => {
+  const { root, id } = await fixture();
+  const info = glbImageInfo(await readFile(join(root, 'work', id, 'opt', 'prop_test_box_LOD0.glb')));
+  assert.deepEqual(info, [{ mimeType: 'image/ktx2', ktx2Bytes: true }]);
+  await rm(root, { recursive: true });
+});
+
+test('end to end: a real KTX2 asset reports 0 validator errors and 0 warnings and passes', async () => {
+  const { root, id } = await fixture();
+  const r = await validateAsset(id, { root });
+  const v = r.checks.find((c) => c.check === 'gltf_validator.errors');
+  assert.equal(v.status, 'pass');
+  assert.match(v.detail, /^0 errors, 0 warnings, \d+ infos/);
+  assert.equal(r.status, 'pass');
+  await rm(root, { recursive: true });
+});
+
+test('end to end: a non-KTX2 image the validator cannot recognise stays visible and counts', async () => {
+  const { root, id } = await fixture();
+  const glbPath = join(root, 'work', id, 'opt', 'prop_test_box_LOD0.glb');
+  // Relabel the image as PNG and overwrite its first bytes: it is now a corrupt PNG.
+  const buf = rewriteGlbJson(Buffer.from(await readFile(glbPath)), (j) => { j.images[0].mimeType = 'image/png'; return j; });
+  const jsonLen = buf.readUInt32LE(12);
+  const json = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8'));
+  const bv = json.bufferViews[json.images[0].bufferView];
+  buf.fill(0x00, 20 + jsonLen + 8 + (bv.byteOffset ?? 0), 20 + jsonLen + 8 + (bv.byteOffset ?? 0) + 16);
+  await writeFile(glbPath, buf);
+  const r = await validateAsset(id, { root });
+  const v = r.checks.find((c) => c.check === 'gltf_validator.errors');
+  const w = r.checks.find((c) => c.check === 'gltf_validator.warnings');
+  assert.ok(w, 'the unrecognised-image notice is reported');
+  assert.match(w.detail, /IMAGE_UNRECOGNIZED_FORMAT/);
+  assert.match(v.detail, /^\d+ errors, [1-9]\d* warnings/);
+  // ...and the runtime check fails the asset: the texture is not KTX2
+  assert.equal(r.status, 'fail');
+  assert.equal(r.checks.find((c) => c.check === 'textures.ktx2_pow2_max').status, 'error');
+  await rm(root, { recursive: true });
+});

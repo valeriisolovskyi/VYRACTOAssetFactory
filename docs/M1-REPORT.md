@@ -4,6 +4,15 @@ Everything below was produced by `factory/run.py` → `tools/optimize.mjs` → `
 `tools/package.mjs` → `tools/browser-check.mjs` from the recipes in `assets/`. All sources are procedural
 (this repository); no external assets, no paid services, no AI APIs (cost: 0).
 
+## Approval status
+
+- **Artistic review: pending.** No asset is visually approved. Every catalog entry carries
+  `art_review: { status: "pending" }`. Passing technical validation or the browser check does not mean
+  an asset meets the District 02 visual direction; that needs the Product Owner's review of the previews.
+- **Budgets are proposals.** `tools/budgets.json` takes its numbers from VYRACTO's
+  `ASSET_PRODUCTION_GUIDE.md` §3, which is a proposal [R]. They are not approved production targets
+  (CB-24 in VYRACTO).
+
 ## Assets (optimised runtime files)
 
 t = triangles, dc = primitives (draw calls per instance), sizes include embedded KTX2 textures.
