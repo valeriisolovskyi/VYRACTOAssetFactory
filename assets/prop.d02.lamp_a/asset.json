@@ -1,0 +1,38 @@
+{
+  "id": "prop.d02.lamp_a",
+  "name": "Bronze street lamp",
+  "category": "street_prop/lamp",
+  "district": "D02",
+  "version": "0.1.0",
+  "generator": "street",
+  "seed": 12,
+  "file_stem": "prop_d02_lamp_a",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "kind": "lamp",
+    "height_m": 5.2,
+    "arm_m": 0.9
+  },
+  "budget_class": "street_prop",
+  "pivot": "pole_base",
+  "front": "+Z",
+  "texture_max_px": 512,
+  "normal_max_px": 512,
+  "source": {
+    "type": "procedural",
+    "origin": "factory/generators/street.py (this repository)"
+  },
+  "license": {
+    "spdx": "LicenseRef-VYRACTO-Proprietary",
+    "attribution": null,
+    "third_party": []
+  },
+  "engine": {
+    "suggested_id": "prop.lamp",
+    "replaces": "prop.lamp (temporary placeholder)",
+    "notes": "Luminaire arm points to glTF +Z (towards the road when the prop faces it)."
+  }
+}

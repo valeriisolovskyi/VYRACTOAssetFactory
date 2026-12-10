@@ -1,0 +1,87 @@
+{
+  "_source": "VYRACTO docs/city/ASSET_PRODUCTION_GUIDE.md section 3 (proposal [R], not yet approved targets: CB-24). Size limits are the guide's texture budgets applied to the whole optimised file.",
+  "classes": {
+    "hero_building": {
+      "triangles": [
+        150000,
+        40000,
+        4000
+      ],
+      "max_bytes": 33554432,
+      "height_m": [
+        3,
+        120
+      ],
+      "footprint_m": [
+        3,
+        120
+      ]
+    },
+    "building": {
+      "triangles": [
+        25000,
+        6000,
+        600
+      ],
+      "max_bytes": 8388608,
+      "height_m": [
+        3,
+        80
+      ],
+      "footprint_m": [
+        3,
+        80
+      ]
+    },
+    "tree": {
+      "triangles": [
+        8000,
+        2000,
+        64
+      ],
+      "max_bytes": 2097152,
+      "height_m": [
+        2,
+        25
+      ],
+      "footprint_m": [
+        0.5,
+        20
+      ]
+    },
+    "street_prop": {
+      "triangles": [
+        1500,
+        400,
+        64
+      ],
+      "max_bytes": 1048576,
+      "height_m": [
+        0.2,
+        8
+      ],
+      "footprint_m": [
+        0.1,
+        6
+      ]
+    },
+    "street_section": {
+      "triangles": [
+        30000,
+        8000
+      ],
+      "max_bytes": 8388608,
+      "height_m": [
+        0.05,
+        2
+      ],
+      "footprint_m": [
+        5,
+        200
+      ]
+    }
+  },
+  "max_texture_px": 2048,
+  "pivot_tolerance_m": 0.05,
+  "lod_bbox_tolerance": 0.2
+}

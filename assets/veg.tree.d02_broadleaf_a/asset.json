@@ -1,0 +1,51 @@
+{
+  "id": "veg.tree.d02_broadleaf_a",
+  "name": "Mediterranean broadleaf street tree A",
+  "category": "tree/broadleaf",
+  "district": "D02",
+  "version": "0.1.0",
+  "generator": "tree",
+  "seed": 3,
+  "file_stem": "veg_tree_d02_broadleaf_a",
+  "lods": [
+    0,
+    1,
+    2
+  ],
+  "params": {
+    "crown_center": [
+      0.0,
+      0.0,
+      5.2
+    ],
+    "crown_radii": [
+      3.1,
+      3.1,
+      2.5
+    ],
+    "trunk_m": 2.6,
+    "trunk_radius_m": 0.16,
+    "lod0_cards": 650,
+    "lod1_cards": 200,
+    "card_m": 0.95
+  },
+  "budget_class": "tree",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "source": {
+    "type": "procedural",
+    "origin": "factory/generators/tree.py (this repository)"
+  },
+  "license": {
+    "spdx": "LicenseRef-VYRACTO-Proprietary",
+    "attribution": null,
+    "third_party": []
+  },
+  "engine": {
+    "suggested_id": "prop.tree",
+    "replaces": "prop.tree (temporary placeholder in apps/city/tools/build-assets.mjs)",
+    "notes": "Engine draws props instanced per sub-mesh and has no LOD switching yet: LOD0 is the drop-in file."
+  },
+  "texture_max_px": 1024,
+  "normal_max_px": 512
+}
