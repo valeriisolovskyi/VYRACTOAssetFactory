@@ -61,8 +61,11 @@ type ZoneTable = Array<[string, number]>;
 
 interface PartMesh {
   mesh: Mesh;
-  /** Garment colour = material colour (factory 'multiply' tint): default colour, linear. */
-  multiply: { mats: MeshStandardMaterial[]; base: [number, number, number] } | null;
+  /**
+   * Factory 'multiply' tint (WARDROBE.md): final = authored material colour x multiplier, where the
+   * multiplier for a chosen colour is chosen / tint.default (default = the item's authored colour).
+   */
+  multiply: { mats: MeshStandardMaterial[]; base: [number, number, number]; orig: Color[] } | null;
   zones: ZoneTable | null;
   uniforms: AvatarUniforms[];
   /** Slot this mesh answers to when clicked ('body' parts are resolved per hit vertex). */
@@ -175,8 +178,7 @@ export class Avatar {
       });
       const name = `${m.name} ${mats.map((x) => x.name).join(' ')}`;
       const std = mats.filter((x): x is MeshStandardMaterial => (x as MeshStandardMaterial).isMeshStandardMaterial);
-      const multiply = tintMode === 'multiply' && tint ? { mats: std, base: tint } : null;
-      if (multiply) for (const x of std) x.color.setRGB(...tint!);
+      const multiply = tintMode === 'multiply' && tint ? { mats: std, base: tint, orig: std.map((x) => x.color.clone()) } : null;
       parts.push({ mesh: m, multiply, zones: hasZones ? zones : null, uniforms, slot, isHair: slot === 'hair' || isHairName(name) });
     });
     return parts;
@@ -380,10 +382,19 @@ export class Avatar {
   setColor(slot: Slot, hex: string | null): void {
     for (const p of this.partsOf(slot)) {
       if (p.multiply) {
-        for (const m of p.multiply.mats) {
-          if (hex) m.color.set(hex);
-          else m.color.setRGB(...p.multiply.base);
-        }
+        const { mats, base, orig } = p.multiply;
+        const want = hex ? new Color(hex) : null;
+        mats.forEach((m, k) => {
+          m.color.copy(orig[k]!);
+          if (want)
+            m.color.multiply(
+              new Color(
+                Math.min(want.r / Math.max(base[0], 0.01), 8),
+                Math.min(want.g / Math.max(base[1], 0.01), 8),
+                Math.min(want.b / Math.max(base[2], 0.01), 8),
+              ),
+            );
+        });
         continue;
       }
       for (const u of p.uniforms) {

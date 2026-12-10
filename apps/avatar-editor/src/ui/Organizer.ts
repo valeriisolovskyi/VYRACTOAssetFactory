@@ -2,6 +2,7 @@
 // colour and size. It only edits the config through callbacks; the app applies it to the avatar.
 import { Color } from 'three';
 import {
+  ACCESSORY_SLOTS,
   OPTIONAL_SLOTS,
   PALETTES,
   SIZES,
@@ -94,7 +95,7 @@ export class Organizer {
     sw.append(orig);
     const item = choice ? opts.find((o) => o.logical === choice.item) : undefined;
     const factory = (item?.palette ?? []).slice(1).map((c) => '#' + new Color().setRGB(c[0], c[1], c[2]).getHexString());
-    const all = [...factory, ...PALETTES[slot === 'hair' ? 'hair' : 'cloth'].filter((h) => !factory.includes(h))];
+    const all = [...factory, ...PALETTES[slot === 'hair' || slot === 'beard' || slot === 'brows' ? 'hair' : 'cloth'].filter((h) => !factory.includes(h))];
     for (const hex of all) {
       const b = el('button', 'org-swatch');
       b.style.background = hex;
@@ -115,7 +116,7 @@ export class Organizer {
     colSec.toggleAttribute('data-disabled', disabled);
 
     // Size (garments only)
-    if (slot !== 'hair') {
+    if (slot !== 'hair' && !ACCESSORY_SLOTS.has(slot)) {
       const sizeSec = this.section('Размер');
       const row = el('div', 'org-sizes');
       for (const s of SIZES) {

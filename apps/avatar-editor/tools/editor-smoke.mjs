@@ -52,8 +52,10 @@ const stats = await page.evaluate(() => window.__editor.stats());
 check('avatar assembled', stats.items.length >= 2, `${stats.items.join(', ')}; ${stats.tris} tris, ${stats.meshes} meshes`);
 
 // Click every slot's on-screen centre, expect the organizer for that slot.
+const worn0 = Object.keys((await page.evaluate(() => window.__editor.config())).outfit);
 const slots = await page.$$eval('.org-tab[data-slot]', (b) => b.map((x) => x.dataset.slot).filter((x) => x !== 'skin'));
-for (const slot of slots) {
+const clickSlots = slots.filter((s) => worn0.includes(s));
+for (const slot of clickSlots) {
   await page.evaluate(() => window.__editor.open(null));
   await page.waitForTimeout(600);
   const pt = await page.evaluate((s) => window.__editor.project(s), slot);
@@ -209,7 +211,7 @@ if (bodies.includes('body.woman.a')) {
     }
   }
   const cfgW = await page.evaluate(() => window.__editor.config());
-  check('woman body + skirt + heels', cfgW.body === 'body.woman.a' && cfgW.outfit.feet?.item === 'item.feet.heels', `${cfgW.outfit.bottom?.item} ${cfgW.outfit.feet?.item}`);
+  check('woman body + skirt + heels', cfgW.body.startsWith('body.woman.a') && cfgW.outfit.feet?.item === 'item.feet.heels', `${cfgW.outfit.bottom?.item} ${cfgW.outfit.feet?.item}`);
   await page.evaluate(() => window.__editor.open(null));
   await page.waitForTimeout(1000);
   await page.screenshot({ path: join(outDir, '41_woman_skirt_heels.png') });
@@ -217,6 +219,41 @@ if (bodies.includes('body.woman.a')) {
   await page.waitForTimeout(1000);
   await page.screenshot({ path: join(outDir, '42_heels_close.png') });
 }
+
+// Accessories + face items: wear the first option of each, then a full build switch (figure bodies)
+await page.selectOption('#body', bodies[0]);
+await page.evaluate(() => window.__editor.idle());
+const accSlots = (await page.$$eval('.org-tab[data-slot]', (b) => b.map((x) => x.dataset.slot))).filter((s) => ['head', 'eyes', 'ears', 'neck', 'wrist', 'bag', 'beard', 'brows'].includes(s));
+for (const s of accSlots) {
+  await page.evaluate((x) => window.__editor.open(x), s);
+  await page.waitForTimeout(250);
+  const first = await page.$('.org-opt[data-item]');
+  if (first) await first.click();
+  await page.evaluate(() => window.__editor.idle());
+}
+const accCfg = await page.evaluate(() => window.__editor.config().outfit);
+check('accessories worn', accSlots.length > 0 && accSlots.every((s) => accCfg[s]), accSlots.join(','));
+await page.evaluate(() => window.__editor.open('eyes'));
+await page.waitForTimeout(900);
+await page.screenshot({ path: join(outDir, '43_accessories_head.png') });
+await page.evaluate(() => window.__editor.open(null));
+await page.$eval('#build', (e) => { e.value = '1'; e.dispatchEvent(new Event('input')); });
+await page.waitForTimeout(300);
+await page.evaluate(() => window.__editor.idle());
+const heavyBody = await page.evaluate(() => window.__editor.config().body);
+await page.waitForTimeout(900);
+await page.screenshot({ path: join(outDir, '44_heavy_figure.png') });
+await page.$eval('#build', (e) => { e.value = '-1'; e.dispatchEvent(new Event('input')); });
+await page.waitForTimeout(300);
+await page.evaluate(() => window.__editor.idle());
+await page.waitForTimeout(900);
+await page.screenshot({ path: join(outDir, '44_slim_figure.png') });
+const slimBody = await page.evaluate(() => window.__editor.config().body);
+check('figure bodies', /slim/.test(slimBody) && /heavy/.test(heavyBody), `${heavyBody} / ${slimBody}`);
+const st = await page.evaluate(() => window.__editor.stats());
+console.log(`kit: ${st.tris} tris, ${st.meshes} meshes`);
+await page.$eval('#build', (e) => { e.value = '0'; e.dispatchEvent(new Event('input')); });
+await page.evaluate(() => window.__editor.idle());
 
 // Random looks
 for (let i = 0; i < 3; i++) {
