@@ -44,6 +44,8 @@ interface ItemMeta {
   layer: number;
   hide: Record<string, number[]>;
   hideHair?: boolean;
+  /** Zones covered >= 97 %: used when this item masks lower-layer items (falls back to hide). */
+  hideItems?: Record<string, number[]>;
   /** Heels: foot pitch (toes down) and body lift, applied after the mixer each frame. */
   pose?: { angle_deg: number; lift: number };
 }
@@ -348,6 +350,9 @@ export class Avatar {
           hide: v.hide ?? meta.hide,
           ...(pose ? { pose } : {}),
           ...((v as { hide_hair?: unknown }).hide_hair === true ? { hideHair: true } : {}),
+          ...(v as { hide_items?: unknown }).hide_items && typeof (v as { hide_items?: unknown }).hide_items === 'object'
+            ? { hideItems: (v as { hide_items: Record<string, number[]> }).hide_items }
+            : {},
         };
       }
     });
@@ -457,7 +462,7 @@ export class Avatar {
     };
     apply(this.body.parts.filter((p) => !p.isHair), hiddenZoneKeys(all.map((i) => i.meta.hide)));
     for (const it of all)
-      apply(it.parts, hiddenZoneKeys(all.filter((o) => o.meta.layer > it.meta.layer && o.meta.slot !== 'hair').map((o) => o.meta.hide)));
+      apply(it.parts, hiddenZoneKeys(all.filter((o) => o.meta.layer > it.meta.layer && o.meta.slot !== 'hair').map((o) => o.meta.hideItems ?? o.meta.hide)));
   }
 
   /** Meshes for raycasting. */
