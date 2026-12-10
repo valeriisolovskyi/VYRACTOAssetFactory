@@ -1,0 +1,82 @@
+diff --git a/apps/model-showroom/src/catalog/parse.ts b/apps/model-showroom/src/catalog/parse.ts
+index 1406296..b6a6ac7 100644
+--- a/apps/model-showroom/src/catalog/parse.ts
++++ b/apps/model-showroom/src/catalog/parse.ts
+@@ -85,6 +85,9 @@ export function checkPackagePath(path: unknown, extensions: readonly string[]):
+   // A segment that still holds an escape after decoding (%252e -> %2e) would turn into a
+   // separator or dot segment for any server that decodes twice; package files never need one.
+   if (segments.some((seg) => /%[0-9a-f]{2}/i.test(seg!))) return `nested percent-encoding not allowed: ${path}`;
++  // URL parsing drops tabs/newlines and trims edge spaces/control characters ("..<TAB>" becomes "..").
++  if (/[\x00-\x1f\x7f]/.test(path) || segments.some((seg) => /[\x00-\x1f\x7f]/.test(seg!) || seg !== seg!.trim()))
++    return `control character or edge whitespace not allowed: ${path}`;
+   const lower = path.toLowerCase().split('?')[0] ?? '';
+   if (!extensions.some((e) => lower.endsWith(e))) return `expected ${extensions.join(' / ')} file: ${path}`;
+   return null;
+diff --git a/apps/model-showroom/tools/build-demo.mjs b/apps/model-showroom/tools/build-demo.mjs
+index dc610fe..d50ebe1 100644
+--- a/apps/model-showroom/tools/build-demo.mjs
++++ b/apps/model-showroom/tools/build-demo.mjs
+@@ -290,6 +290,17 @@ function parseArgs(argv) {
+   return out;
+ }
+ 
++/** Every symlink below `dir` (fs.cp would copy them verbatim, pointing outside the demo). */
++export function findSymlinks(dir) {
++  const found = [];
++  for (const e of readdirSync(dir, { withFileTypes: true })) {
++    const p = join(dir, e.name);
++    if (e.isSymbolicLink()) found.push(p);
++    else if (e.isDirectory()) found.push(...findSymlinks(p));
++  }
++  return found;
++}
++
+ async function exists(p) {
+   try { await stat(p); return true; } catch { return false; }
+ }
+@@ -301,6 +312,10 @@ async function main() {
+   const runtime = canonicalPath(resolve(cwd, args.runtime ?? join(REPO, 'dist', 'runtime')));
+   const recipes = canonicalPath(resolve(cwd, args.recipes ?? REPO));
+   if (!(await exists(join(runtime, 'catalog.json')))) throw new Error(`no catalog.json in ${runtime}`);
++  const links = findSymlinks(runtime);
++  if (links.length) throw new Error(`runtime package contains symlinks, refusing to copy them into a demo: ${links.join(', ')}`);
++  const packagedIds = new Set((JSON.parse(await readFile(join(runtime, 'catalog.json'), 'utf8')).assets ?? []).map((a) => a?.id));
++  for (const { id } of args.extras) if (packagedIds.has(id)) throw new Error(`--extra ${id} would replace the packaged (validated) catalog entry with the same id`);
+ 
+   // Read every extra GLB and its external files first: a missing or unsafe dependency stops the
+   // run before anything is built, deleted or written.
+diff --git a/apps/model-showroom/tools/runtime-plugin.ts b/apps/model-showroom/tools/runtime-plugin.ts
+index 590e036..e74a954 100644
+--- a/apps/model-showroom/tools/runtime-plugin.ts
++++ b/apps/model-showroom/tools/runtime-plugin.ts
+@@ -10,7 +10,7 @@
+ // SHOWROOM_BUNDLE_RUNTIME=1, so a production build does not freeze a snapshot of the catalog
+ // unless asked to.
+ import { createReadStream } from 'node:fs';
+-import { cp, stat } from 'node:fs/promises';
++import { cp, realpath, stat } from 'node:fs/promises';
+ import { extname, isAbsolute, join, normalize, resolve, sep } from 'node:path';
+ import type { IncomingMessage, ServerResponse } from 'node:http';
+ import type { Plugin } from 'vite';
+@@ -63,12 +63,19 @@ function serveDir(prefix: string, dir: () => string) {
+       return;
+     }
+     try {
+-      const s = await stat(file);
++      // resolveInside is lexical only: a symlink inside the package may still point outside it.
++      const [realFile, realRoot] = await Promise.all([realpath(file), realpath(dir())]);
++      if (realFile !== realRoot && !realFile.startsWith(realRoot.endsWith(sep) ? realRoot : realRoot + sep)) {
++        res.statusCode = 403;
++        res.end('Path leaves the package');
++        return;
++      }
++      const s = await stat(realFile);
+       if (!s.isFile()) throw new Error('not a file');
+       res.setHeader('Content-Type', TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream');
+       res.setHeader('Content-Length', String(s.size));
+       res.setHeader('Cache-Control', 'no-cache');
+-      createReadStream(file).pipe(res);
++      createReadStream(realFile).pipe(res);
+     } catch {
+       res.statusCode = 404;
+       res.setHeader('Content-Type', 'text/plain');
