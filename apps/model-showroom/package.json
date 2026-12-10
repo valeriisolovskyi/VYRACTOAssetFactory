@@ -12,7 +12,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run && node --test tools/build-demo.test.mjs",
+    "demo": "node tools/build-demo.mjs"
   },
   "dependencies": {
     "three": "0.187.0"
