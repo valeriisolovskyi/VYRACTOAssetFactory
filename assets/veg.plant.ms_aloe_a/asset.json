@@ -1,0 +1,80 @@
+{
+  "id": "veg.plant.ms_aloe_a",
+  "name": "Aloe vera (Megascans)",
+  "category": "vegetation/plant",
+  "district": "D02",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "veg_plant_ms_aloe_a",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "kind": "model",
+    "source_dir": "aloe_vera_ve4tbbrha",
+    "model_glob": "standard/*_nonUE.gltf",
+    "material": "source",
+    "select": {
+      "0": "_VarB_LOD2$",
+      "1": "_VarB_LOD2$"
+    },
+    "decimate": {
+      "1": 0.4
+    }
+  },
+  "budget_class": "plant",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/a671b417-5ff6-4029-a7a2-edf5b1e19184",
+    "title": "Aloe vera",
+    "local_dir": "third_party/fab/aloe_vera_ve4tbbrha",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "a671b417-5ff6-4029-a7a2-edf5b1e19184",
+        "name": "Aloe vera",
+        "url": "https://www.fab.com/listings/a671b417-5ff6-4029-a7a2-edf5b1e19184",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": ""
+  },
+  "description": "Aloe vera clump for gravel beds and planters.",
+  "preview": {
+    "shots": [
+      {
+        "name": "hero",
+        "loc": [
+          1.2100000000000002,
+          -2.64,
+          0.8250000000000001
+        ],
+        "target": [
+          0,
+          0,
+          0.49500000000000005
+        ],
+        "lens": 40
+      }
+    ]
+  },
+  "tags": {
+    "biome": "coastal_subtropical"
+  }
+}
