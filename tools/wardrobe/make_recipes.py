@@ -65,9 +65,9 @@ BOTTOMS = {
                                     "color": [0.32, 0.32, 0.34]}),
 }
 SKIRTS = {
-    "skirt_mini": ("Mini skirt", {"rise": 0.06, "length": 0.3, "ease": 0.012, "flare": 0.3, "color": WHITE}),
-    "skirt_pencil": ("Pencil skirt", {"rise": 0.08, "length": 0.52, "ease": 0.022, "flare": 0.2, "color": WHITE}),
-    "skirt_midi": ("Midi skirt, A-line", {"rise": 0.08, "length": 0.72, "ease": 0.015, "flare": 0.35, "color": WHITE}),
+    "skirt_mini": ("Mini skirt", {"rise": 0.06, "length_k": 0.6, "ease": 0.012, "flare": 0.3, "color": WHITE}),
+    "skirt_pencil": ("Pencil skirt", {"rise": 0.08, "length_k": 1.0, "ease": 0.022, "flare": 0.2, "color": WHITE}),
+    "skirt_midi": ("Midi skirt, A-line", {"rise": 0.08, "length_k": 1.45, "ease": 0.015, "flare": 0.25, "color": WHITE}),
 }
 HEELS = {
     "heels": ("Heels, pumps", {"model": "shell", "collar": 0.97, "thick": 0.004, "smooth": 25, "sole": 0.008,

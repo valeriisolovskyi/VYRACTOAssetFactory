@@ -164,9 +164,9 @@
       "source": "skirt",
       "skirt": {
         "rise": 0.08,
-        "length": 0.72,
+        "length_k": 1.45,
         "ease": 0.015,
-        "flare": 0.35,
+        "flare": 0.25,
         "color": [
           0.86,
           0.86,

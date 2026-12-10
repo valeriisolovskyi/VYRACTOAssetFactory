@@ -162,7 +162,7 @@
       "source": "skirt",
       "skirt": {
         "rise": 0.08,
-        "length": 0.52,
+        "length_k": 1.0,
         "ease": 0.022,
         "flare": 0.2,
         "color": [

@@ -1173,6 +1173,8 @@ def build(params: dict, tex: dict, lod: int, seed: int):
             garments = [wardrobe.extract_regions(obj, {g, g + "_lip"}, f"{stem}_{it['slot']}")]
         # hair hides nothing and carries no zones (clothing layers must never cut a ponytail)
         hide = {} if src in ("hair", "acc", "beard", "brows") else wardrobe.coverage_hide(B, garments, off, it.get("hide_threshold", 0.85))
+        # inner layers are hidden only where this item covers them completely (no gaps at hems)
+        hide_items = {} if src in ("hair", "acc", "beard", "brows") else wardrobe.coverage_hide(B, garments, off, 0.97)
         for bone in it.get("hide_drop_last", []):     # short hems: the band the hem ends in stays visible
             if hide.get(bone):
                 hide[bone] = sorted(hide[bone])[:-1]
@@ -1188,6 +1190,7 @@ def build(params: dict, tex: dict, lod: int, seed: int):
             if src not in ("hair", "acc", "beard", "brows"):
                 wardrobe.add_zone_attribute(gobj, B, off)
             gobj["vyr_item"] = {"slot": it["slot"], "style": it.get("style"), "layer": layer, "hide": hide,
+                                "hide_items": hide_items,
                                 "tint": it.get("tint"), "fits": it.get("fits")}
             if it.get("pose"):
                 gobj["vyr_item"]["pose"] = it["pose"]

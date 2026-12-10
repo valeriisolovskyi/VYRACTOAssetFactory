@@ -165,7 +165,11 @@ def skirt(B, spec: dict):
     hip_l, hip_r = B.bones["thigh_l"]["head"], B.bones["thigh_r"]["head"]
     c = (hip_l + hip_r) / 2
     z_top = c[2] + spec.get("rise", 0.07)
-    length = spec.get("length", 0.5)
+    knee_z = (B.bones["calf_l"]["head"][2] + B.bones["calf_r"]["head"][2]) / 2
+    if "length_k" in spec:                   # relative: 1 = waist to knee (fits short and tall bodies)
+        length = (z_top - knee_z) * spec["length_k"]
+    else:
+        length = spec.get("length", 0.5)
     nr, na = spec.get("rings", 16), spec.get("segments", 56)
     ease, flare = spec.get("ease", 0.012), spec.get("flare", 0.12)
     legw = B.w("pelvis", "spine_01", "thigh_l", "thigh_r", "calf_l", "calf_r")

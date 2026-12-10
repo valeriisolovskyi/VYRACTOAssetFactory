@@ -80,9 +80,9 @@ function applyMask(mk, hide) {
   mk.mask.fill(0);
   mk.table.forEach(([bone, band], i) => { if (hide[bone]?.includes(band)) mk.mask[i] = 1; });
 }
-function unionHide(items) {
+function unionHide(items, useItems = false) {
   const h = {};
-  for (const it of items) for (const [b, bands] of Object.entries(it.meta.hide || {})) h[b] = [...new Set([...(h[b] || []), ...bands])];
+  for (const it of items) for (const [b, bands] of Object.entries((useItems && it.meta.hide_items) || it.meta.hide || {})) h[b] = [...new Set([...(h[b] || []), ...bands])];
   return h;
 }
 
@@ -140,7 +140,7 @@ function refreshMasks(av) {
   for (const mk of av.masks) applyMask(mk, bodyHide);
   for (const it of all) {
     const outer = all.filter((o) => (o.meta.layer || 0) > (it.meta.layer || 0));
-    const h = unionHide(outer);
+    const h = unionHide(outer, true);   // hide_items: zones the outer item covers completely
     for (const mk of it.masks) applyMask(mk, h);
   }
 }
