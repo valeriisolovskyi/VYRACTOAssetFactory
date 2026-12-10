@@ -19,7 +19,8 @@
 // Safety: --out is checked (checkOutDir) before Vite runs with --emptyOutDir. Relative paths are
 // resolved from the folder npm was started in. Extra GLBs that reference external files
 // (images[].uri / buffers[].uri) get those files copied beside them with the same relative path;
-// unsafe or missing references stop the run before anything is written.
+// unsafe or missing references stop the run before anything is written. A runtime package that
+// contains symlinks, or an --extra id that is already packaged, also stops the run up front.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, realpathSync, statSync } from 'node:fs';
@@ -290,6 +291,26 @@ function parseArgs(argv) {
   return out;
 }
 
+/**
+ * Every symlink below `dir` (not followed). fs.cp would copy them verbatim, so the demo would point
+ * at files outside the runtime package; the run refuses instead.
+ */
+export function findSymlinks(dir) {
+  const found = [];
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isSymbolicLink()) found.push(p);
+    else if (e.isDirectory()) found.push(...findSymlinks(p));
+  }
+  return found;
+}
+
+/** --extra ids that already name a packaged entry; an unvalidated GLB must not replace it. */
+export function extraIdCollisions(catalog, ids) {
+  const packaged = new Set((Array.isArray(catalog?.assets) ? catalog.assets : []).map((a) => a?.id));
+  return [...new Set(ids)].filter((id) => packaged.has(id));
+}
+
 async function exists(p) {
   try { await stat(p); return true; } catch { return false; }
 }
@@ -301,6 +322,10 @@ async function main() {
   const runtime = canonicalPath(resolve(cwd, args.runtime ?? join(REPO, 'dist', 'runtime')));
   const recipes = canonicalPath(resolve(cwd, args.recipes ?? REPO));
   if (!(await exists(join(runtime, 'catalog.json')))) throw new Error(`no catalog.json in ${runtime}`);
+  const links = findSymlinks(runtime);
+  if (links.length) throw new Error(`the runtime package contains symlinks, which would be copied into the demo pointing outside it: ${links.join(', ')}. Nothing was built or deleted.`);
+  const collisions = extraIdCollisions(JSON.parse(await readFile(join(runtime, 'catalog.json'), 'utf8')), args.extras.map((x) => x.id));
+  if (collisions.length) throw new Error(`--extra ${collisions.join(', ')} would replace the packaged (validated) catalog entry with an unvalidated GLB; use another id. Nothing was built or deleted.`);
 
   // Read every extra GLB and its external files first: a missing or unsafe dependency stops the
   // run before anything is built, deleted or written.

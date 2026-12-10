@@ -8,7 +8,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DEMO_MARKER, UnsafeOutputError, checkOutDir, dependencyRelPath, externalDependencies, extraEntry,
-  isInside, primitiveTriangles, readDependencies, trianglesForMode,
+  extraIdCollisions, findSymlinks, isInside, primitiveTriangles, readDependencies, trianglesForMode,
 } from './build-demo.mjs';
 
 /** Minimal GLB: one indexed primitive (12 indices), one KTX2 image of 256x128, two clips. */
@@ -359,5 +359,67 @@ test('CLI refuses --out . before building or deleting anything', () => {
     assert.equal(status(), statusBefore, 'git status of the app is unchanged');
   } finally {
     rmSync(rt, { recursive: true, force: true });
+  }
+});
+
+test('findSymlinks lists every link in the runtime package, also nested and dangling ones', (t) => {
+  const dir = tmpRoot();
+  try {
+    mkdirSync(join(dir, 'rt', 'assets', 'a'), { recursive: true });
+    writeFileSync(join(dir, 'rt', 'catalog.json'), '{"assets":[]}');
+    writeFileSync(join(dir, 'secret.txt'), 'secret');
+    assert.deepEqual(findSymlinks(join(dir, 'rt')), []);
+    try {
+      symlinkSync(join(dir, 'secret.txt'), join(dir, 'rt', 'leak.json'));
+      symlinkSync(dir, join(dir, 'rt', 'assets', 'a', 'up'), 'dir');
+      symlinkSync(join(dir, 'gone.txt'), join(dir, 'rt', 'assets', 'dangling.glb'));
+    } catch (e) {
+      if (e.code === 'EPERM') return t.skip('symlinks not permitted in this environment');
+      throw e;
+    }
+    assert.deepEqual(findSymlinks(join(dir, 'rt')).sort(), [
+      join(dir, 'rt', 'assets', 'a', 'up'), join(dir, 'rt', 'assets', 'dangling.glb'), join(dir, 'rt', 'leak.json'),
+    ].sort());
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('extraIdCollisions finds --extra ids that are already packaged', () => {
+  const catalog = { assets: [{ id: 'prop.d02.bench_a' }, { id: 'bld.a' }] };
+  assert.deepEqual(extraIdCollisions(catalog, ['npc.man.casual_a']), []);
+  assert.deepEqual(extraIdCollisions(catalog, ['prop.d02.bench_a', 'npc.man.casual_a', 'prop.d02.bench_a']), ['prop.d02.bench_a']);
+  assert.deepEqual(extraIdCollisions({}, ['bld.a']), []);
+});
+
+test('CLI refuses a symlinked runtime package and a colliding --extra id before writing anything', (t) => {
+  const app = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const dir = tmpRoot();
+  try {
+    const rt = join(dir, 'rt');
+    mkdirSync(rt);
+    writeFileSync(join(rt, 'catalog.json'), JSON.stringify({ assets: [{ id: 'prop.test_a' }] }));
+    writeFileSync(join(dir, 'npc.glb'), makeGlb());
+    const run = (...extra) => spawnSync(process.execPath, ['tools/build-demo.mjs', '--out', join(dir, 'out'), '--runtime', rt, ...extra], { cwd: app, encoding: 'utf8', env: { ...process.env, INIT_CWD: app } });
+
+    const collide = run('--extra', `prop.test_a=${join(dir, 'npc.glb')}`);
+    assert.equal(collide.status, 1);
+    assert.match(collide.stderr, /--extra prop\.test_a would replace the packaged \(validated\) catalog entry/);
+    assert.equal(existsSync(join(dir, 'out')), false);
+
+    writeFileSync(join(dir, 'secret.txt'), 'secret');
+    try {
+      symlinkSync(join(dir, 'secret.txt'), join(rt, 'leak.json'));
+    } catch (e) {
+      if (e.code === 'EPERM') return t.skip('symlinks not permitted in this environment');
+      throw e;
+    }
+    const linked = run();
+    assert.equal(linked.status, 1);
+    assert.match(linked.stderr, /contains symlinks/);
+    assert.match(linked.stderr, /leak\.json/);
+    assert.equal(existsSync(join(dir, 'out')), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
