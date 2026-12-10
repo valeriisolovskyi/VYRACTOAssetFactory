@@ -15,7 +15,8 @@ factory output showed:
 * Wardrobe v0 already builds clothing as separate skinned GLBs rebound to the body by bone name,
   with body-hide zones defined as `(bone, band)`.
 * Candidate face/body sources (MetaHuman, GNM, Rocketbox) use different skeletons
-  (UE5 MetaHuman with extra spine/twist/face joints, a 4-joint head, an 81-joint `Bip01` biped).
+  (UE5 MetaHuman with extra spine/twist/face joints, a 4-joint head, and Rocketbox's 80–81-joint
+  `Bip01` biped, verified on the 13 Rocketbox GLBs now in the laptop showroom).
 
 Two questions need a stable answer before Phase 1 work starts: how a user's avatar is stored, and
 which skeleton every avatar asset must conform to.

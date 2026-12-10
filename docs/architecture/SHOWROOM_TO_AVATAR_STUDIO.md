@@ -3,6 +3,9 @@
 Status: proposal for Product Owner review, 2026-12-10. Documentation and gap analysis only; no
 code, asset format or pipeline behaviour is changed by this document.
 
+Primary architecture: [AVATAR_STUDIO_ARCHITECTURE.md](AVATAR_STUDIO_ARCHITECTURE.md). This file is its
+evidence and gap analysis.
+
 Related: [ADR-0001 Avatar = configuration over catalog assets on one canonical skeleton](adr/ADR-0001-avatar-configuration-and-canonical-skeleton.md),
 [`docs/WARDROBE.md`](../WARDROBE.md) (wardrobe v0), [`docs/NPC.md`](../NPC.md),
 [`apps/model-showroom/README.md`](../../apps/model-showroom/README.md).
