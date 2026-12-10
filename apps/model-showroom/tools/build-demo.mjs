@@ -172,6 +172,10 @@ export function dependencyRelPath(uri) {
     // Still an escape after one decode (%252e -> %2e): a second decoder could turn it into a
     // separator or dot segment. A literal % not followed by two hex digits stays allowed.
     if (/%[0-9a-f]{2}/i.test(d)) throw new Error('nested percent-encoding is not allowed');
+    // Browsers drop tabs/newlines anywhere in a URL and trim leading/trailing spaces and control
+    // characters, so "..%09" would be copied as "..<TAB>" but requested as "..".
+    if (/[\x00-\x1f\x7f]/.test(d)) throw new Error('control characters (tab, newline, ...) are not allowed');
+    if (d !== d.trim()) throw new Error('leading or trailing whitespace in a path segment is not allowed');
     return d;
   });
   return segs.join('/');

@@ -156,6 +156,15 @@ test('rejects nested percent-encoding that a second decode would turn into trave
   }
 });
 
+test('rejects control characters and edge whitespace that a browser would strip from the URL', () => {
+  for (const bad of ['..\t/x.ktx2', '..%09/x.ktx2', 'tex/a\n.ktx2', 'tex/%0Aa.ktx2', 'tex/a%7F.ktx2', '%01.bin']) {
+    assert.throws(() => dependencyRelPath(bad), /control characters/, JSON.stringify(bad));
+  }
+  for (const bad of ['%20../x.ktx2', '..%20/x.ktx2', 'tex/ a.ktx2', 'tex/a.ktx2%20', 'tex/%C2%A0a.ktx2']) {
+    assert.throws(() => dependencyRelPath(bad), /whitespace/, JSON.stringify(bad));
+  }
+});
+
 test('accepts encoded spaces, Unicode and literal percent signs that do not form an escape', () => {
   assert.equal(dependencyRelPath('tex/leaf%20a.ktx2'), 'tex/leaf a.ktx2');
   assert.equal(dependencyRelPath('%C3%A1rbol/%E6%9C%A8.ktx2'), 'árbol/木.ktx2');
