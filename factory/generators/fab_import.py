@@ -17,8 +17,9 @@ Two kinds of recipe:
 
 Recipe params (asset.json "params"):
   kind, source_dir, model_glob ("*.gltf"), select {"<lod>": regex} or select_all regex,
-  decimate {"<lod>": ratio}, scale_to_height_m, rotate_z_deg, tile_m (surface), normal_flip_green,
-  alpha_clip (auto when an opacity map exists), double_sided.
+  decimate {"<lod>": ratio}, scale_to_height_m, rotate_x_deg, rotate_z_deg, tile_m (surface), normal_flip_green,
+  alpha_clip (auto when an opacity map exists), double_sided,
+  material ("rebuild" from loose maps | "source": keep the glTF's own materials).
 """
 from __future__ import annotations
 
@@ -194,6 +195,8 @@ def build_model(params: dict, lod: int, name: str, work: Path):
             bpy.data.objects.remove(o)
     empties = [o for o in bpy.data.objects if o.type != "MESH"]
     obj = _join(keep + empties, name)
+    if params.get("rotate_x_deg"):   # e.g. stand a flat Megascans surface plane up as a wall swatch
+        obj.data.transform(Matrix.Rotation(math.radians(params["rotate_x_deg"]), 4, "X"))
     if params.get("rotate_z_deg"):
         obj.data.transform(Matrix.Rotation(math.radians(params["rotate_z_deg"]), 4, "Z"))
     dims = _base_centre(obj)
@@ -207,6 +210,12 @@ def build_model(params: dict, lod: int, name: str, work: Path):
         mod.use_collapse_triangulate = True
         bpy.context.view_layer.objects.active = obj
         bpy.ops.object.modifier_apply(modifier=mod.name)
+    if params.get("material", "rebuild") == "source":
+        # keep the download's own glTF PBR materials (new Megascans glTF exports are clean:
+        # base(+opacity), packed ORM/ORT, normal, alphaMode MASK); only trim unused slots
+        used = {obj.data.materials[p.material_index].name for p in obj.data.polygons if obj.data.materials}
+        info = {"source_meshes": names, "selected": sel, "materials": sorted(used), "decimate": ratio}
+        return [obj], info
     # one rebuilt material for the whole asset (one draw call per instance)
     maps = find_maps(src)
     tx = prepare_textures(maps, work / "textures", name.rsplit("_LOD", 1)[0], params.get("texture_px", 2048), params.get("normal_flip_green", False))
