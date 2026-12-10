@@ -724,6 +724,7 @@ def fabric_material(name, tex: dict, tile: float, rough=0.85):
     nt.links.new(tn.outputs["Color"], nm.inputs["Color"])
     nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
     bsdf.inputs["Roughness"].default_value = rough
+    m.use_backface_culling = False      # glTF doubleSided: decimated cloth may flip a few faces
     return m
 
 
@@ -1113,10 +1114,42 @@ def build(params: dict, tex: dict, lod: int, seed: int):
         objs.append(t_obj)
         info["top_tris"] = sum(len(p.vertices) - 2 for p in t_obj.data.polygons)
 
+    role = params.get("role", "avatar")
+    if role == "item":
+        # wardrobe item: export only the garment (+ the rig it is skinned to); the body built
+        # around it is just the fitting form. Hide zones come from coverage of the base body.
+        from factory.generators import wardrobe
+        it = params["item"]
+        src = it["source"]
+        if src == "cloth_top":
+            garments = [o for o in objs if o.name == f"{stem}_top"]
+        else:
+            g = src.split(":", 1)[1]
+            garments = [wardrobe.extract_regions(obj, {g, g + "_lip"}, f"{stem}_{it['slot']}")]
+        hide = wardrobe.coverage_hide(B, garments, off, it.get("hide_threshold", 0.85))   # before decimation
+        for gobj in garments:
+            if it.get("tris"):
+                decimate_plain(gobj, int(it["tris"]))
+        layer = it.get("layer", wardrobe.SLOT_LAYER.get(it["slot"], 2))
+        info["item"] = {"slot": it["slot"], "layer": layer, "hide": hide,
+                        "tris": sum(tri_count(o) for o in garments)}
+        for gobj in garments:
+            # garments carry body zones too, so an outer layer can hide the parts of inner
+            # layers it covers (jeans waistband under a tee hem) with the same mask mechanism
+            wardrobe.add_zone_attribute(gobj, B, off)
+            gobj["vyr_item"] = {"slot": it["slot"], "layer": layer, "hide": hide,
+                                "tint": it.get("tint"), "fits": it.get("fits")}
+        if rig.animation_data:
+            rig.animation_data.action = None
+        return [rig] + garments, info
+
     if lod == 0 and budget.get("body"):          # after the garment: hidden faces do not count
         info["body_tris_before"] = tri_count(obj)
         budget_decimate(obj, B, A, budget["body"], budget.get("face_keep", 0.06))
         info["body_tris_after"] = tri_count(obj)
+    if role == "body":
+        from factory.generators import wardrobe
+        info["zones"] = wardrobe.add_zone_attribute(obj, B, off)
 
     if params.get("anim_source") == "ual":
         from factory import retarget

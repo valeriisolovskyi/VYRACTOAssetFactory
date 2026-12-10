@@ -344,7 +344,7 @@ def export_glb(objs, path: Path, animations: bool = False) -> None:
         export_yup=True, export_texcoords=True, export_normals=True, export_tangents=False,
         export_materials="EXPORT", export_image_format="AUTO", export_cameras=False,
         export_lights=False, export_animations=animations, export_extras=True,
-        export_vertex_color="ACTIVE", export_all_vertex_colors=False,
+        export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_attributes=True,
         **({"export_skins": True, "export_animation_mode": "ACTIONS", "export_force_sampling": True,
             "export_influence_nb": 4, "export_all_influences": False, "export_def_bones": False,
             "export_anim_single_armature": True, "export_reset_pose_bones": True} if animations else {}),
