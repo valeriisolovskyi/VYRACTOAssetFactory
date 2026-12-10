@@ -172,6 +172,7 @@
     "wardrobe": {
       "label": "Тело B"
     },
+    "ao_samples": 8,
     "item": {
       "slot": "feet",
       "style": "sneakers",

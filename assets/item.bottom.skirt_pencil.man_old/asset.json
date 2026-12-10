@@ -152,6 +152,7 @@
       "label": "Тело D (пожилой)"
     },
     "accessories": {},
+    "ao_samples": 8,
     "item": {
       "slot": "bottom",
       "style": "skirt_pencil",
@@ -160,8 +161,8 @@
       "skirt": {
         "rise": 0.08,
         "length": 0.52,
-        "ease": 0.016,
-        "flare": 0.1,
+        "ease": 0.022,
+        "flare": 0.2,
         "color": [
           0.86,
           0.86,

@@ -151,6 +151,7 @@
     "wardrobe": {
       "label": "Тело B"
     },
+    "ao_samples": 8,
     "item": {
       "slot": "bottom",
       "style": "skirt_mini",

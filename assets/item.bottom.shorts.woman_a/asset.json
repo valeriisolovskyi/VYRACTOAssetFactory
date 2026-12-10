@@ -59,8 +59,8 @@
     "outfit": {
       "bottom": {
         "kind": "chinos",
-        "length": 0.6,
-        "thick": 0.007,
+        "length": 0.62,
+        "thick": 0.01,
         "smooth": 14,
         "fit": {
           "thigh": [
@@ -178,12 +178,13 @@
     "wardrobe": {
       "label": "Тело E"
     },
+    "ao_samples": 8,
     "item": {
       "slot": "bottom",
       "style": "shorts",
       "label": "Шорты",
       "source": "shell:bottom",
-      "tris": 2400,
+      "tris": 3200,
       "fits": [
         "body.woman.a"
       ],

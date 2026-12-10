@@ -187,6 +187,7 @@
     "wardrobe": {
       "label": "Тело E"
     },
+    "ao_samples": 8,
     "item": {
       "slot": "hair",
       "style": "afro",

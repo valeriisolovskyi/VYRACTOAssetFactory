@@ -171,6 +171,7 @@
     "wardrobe": {
       "label": "Тело B"
     },
+    "ao_samples": 8,
     "item": {
       "slot": "hair",
       "style": "fade",

@@ -1140,6 +1140,31 @@ def build(params: dict, tex: dict, lod: int, seed: int):
             bind(hobj, rig, W)
             garments.append(hobj)
             it = {**it, "pose": {"angle_deg": hs.get("angle_deg", 30), "lift": round(pose["lift"], 4)}}
+        elif src == "slides":                   # sole slab + instep strap, body lifted by the sole
+            ss = it["slides"]
+            V, F, UV, W = wardrobe.slides(B, ss)
+            gobj = new_mesh_obj(f"{stem}_slides", np.array(V) - off, F, UV)
+            gobj.data.materials.append(acc_material(f"{stem}_slides", {"kind": "plastic", "color": ss.get("color", [0.1, 0.1, 0.1]), "rough": 0.55}))
+            bind(gobj, rig, W)
+            garments = [gobj]
+            it = {**it, "pose": {"angle_deg": 0, "lift": ss.get("sole", 0.016)}}
+        elif src == "acc":                      # accessories: built by accessories.BUILDERS from params.accessories
+            garments = [o for o in objs if o.name.startswith(f"{stem}_acc_")]
+        elif src == "beard":                    # facial hair cards on the strand atlas
+            V, F, UV, W, U = wardrobe.beard(B, it["beard"], rng)
+            gobj = new_mesh_obj(f"{stem}_beard", np.array(V) - off, F, UV)
+            gobj.data.materials.append(cmat)
+            bind(gobj, rig, W)
+            garments = [gobj]
+            if U is not None and U[1]:              # dense underlay, opacity faked by a darker/lighter tone
+                k = wardrobe.BEARD_STYLES[it["beard"]["style"]].get("underlay", 1.0)
+                col = [c * (0.75 + 0.25 * (1 - k)) for c in params["hair_color"]]
+                uobj = new_mesh_obj(f"{stem}_beard_base", np.array(U[0]) - off, U[1], [[(0.5, 0.5)] * len(f) for f in U[1]])
+                uobj.data.materials.append(acc_material(f"{stem}_beard_base", {"kind": "fabric", "color": col, "rough": 0.9}))
+                bind(uobj, rig, [{"head": 1.0}] * len(U[0]))
+                garments.append(uobj)
+        elif src == "brows":                    # card brows over the painted ones
+            garments = [o for o in objs if o.name == f"{stem}_brows"]
         elif src == "hair":                     # shell (body region) + cards + hair accessories
             garments = [wardrobe.extract_regions(obj, {"hair", "hair_lip"}, f"{stem}_shell")] if outfit.get("hair") else []
             garments += [o for o in objs if o.name == f"{stem}_hair" or o.name.startswith(f"{stem}_acc_")]
@@ -1147,7 +1172,7 @@ def build(params: dict, tex: dict, lod: int, seed: int):
             g = src.split(":", 1)[1]
             garments = [wardrobe.extract_regions(obj, {g, g + "_lip"}, f"{stem}_{it['slot']}")]
         # hair hides nothing and carries no zones (clothing layers must never cut a ponytail)
-        hide = {} if src == "hair" else wardrobe.coverage_hide(B, garments, off, it.get("hide_threshold", 0.85))
+        hide = {} if src in ("hair", "acc", "beard", "brows") else wardrobe.coverage_hide(B, garments, off, it.get("hide_threshold", 0.85))
         for bone in it.get("hide_drop_last", []):     # short hems: the band the hem ends in stays visible
             if hide.get(bone):
                 hide[bone] = sorted(hide[bone])[:-1]
@@ -1160,12 +1185,14 @@ def build(params: dict, tex: dict, lod: int, seed: int):
         for gobj in garments:
             # garments carry body zones too, so an outer layer can hide the parts of inner
             # layers it covers (jeans waistband under a tee hem) with the same mask mechanism
-            if src != "hair":
+            if src not in ("hair", "acc", "beard", "brows"):
                 wardrobe.add_zone_attribute(gobj, B, off)
             gobj["vyr_item"] = {"slot": it["slot"], "style": it.get("style"), "layer": layer, "hide": hide,
                                 "tint": it.get("tint"), "fits": it.get("fits")}
             if it.get("pose"):
                 gobj["vyr_item"]["pose"] = it["pose"]
+            if it.get("hide_hair"):
+                gobj["vyr_item"]["hide_hair"] = True
         if rig.animation_data:
             rig.animation_data.action = None
         return [rig] + garments, info

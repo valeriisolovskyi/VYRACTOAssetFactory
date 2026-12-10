@@ -18,7 +18,8 @@ from mathutils.bvhtree import BVHTree
 
 ZONE_BANDS = 6
 # draw/hide order: an item hides body zones AND the same zones on items of a lower layer
-SLOT_LAYER = {"hair": 0, "feet": 1, "bottom": 2, "top": 3, "outer": 4, "head": 5}
+SLOT_LAYER = {"hair": 0, "brows": 0, "beard": 0, "feet": 1, "bottom": 2, "top": 3, "outer": 4, "head": 5,
+              "eyes": 6, "ears": 6, "neck": 6, "wrist": 6, "bag": 7}
 # bones whose skin is folded into a parent zone (fingers -> hand, toes -> foot)
 FOLD = {"index": "hand", "middle": "hand", "ring": "hand", "pinky": "hand", "thumb": "hand", "ball": "foot"}
 
@@ -296,3 +297,150 @@ def stiletto(B, pose: dict, spec: dict):
         F.append([base + (len(rings) - 1) * seg + k for k in range(seg)][::-1])   # cap
         UV.append([(0.5, 0.5)] * seg)
     return V, F, UV, W
+
+
+def slides(B, spec: dict):
+    """Slides / sandals: a sole slab under each foot (outline = foot footprint, rounded) and a wide
+    strap over the instep. The sole is `sole` thick; the runtime lifts the body by the same amount
+    through vyr_item.pose {angle_deg: 0, lift}. Returns V, F, UV, W in rest (B) coordinates."""
+    floor = B.lm["floor"]
+    sole = spec.get("sole", 0.016)
+    V, F, UV, W = [], [], [], []
+    for s in ("l", "r"):
+        ank = np.asarray(B.bones[f"foot_{s}"]["head"], float)
+        ball = np.asarray(B.bones[f"ball_{s}"]["head"], float)
+        fwd = ball - ank
+        fwd[2] = 0
+        fwd /= np.linalg.norm(fwd)
+        lat = np.cross(fwd, [0, 0, 1.0])
+        fv = B.v[np.nonzero(B.w(f"foot_{s}", f"ball_{s}") > 0.4)[0]]
+        fv = fv[fv[:, 2] < floor + 0.06]
+        a = (fv - ank) @ fwd
+        u = (fv - ank) @ lat
+        # ---- sole outline: per slice along the foot, min/max lateral extent (+margin)
+        n = 14
+        s0, s1 = a.min() - 0.006, a.max() + 0.01
+        ring = []
+        for side in (1, -1):
+            for k in range(n + 1):
+                t = s0 + (s1 - s0) * (k / n if side == 1 else 1 - k / n)
+                m = np.abs(a - t) < (s1 - s0) / n
+                if m.any():
+                    w = (u[m].max() if side == 1 else u[m].min()) + side * 0.006
+                    w = w if np.isfinite(w) else 0.0
+                else:
+                    w = side * 0.02
+                ring.append(ank + fwd * t + lat * w)
+        ring = np.array(ring)
+        ring[:, 2] = 0
+        nr = len(ring)
+        base = len(V)
+        for z in (floor - sole, floor):          # rest pose: the sole sits under the floor, the pose lifts it
+            for p in ring:
+                V.append(np.array([p[0], p[1], z]))
+                W.append({f"foot_{s}": 0.7, f"ball_{s}": 0.3} if (p - ank) @ fwd > (ball - ank) @ fwd else {f"foot_{s}": 1.0})
+        for k in range(nr):
+            k1 = (k + 1) % nr
+            F.append([base + k, base + k1, base + nr + k1, base + nr + k])
+            UV.append([(0.1, 0.1)] * 4)
+        F.append([base + nr + k for k in range(nr)])
+        UV.append([(0.1, 0.1)] * nr)
+        F.append([base + k for k in range(nr)][::-1])
+        UV.append([(0.1, 0.1)] * nr)
+        # ---- strap: arch of the foot cross-section over the instep
+        fv2 = B.v[np.nonzero(B.w(f"foot_{s}", f"ball_{s}") > 0.4)[0]]
+        a2 = (fv2 - ank) @ fwd
+        L = s1 - s0
+        cols, rows = 16, 5
+        base = len(V)
+        for i in range(rows):
+            t = s0 + L * (spec.get("strap_from", 0.42) + (spec.get("strap_to", 0.62) - spec.get("strap_from", 0.42)) * i / (rows - 1))
+            m = np.abs(a2 - t) < 0.008
+            Q = fv2[m] if m.sum() > 8 else fv2[np.argsort(np.abs(a2 - t))[:20]]
+            cu = ((Q - ank) @ lat)
+            cz = Q[:, 2]
+            c_u, c_z = (cu.max() + cu.min()) / 2, floor
+            ang = np.arctan2(cz - c_z, cu - c_u)
+            rad = np.hypot(cz - c_z, cu - c_u)
+            for j in range(cols + 1):
+                th = np.pi * j / cols                              # 0 = outer side .. pi = inner side
+                sel = np.abs(ang - th) < np.pi / cols
+                r = (rad[sel].max() if sel.any() else rad.max()) + spec.get("strap_gap", 0.004)
+                p = ank + fwd * t + lat * (c_u + r * np.cos(th))
+                p[2] = c_z + max(r * np.sin(th), 0.0)
+                V.append(p)
+                W.append({f"foot_{s}": 1.0})
+        for i in range(rows - 1):
+            for j in range(cols):
+                a_, b_ = base + i * (cols + 1) + j, base + i * (cols + 1) + j + 1
+                F.append([a_, b_, b_ + cols + 1, a_ + cols + 1])
+                UV.append([(0.6, 0.6)] * 4)
+    return V, F, UV, W
+
+
+BEARD_STYLES = {   # region boxes relative to the eye centre (m): z below the eyes, |x| limit
+    "stubble": {"zone": "full", "len": (0.002, 0.004), "density": 0.6, "underlay": 0.55},
+    "short": {"zone": "full", "len": (0.006, 0.011), "density": 2.2, "underlay": 1.0},
+    "goatee": {"zone": "goatee", "len": (0.006, 0.012), "density": 1.2, "underlay": 1.0},
+    "mustache": {"zone": "mustache", "len": (0.005, 0.009), "density": 0.8, "underlay": 1.0},
+}
+
+
+def beard(B, spec: dict, rng):
+    """Facial hair as short cards rooted on the skin of the beard zone (cheeks, jaw, chin, upper
+    lip, under the jaw), pointing down along the face. Weights: head (no jaw bone in this rig).
+    Returns V, F, UV (strand atlas columns), W."""
+    st = {**BEARD_STYLES[spec.get("style", "short")], **spec}
+    c = (np.asarray(B.lm["eye_l"]) + np.asarray(B.lm["eye_r"])) / 2
+    v, nrm = B.v, B.normals
+    dz = v[:, 2] - c[2]
+    ax = np.abs(v[:, 0] - c[0])
+    front = v[:, 1] < c[1] + 0.045                 # -y is the front of the face
+    head = B.w("head", "neck_01") > 0.5
+    lips = (ax < 0.03) & (dz < -0.058) & (dz > -0.088) & (v[:, 1] < c[1] - 0.04)
+    zone = st["zone"]
+    if zone == "mustache":
+        m = (ax < 0.034) & (dz < -0.05) & (dz > -0.066)
+    elif zone == "goatee":
+        m = ((ax < 0.026) & (dz < -0.085) & (dz > -0.13)) | ((ax < 0.034) & (dz < -0.05) & (dz > -0.066))
+    else:
+        cheek_top = -0.045 - 0.02 * np.clip((ax - 0.03) / 0.04, 0, 1)
+        m = (dz < cheek_top) & (dz > -0.15) & (ax < 0.074)
+    m &= head & front & ~lips
+    idx = np.nonzero(m)[0]
+    if len(idx) == 0:
+        return [], [], [], [], None
+    # underlay: the skin faces of the zone, lifted 0.6 mm (reads as the dense part of the beard)
+    from factory import mh
+    bm = mh.basemesh()
+    mm = np.zeros(len(v), bool)
+    mm[idx] = True
+    uf = [bm.faces[f] for f in B.body_faces if all(mm[i] for i in bm.faces[f])]
+    used = sorted({i for f in uf for i in f})
+    remap = {i: k for k, i in enumerate(used)}
+    U = (v[used] + nrm[used] / (np.linalg.norm(nrm[used], axis=1, keepdims=True) + 1e-9) * 0.0006, [[remap[i] for i in f] for f in uf])
+    n_cards = int(st.get("cards", 900) * st["density"])
+    pick = rng.choice(idx, size=min(n_cards, len(idx) * 6), replace=True)
+    V, F, UV, W = [], [], [], []
+    down = np.array([0, 0, -1.0])
+    for i in pick:
+        n = nrm[i] / (np.linalg.norm(nrm[i]) + 1e-9)
+        # scatter the root on the vertex's neighbourhood
+        p = v[i] + rng.normal(0, 0.003, 3)
+        p = p - n * ((p - v[i]) @ n) + n * 0.0006
+        d = down - n * (down @ n) + rng.normal(0, 0.12, 3)    # along the skin, downwards
+        d /= np.linalg.norm(d) + 1e-9
+        d = d + n * 0.25                                     # slightly off the skin
+        d /= np.linalg.norm(d)
+        L = rng.uniform(*st["len"])
+        side = np.cross(d, n)
+        side /= np.linalg.norm(side) + 1e-9
+        w = st.get("width", 0.005)
+        b = len(V)
+        V += [p - side * w / 2, p + side * w / 2, p + d * L + side * w * 0.25, p + d * L - side * w * 0.25]
+        k = rng.integers(0, 16)
+        u0, u1 = k / 16, (k + 1) / 16
+        F.append([b, b + 1, b + 2, b + 3])
+        UV.append([(u0, 0.0), (u1, 0.0), (u1, 0.6), (u0, 0.6)])
+        W += [{"head": 1.0}] * 4
+    return V, F, UV, W, U

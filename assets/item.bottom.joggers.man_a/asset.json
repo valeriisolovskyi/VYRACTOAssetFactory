@@ -195,6 +195,7 @@
     "wardrobe": {
       "label": "Тело A"
     },
+    "ao_samples": 8,
     "item": {
       "slot": "bottom",
       "style": "joggers",

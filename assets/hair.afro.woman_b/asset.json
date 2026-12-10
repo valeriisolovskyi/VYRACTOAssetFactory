@@ -183,6 +183,7 @@
     "wardrobe": {
       "label": "Тело F"
     },
+    "ao_samples": 8,
     "item": {
       "slot": "hair",
       "style": "afro",

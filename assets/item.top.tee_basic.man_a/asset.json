@@ -157,6 +157,7 @@
     "wardrobe": {
       "label": "Тело A"
     },
+    "ao_samples": 8,
     "cloth_top": {
       "region": {
         "sleeve": 0.42,

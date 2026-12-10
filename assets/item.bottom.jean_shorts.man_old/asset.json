@@ -57,7 +57,7 @@
       "bottom": {
         "kind": "jeans",
         "length": 0.62,
-        "thick": 0.008,
+        "thick": 0.01,
         "smooth": 14,
         "fit": {
           "thigh": [
@@ -177,12 +177,13 @@
       "label": "Тело D (пожилой)"
     },
     "accessories": {},
+    "ao_samples": 8,
     "item": {
       "slot": "bottom",
       "style": "jean_shorts",
       "label": "Джинсовые шорты",
       "source": "shell:bottom",
-      "tris": 2400,
+      "tris": 3200,
       "fits": [
         "body.man.old"
       ],

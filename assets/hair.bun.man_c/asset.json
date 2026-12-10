@@ -179,6 +179,7 @@
     "wardrobe": {
       "label": "Тело C"
     },
+    "ao_samples": 8,
     "item": {
       "slot": "hair",
       "style": "bun",

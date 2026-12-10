@@ -64,7 +64,7 @@ for (const id of fs.readdirSync(path.join(ROOT, 'assets')).sort()) {
     continue;
   }
   const it = r.params.item;
-  const logical = id.replace(/\.(man|woman)_[a-z0-9]+$/, "");
+  const logical = id.replace(/\.(man|woman)_[a-z0-9_]+$/, "");
   if (!byLogical.has(logical)) {
     const e = { logical, slot: it.slot, style: it.style, name: it.label || r.name.replace(/ \(fits .*\)$/, ''), tint: it.tint, variants: {} };
     byLogical.set(logical, e);
@@ -72,10 +72,10 @@ for (const id of fs.readdirSync(path.join(ROOT, 'assets')).sort()) {
   }
   byLogical.get(logical).variants[it.fits[0]] = url;
 }
-const order = { hair: 0, top: 1, bottom: 2, feet: 3 };
+const order = { hair: 0, top: 1, bottom: 2, feet: 3, eyes: 4, head: 5, neck: 6, ears: 7, wrist: 8, bag: 9, beard: 10, brows: 11 };
 cat.items.sort((a, b) => order[a.slot] - order[b.slot]);
 // default outfit: first item of each slot that has a variant for the first body
-for (const slot of Object.keys(order)) {
+for (const slot of ['hair', 'top', 'bottom', 'feet']) {
   const pref = { hair: 'hair.fade', top: 'item.top.tee_basic', bottom: 'item.bottom.jeans', feet: 'item.feet.sneakers' }[slot];
   const it = cat.items.find((x) => x.logical === pref) || cat.items.find((x) => x.slot === slot);
   if (it) cat.defaults[slot] = it.logical;

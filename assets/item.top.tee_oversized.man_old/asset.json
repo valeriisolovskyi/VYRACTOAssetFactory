@@ -152,6 +152,7 @@
       "label": "Тело D (пожилой)"
     },
     "accessories": {},
+    "ao_samples": 8,
     "cloth_top": {
       "region": {
         "sleeve": 0.62,

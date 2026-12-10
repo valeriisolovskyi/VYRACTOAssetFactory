@@ -38,8 +38,10 @@ for (const look of looks) {
     await w.rebuild();
     const [az, dist] = lk.view || [0.35, 4.3];
     w.camera.position.set(Math.sin(az) * dist, 1.3, Math.cos(az) * dist);
-    w.camera.position.y = 1.2;
-    w.controls.target.set(0, 0.95, 0); w.controls.update();
+    w.camera.position.y = lk.camY ?? 1.2;
+    if (lk.targetY !== undefined) { w.controls.target.set(0, lk.targetY, 0); }
+    if (lk.targetY === undefined) w.controls.target.set(0, 0.95, 0);
+    w.controls.update();
   }, look);
   await page.waitForTimeout(1500);
   const st = await page.textContent('#status');

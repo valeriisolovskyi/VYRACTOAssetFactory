@@ -478,3 +478,79 @@ def curl_textures(out_dir, color, n=512, seed=5):
     Image.fromarray((rgb * 255).astype(np.uint8)).save(pb)
     Image.fromarray(((nrm * 0.5 + 0.5) * 255).astype(np.uint8)).save(pn)
     return {"base": pb, "normal": pn}
+
+
+# ------------------------------------------------------------------ watch / belt bag (wardrobe accessories)
+
+def _box(c, ex, ey, ez, R=None):
+    """Axis box (half extents) around c, optionally rotated by R (3x3). Returns verts, quads."""
+    s = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)], float) * [ex, ey, ez]
+    if R is not None:
+        s = s @ np.asarray(R).T
+    v = list(np.asarray(c) + s)
+    f = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]
+    return v, f
+
+
+def watch(B, skin, spec: dict) -> list[Part]:
+    """Band around the left wrist (found from the skin envelope around the forearm axis) + a round
+    case on the top of the wrist. Weighted to the forearm."""
+    side = spec.get("side", "l")
+    h = np.asarray(B.bones[f"hand_{side}"]["head"], float)
+    e = np.asarray(B.bones[f"lowerarm_{side}"]["head"], float)
+    ax = (h - e) / np.linalg.norm(h - e)
+    c0 = h - ax * spec.get("from_wrist", 0.03)
+    up = np.array([0, 0, 1.0]) - ax * ax[2]
+    up /= np.linalg.norm(up)
+    sd = np.cross(ax, up)
+    arm = B.v[np.nonzero(B.w(f"lowerarm_{side}", f"hand_{side}") > 0.3)[0]]
+    near = arm[np.abs((arm - c0) @ ax) < 0.008]
+    rel = near - c0
+    pts = []
+    for a in np.linspace(0, 2 * math.pi, 25)[:-1]:
+        d = up * math.cos(a) + sd * math.sin(a)
+        proj = rel @ d
+        r = (proj.max() if len(proj) else 0.025) + spec.get("gap", 0.003)
+        pts.append(c0 + d * r)
+    band = Part("watch_band", {"kind": "plastic", "color": spec.get("band_color", (0.08, 0.08, 0.09)), "rough": 0.6})
+    v, f = sweep_tube(pts, 0.0035, 6, closed=True, prof_scale=(1.0, 3.2), up_hint=tuple(ax))
+    band.add(v, f, weights={f"lowerarm_{side}": 1.0})
+    case = Part("watch_case", {"kind": "metal", "color": spec.get("case_color", (0.8, 0.8, 0.82)), "rough": 0.25})
+    top = pts[0] + up * 0.004
+    ring = [top + (sd * math.cos(a) + ax * math.sin(a)) * spec.get("case_r", 0.017) for a in np.linspace(0, 2 * math.pi, 21)[:-1]]
+    v, f = sweep_tube(ring, 0.003, 6, closed=True, up_hint=tuple(up))
+    case.add(v, f, weights={f"lowerarm_{side}": 1.0})
+    face = Part("watch_face", {"kind": "lens", "color": spec.get("face_color", (0.05, 0.06, 0.08)), "rough": 0.1})
+    face.add([top + up * 0.001] + [p + up * 0.001 for p in ring], [[0, i + 1, (i + 1) % len(ring) + 1] for i in range(len(ring))],
+             weights={f"lowerarm_{side}": 1.0})
+    return [band, case, face]
+
+
+def belt_bag(B, skin, spec: dict) -> list[Part]:
+    """Belt bag: a strap ring around the waist (skin envelope + ease) and a rounded pouch worn on
+    the front, slightly to one side. Weighted to pelvis / spine_01."""
+    hl, hr = np.asarray(B.bones["thigh_l"]["head"], float), np.asarray(B.bones["thigh_r"]["head"], float)
+    c = (hl + hr) / 2
+    z = c[2] + spec.get("height", 0.09)
+    torso = B.v[np.nonzero((B.w("pelvis", "spine_01", "spine_02") > 0.5) & (np.abs(B.v[:, 2] - z) < 0.012))[0]]
+    pts = []
+    for a in np.linspace(-math.pi, math.pi, 33)[:-1]:
+        d = np.array([math.cos(a), math.sin(a), 0.0])
+        proj = (torso - [c[0], c[1], z]) @ d
+        r = (proj.max() if len(proj) else 0.15) + spec.get("ease", 0.012)
+        pts.append(np.array([c[0], c[1], z]) + d * r)
+    W = {"pelvis": 0.6, "spine_01": 0.4}
+    strap = Part("bag_strap", {"kind": "fabric", "color": spec.get("strap_color", (0.1, 0.1, 0.1)), "rough": 0.8})
+    v, f = sweep_tube(pts, 0.002, 4, closed=True, prof_scale=(1.0, 6.0), up_hint=(0, 0, 1))
+    strap.add(v, f, weights=W)
+    front = min(pts, key=lambda p: p[1])                    # -y is the front
+    off = spec.get("offset_x", 0.05)
+    p = min(pts, key=lambda q: np.hypot(q[0] - (front[0] + off), q[1] - front[1]))
+    pouch = Part("bag", {"kind": "fabric", "color": spec.get("color", (0.86, 0.86, 0.84)), "rough": 0.7})
+    v, f = _box(p + np.array([0, -0.03, 0]), spec.get("w", 0.11), 0.028, spec.get("h", 0.05))
+    pouch.add(v, f, weights=W)
+    return [strap, pouch]
+
+
+BUILDERS["watch"] = watch
+BUILDERS["belt_bag"] = belt_bag

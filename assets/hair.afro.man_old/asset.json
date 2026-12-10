@@ -185,6 +185,7 @@
         "fade_rows": 8
       }
     },
+    "ao_samples": 8,
     "item": {
       "slot": "hair",
       "style": "afro",

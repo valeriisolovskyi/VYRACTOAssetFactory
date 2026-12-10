@@ -53,12 +53,12 @@ JEANS_FIT = {"thigh": [[0, 0.0], [1, 0.062]], "calf": [[0, 0.062], [1, 0.058]]}
 BOTTOMS = {
     "jeans": ("Jeans, straight", {"kind": "jeans", "length": 1.95, "thick": 0.008, "smooth": 14, "fit": JEANS_FIT,
                                   "color": [0.11, 0.16, 0.26], "fade": 0.7}),
-    "jean_shorts": ("Denim shorts", {"kind": "jeans", "length": 0.62, "thick": 0.008, "smooth": 14,
+    "jean_shorts": ("Denim shorts", {"kind": "jeans", "length": 0.62, "thick": 0.01, "smooth": 14,
                                      "fit": {"thigh": [[0, 0.0], [1, 0.07]]}, "color": [0.2, 0.3, 0.45], "fade": 0.8}),
     "chinos": ("Chinos", {"kind": "chinos", "length": 1.95, "thick": 0.007, "smooth": 14,
                           "fit": {"thigh": [[0, 0.0], [1, 0.058]], "calf": [[0, 0.056], [1, 0.05]]},
                           "color": [0.62, 0.55, 0.42]}),
-    "shorts": ("Chino shorts", {"kind": "chinos", "length": 0.6, "thick": 0.007, "smooth": 14,
+    "shorts": ("Chino shorts", {"kind": "chinos", "length": 0.62, "thick": 0.01, "smooth": 14,
                                 "fit": {"thigh": [[0, 0.0], [1, 0.075]]}, "color": [0.62, 0.55, 0.42]}),
     "joggers": ("Joggers, cuffed", {"kind": "chinos", "length": 1.96, "thick": 0.007, "smooth": 14,
                                     "fit": {"thigh": [[0, 0.0], [1, 0.064]], "calf": [[0, 0.06], [0.8, 0.04], [1, 0.012]]},
@@ -66,7 +66,7 @@ BOTTOMS = {
 }
 SKIRTS = {
     "skirt_mini": ("Mini skirt", {"rise": 0.06, "length": 0.3, "ease": 0.012, "flare": 0.3, "color": WHITE}),
-    "skirt_pencil": ("Pencil skirt", {"rise": 0.08, "length": 0.52, "ease": 0.016, "flare": 0.1, "color": WHITE}),
+    "skirt_pencil": ("Pencil skirt", {"rise": 0.08, "length": 0.52, "ease": 0.022, "flare": 0.2, "color": WHITE}),
     "skirt_midi": ("Midi skirt, A-line", {"rise": 0.08, "length": 0.72, "ease": 0.015, "flare": 0.35, "color": WHITE}),
 }
 HEELS = {
@@ -74,15 +74,23 @@ HEELS = {
                                "color": [0.86, 0.86, 0.84], "accent": [0.8, 0.8, 0.78], "sole_color": [0.1, 0.1, 0.1]},
               {"angle_deg": 30, "heel_color": [0.08, 0.08, 0.09]}),
 }
+SHELL_SHOES = {}   # shell shoes on the body foot show toes; low shoes use the procedural last instead
+SLIDES = {"slides": ("Slides", {"sole": 0.016, "color": [0.86, 0.86, 0.84]})}
 FEET = {
     "sneakers": ("Sneakers, low", {"thick": 0.008, "smooth": 25, "sole": 0.025, "color": [0.88, 0.88, 0.86],
                                    "accent": [0.12, 0.12, 0.14], "sole_color": [0.9, 0.89, 0.86]}),
+    "running": ("Running shoes", {"thick": 0.008, "smooth": 25, "sole": 0.032, "color": [0.8, 0.82, 0.86],
+                                  "accent": [0.95, 0.4, 0.12], "sole_color": [0.95, 0.95, 0.93]}),
+    "loafers": ("Loafers", {"thick": 0.006, "smooth": 25, "sole": 0.012, "color": [0.3, 0.16, 0.08],
+                            "accent": [0.24, 0.12, 0.06], "sole_color": [0.12, 0.08, 0.05]}),
+    "oxfords": ("Dress shoes", {"thick": 0.006, "smooth": 25, "sole": 0.014, "color": [0.07, 0.065, 0.06],
+                                "accent": [0.05, 0.05, 0.05], "sole_color": [0.04, 0.035, 0.03]}),
     "sneakers_dark": ("Sneakers, black", {"thick": 0.008, "smooth": 25, "sole": 0.025, "color": [0.1, 0.1, 0.11],
                                           "accent": [0.85, 0.85, 0.83], "sole_color": [0.9, 0.89, 0.86]}),
     "boots": ("Boots, ankle", {"model": "shell", "collar": 0.78, "thick": 0.009, "smooth": 25, "sole": 0.03,
                                "color": [0.26, 0.15, 0.08], "accent": [0.18, 0.1, 0.05], "sole_color": [0.1, 0.08, 0.06]}),
 }
-LABEL_RU = {'tee_basic': 'Футболка', 'tee_vneck': 'Футболка с V-вырезом', 'tee_oversized': 'Футболка оверсайз', 'longsleeve': 'Лонгслив', 'hoodie': 'Свитшот', 'jeans': 'Джинсы', 'jean_shorts': 'Джинсовые шорты', 'chinos': 'Чиносы', 'shorts': 'Шорты', 'joggers': 'Джоггеры', 'sneakers': 'Кеды белые', 'sneakers_dark': 'Кеды чёрные', 'boots': 'Ботинки', 'skirt_mini': 'Мини-юбка', 'skirt_pencil': 'Юбка-карандаш', 'skirt_midi': 'Юбка миди', 'heels': 'Туфли на каблуке', 'fade': 'Фейд', 'buzz': 'Под машинку', 'crop': 'Кроп', 'swept': 'Зачёс назад', 'bun': 'Пучок', 'afro': 'Афро'}
+LABEL_RU = {'tee_basic': 'Футболка', 'tee_vneck': 'Футболка с V-вырезом', 'tee_oversized': 'Футболка оверсайз', 'longsleeve': 'Лонгслив', 'hoodie': 'Свитшот', 'jeans': 'Джинсы', 'jean_shorts': 'Джинсовые шорты', 'chinos': 'Чиносы', 'shorts': 'Шорты', 'joggers': 'Джоггеры', 'sneakers': 'Кеды белые', 'sneakers_dark': 'Кеды чёрные', 'boots': 'Ботинки', 'skirt_mini': 'Мини-юбка', 'skirt_pencil': 'Юбка-карандаш', 'skirt_midi': 'Юбка миди', 'heels': 'Туфли на каблуке', 'running': 'Беговые кроссовки', 'hightops': 'Высокие кеды', 'chelsea': 'Челси', 'loafers': 'Лоферы', 'oxfords': 'Туфли', 'slides': 'Шлёпанцы', 'fade': 'Фейд', 'buzz': 'Под машинку', 'crop': 'Кроп', 'swept': 'Зачёс назад', 'bun': 'Пучок', 'afro': 'Афро'}
 HAIR_BASE = [0.22, 0.15, 0.1]          # medium brown: tint palette goes darker and warmer
 TINT_HAIR = [[1, 1, 1], [0.25, 0.25, 0.27], [0.55, 0.48, 0.45], [1.9, 1.7, 1.3], [1.6, 0.85, 0.55], [2.6, 2.6, 2.6]]
 SHELL = {"thick": 0.0025, "smooth": 6, "top_extra": 0.003, "front": 0.058, "back": -0.05, "ear": 0.032,
@@ -121,6 +129,7 @@ def base(body: dict, iid: str, name: str) -> dict:
     p["hair_cards"] = {**p["hair_cards"], "passes": CARDS_OFF}
     p["texture_px"] = 1024
     p["head_texture_px"] = 1024
+    p["ao_samples"] = 8          # items: the body AO only shades garment regions of the atlas
     return r, p
 
 
@@ -130,6 +139,52 @@ def write(r):
     (d / "asset.json").write_text(json.dumps(r, indent=2, ensure_ascii=False) + "\n")
 
 
+BODY_TYPES = {   # figure variants of every base body: macro overrides (MakeHuman weight/muscle 0..1)
+    "slim": ({"weight": 0.15, "muscle": 0.4}, "худое"),
+    "heavy": ({"weight": 0.95, "muscle": 0.45}, "полное"),
+}
+
+
+GOLD, SILVER = [0.95, 0.74, 0.36], [0.85, 0.85, 0.88]
+ACC = {   # style: (name, label, slot, accessories spec, base colour for the tint)
+    "sun_round": ("Round sunglasses", "Круглые очки", "eyes",
+                  {"sunglasses": {"shape": "round", "lens_w": 0.046, "lens_h": 0.042, "metal": True,
+                                  "frame_color": [0.85, 0.68, 0.36], "frame_rough": 0.2, "lens_color": [0.12, 0.08, 0.05]}}, None),
+    "sun_wayfarer": ("Wayfarer sunglasses", "Очки вайфареры", "eyes", {"sunglasses": {"shape": "wayfarer"}}, None),
+    "sun_wide": ("Wide sunglasses", "Широкие очки", "eyes",
+                 {"sunglasses": {"shape": "wayfarer", "lens_w": 0.054, "frame_color": [0.86, 0.86, 0.84], "standoff": 0.006}},
+                 [0.86, 0.86, 0.84]),
+    "cap": ("Baseball cap", "Кепка", "head", {"cap": {"backwards": False, "color": [0.86, 0.86, 0.84]}}, [0.86, 0.86, 0.84]),
+    "cap_back": ("Baseball cap, backwards", "Кепка козырьком назад", "head",
+                 {"cap": {"backwards": True, "color": [0.86, 0.86, 0.84]}}, [0.86, 0.86, 0.84]),
+    "chain_gold": ("Gold chain", "Золотая цепь", "neck", {"chain": {"drop": 0.075, "link": 0.009, "wire": 0.0017, "color": GOLD}}, None),
+    "chain_silver": ("Silver chain, short", "Серебряная цепочка", "neck", {"chain": {"drop": 0.05, "color": SILVER}}, None),
+    "studs": ("Stud earrings", "Серьги-гвоздики", "ears", {"earrings": {"style": "stud", "color": SILVER}}, None),
+    "hoops": ("Hoop earrings", "Серьги-кольца", "ears", {"earrings": {"style": "hoop", "hoop_r": 0.014, "color": GOLD}}, None),
+    "watch": ("Wrist watch", "Часы", "wrist", {"watch": {}}, None),
+    "belt_bag": ("Belt bag", "Поясная сумка", "bag", {"belt_bag": {"color": [0.86, 0.86, 0.84]}}, [0.86, 0.86, 0.84]),
+}
+
+
+def make_body_types() -> list:
+    """Write body.<g>.<x>.<type> recipes from each base body; returns all body ids (base first)."""
+    out = list(BODIES)
+    for bid in BODIES:
+        body = json.loads((ROOT / "assets" / bid / "asset.json").read_text())
+        for t, (macro, label) in BODY_TYPES.items():
+            r = copy.deepcopy(body)
+            vid = f"{bid}.{t}"
+            r.update(id=vid, file_stem=vid.replace(".", "_"), name=f"{body['name']} ({t})")
+            r["engine"] = {**r["engine"], "suggested_id": vid}
+            r["params"]["macro"].update(macro)
+            r["params"]["wardrobe"] = {**r["params"].get("wardrobe", {}),
+                                       "label": f"{body['params']['wardrobe']['label']}, {label}",
+                                       "base": bid, "figure": t}
+            write(r)
+            out.append(vid)
+    return out
+
+
 def sfx_of(bid: str) -> str:
     """body.man.a -> man_a, body.woman.b -> woman_b, body.man.old -> man_old."""
     return "_".join(bid.split(".")[1:])
@@ -137,7 +192,7 @@ def sfx_of(bid: str) -> str:
 
 def main():
     n = 0
-    for bid in BODIES:
+    for bid in make_body_types():
         body = json.loads((ROOT / "assets" / bid / "asset.json").read_text())
         sfx = sfx_of(bid)
         for slot, table in (("top", TOPS), ("bottom", BOTTOMS), ("feet", FEET)):
@@ -155,8 +210,24 @@ def main():
                                                      "palette": TINT_LIGHT if max(color) > 0.5 else TINT_DARK}}
                 if style in ("shorts", "jean_shorts"):
                     p["item"]["hide_drop_last"] = ["thigh_l", "thigh_r"]
+                    p["item"]["tris"] = 3200
                 write(r)
                 n += 1
+        for style, (name, spec) in SHELL_SHOES.items():
+            r, p = base(body, f"item.feet.{style}.{sfx}", name)
+            p["outfit"] = {"shoes": copy.deepcopy(spec)}
+            p["item"] = {"slot": "feet", "style": style, "label": LABEL_RU[style], "source": "shell:shoes", "tris": 1600,
+                         "fits": [bid], "tint": {"default": spec["color"], "mode": "multiply",
+                                                 "palette": TINT_LIGHT if max(spec["color"]) > 0.5 else TINT_DARK}}
+            write(r)
+            n += 1
+        for style, (name, spec) in SLIDES.items():
+            r, p = base(body, f"item.feet.{style}.{sfx}", name)
+            p["item"] = {"slot": "feet", "style": style, "label": LABEL_RU[style], "source": "slides",
+                         "slides": copy.deepcopy(spec), "tris": None, "fits": [bid],
+                         "tint": {"default": spec["color"], "mode": "multiply", "palette": TINT_LIGHT}}
+            write(r)
+            n += 1
         for style, (name, spec) in SKIRTS.items():
             r, p = base(body, f"item.bottom.{style}.{sfx}", name)
             p["item"] = {"slot": "bottom", "style": style, "label": LABEL_RU[style], "source": "skirt",
@@ -170,6 +241,32 @@ def main():
             p["item"] = {"slot": "feet", "style": style, "label": LABEL_RU[style], "source": "heels",
                          "heels": copy.deepcopy(hs), "tris": 1600, "fits": [bid],
                          "tint": {"default": shoe["color"], "mode": "multiply", "palette": TINT_LIGHT}}
+            write(r)
+            n += 1
+        if sfx.endswith(("_slim", "_heavy")):
+            continue   # figure variants share the base body's head: hair, face and accessories come from it
+        for style, (name, label, slot, spec, tint) in ACC.items():
+            r, p = base(body, f"acc.{slot}.{style}.{sfx}", name)
+            p["accessories"] = copy.deepcopy(spec)
+            p["item"] = {"slot": slot, "style": style, "label": label, "source": "acc", "tris": None, "fits": [bid],
+                         "tint": {"default": tint, "mode": "multiply", "palette": TINT_LIGHT} if tint else None}
+            if slot == "head":
+                p["item"]["hide_hair"] = True
+            write(r)
+            n += 1
+        for style, label in (("short", "Короткая борода"), ("goatee", "Эспаньолка"), ("mustache", "Усы")):
+            r, p = base(body, f"face.beard.{style}.{sfx}", f"Beard: {style}")
+            p["hair_color"] = HAIR_BASE
+            p["item"] = {"slot": "beard", "style": style, "label": label, "source": "beard", "beard": {"style": style},
+                         "tris": None, "fits": [bid], "tint": {"default": HAIR_BASE, "mode": "multiply", "palette": TINT_HAIR}}
+            write(r)
+            n += 1
+        for style, label, tufts in (("brows_full", "Густые брови", 65), ("brows_soft", "Мягкие брови", 35)):
+            r, p = base(body, f"face.brows.{style}.{sfx}", f"Brows: {style}")
+            p["hair_color"] = HAIR_BASE
+            p["brows"] = {**p.get("brows", {}), "tufts": tufts}
+            p["item"] = {"slot": "brows", "style": style, "label": label, "source": "brows", "tris": None, "fits": [bid],
+                         "tint": {"default": HAIR_BASE, "mode": "multiply", "palette": TINT_HAIR}}
             write(r)
             n += 1
         for style, (name, shell, passes, afro) in HAIR.items():

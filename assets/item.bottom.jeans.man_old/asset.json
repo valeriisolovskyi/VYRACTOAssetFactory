@@ -187,6 +187,7 @@
       "label": "Тело D (пожилой)"
     },
     "accessories": {},
+    "ao_samples": 8,
     "item": {
       "slot": "bottom",
       "style": "jeans",

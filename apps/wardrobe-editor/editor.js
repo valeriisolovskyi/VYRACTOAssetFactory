@@ -9,7 +9,8 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const SLOTS = [['hair', 'Причёска'], ['top', 'Верх'], ['bottom', 'Низ'], ['feet', 'Обувь']];
+const SLOTS = [['hair', 'Причёска'], ['top', 'Верх'], ['bottom', 'Низ'], ['feet', 'Обувь'], ['eyes', 'Очки'], ['head', 'Головной убор'],
+  ['neck', 'Шея'], ['ears', 'Уши'], ['wrist', 'Запястье'], ['bag', 'Сумка'], ['beard', 'Борода'], ['brows', 'Брови']];
 const view = document.getElementById('view');
 const statusEl = document.getElementById('status');
 const say = (t) => { statusEl.textContent = t; };
@@ -125,7 +126,7 @@ async function equip(av, slot, itemUrl) {
     av.body.add(m);
     m.bind(new THREE.Skeleton(nb, sk.boneInverses), m.bindMatrix);
     m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
-    const mk = installMask(m, table, slot === 'hair' ? null : fit);
+    const mk = installMask(m, table, ['top', 'bottom', 'feet'].includes(slot) ? fit : null);
     if (mk) entry.masks.push(mk);
     else m.material = Array.isArray(m.material) ? m.material.map((x) => x.clone()) : m.material.clone();
     for (const mm of [].concat(m.material)) { mm.userData.base = mm.color.clone(); entry.mats.push(mm); if (mm.alphaTest > 0) { mm.alphaToCoverage = true; mm.side = THREE.DoubleSide; } }
@@ -264,7 +265,7 @@ function ui() {
     const sw = swatchRow(slot);
     c.appendChild(group(title, [[null, 'нет'], ...opts], state.items[slot], (v) => { state.items[slot] = v; state.colors[slot] = null; sw.redraw(); rebuild(slot); }, sw));
     sw.redraw();
-    if (slot !== 'hair') {
+    if (['top', 'bottom', 'feet'].includes(slot)) {
       const sz = group('', SIZES.map(([k]) => [k, k]), state.sizes[slot] || 'M', (v) => { state.sizes[slot] = v; applyTint(avatar, slot); });
       sz.className = 'size'; sz.querySelector('h2').remove(); sz.title = 'размер (посадка)';
       c.lastChild.appendChild(sz);

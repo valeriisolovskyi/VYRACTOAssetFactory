@@ -178,6 +178,7 @@
     "wardrobe": {
       "label": "Тело A"
     },
+    "ao_samples": 8,
     "item": {
       "slot": "feet",
       "style": "sneakers_dark",
