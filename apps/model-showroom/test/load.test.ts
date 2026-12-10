@@ -39,13 +39,40 @@ describe('loadCatalog', () => {
 
 describe('catalogUrlFrom', () => {
   const loc = (search = '') => ({ href: `http://host/showroom/index.html${search}`, search });
+  const ok = (url: string) => ({ ok: true, url });
   it('defaults to runtime/catalog.json next to the app', () => {
-    expect(catalogUrlFrom(loc())).toBe('http://host/showroom/runtime/catalog.json');
+    expect(catalogUrlFrom(loc())).toEqual(ok('http://host/showroom/runtime/catalog.json'));
   });
   it('uses the build-time setting', () => {
-    expect(catalogUrlFrom(loc(), '/pkg/catalog.json')).toBe('http://host/pkg/catalog.json');
+    expect(catalogUrlFrom(loc(), '/pkg/catalog.json')).toEqual(ok('http://host/pkg/catalog.json'));
   });
-  it('lets ?catalog= override everything', () => {
-    expect(catalogUrlFrom(loc('?catalog=/other/catalog.json'), '/pkg/catalog.json')).toBe('http://host/other/catalog.json');
+  it('trusts a build-time setting on another origin', () => {
+    expect(catalogUrlFrom(loc(), 'https://cdn.example/c.json')).toEqual(ok('https://cdn.example/c.json'));
+  });
+  it('lets a same-origin ?catalog= override everything', () => {
+    expect(catalogUrlFrom(loc('?catalog=/other/catalog.json'), '/pkg/catalog.json')).toEqual(ok('http://host/other/catalog.json'));
+    expect(catalogUrlFrom(loc('?catalog=runtime2/catalog.json'))).toEqual(ok('http://host/showroom/runtime2/catalog.json'));
+    expect(catalogUrlFrom(loc('?catalog=http://host/x/catalog.json'))).toEqual(ok('http://host/x/catalog.json'));
+  });
+  it.each([
+    'https://evil.example/catalog.json',
+    '//evil.example/catalog.json',
+    '/\\evil.example/catalog.json',
+    'https://host/catalog.json',
+    'http://host:8080/catalog.json',
+    'http://host.evil.example/catalog.json',
+    'http://user@evil.example/catalog.json',
+    'data:application/json,{"assets":[]}',
+    'javascript:alert(1)',
+    'blob:http://host/123',
+    'file:///etc/passwd',
+  ])('refuses ?catalog=%s and does not fall back to another source', (q) => {
+    const r = catalogUrlFrom(loc(`?catalog=${encodeURIComponent(q)}`), '/pkg/catalog.json');
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.message).toMatch(/origin/);
+  });
+  it('refuses an unparsable ?catalog=', () => {
+    const r = catalogUrlFrom({ href: 'about:blank', search: '?catalog=x' });
+    expect(r.ok).toBe(false);
   });
 });

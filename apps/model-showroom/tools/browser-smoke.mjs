@@ -170,6 +170,18 @@ if (args['broken-catalog']) {
   await shot('07-empty-state');
 }
 
+// 8. ?catalog= is limited to the page's own origin
+{
+  const requested = [];
+  const onReq = (r) => { if (r.url().startsWith('http://cross-origin.invalid/')) requested.push(r.url()); };
+  page.on('request', onReq);
+  await page.goto(`${BASE}?catalog=${encodeURIComponent('http://cross-origin.invalid/catalog.json')}`);
+  await page.waitForSelector('.gallery-state');
+  const t = await page.$eval('.gallery-state', (e) => e.textContent);
+  check('cross-origin ?catalog= is refused, not fetched', /origin/.test(t) && requested.length === 0, `${t.trim().slice(0, 120)}; requests: ${requested.length}`);
+  page.off('request', onReq);
+}
+
 const unexpected = consoleErrors.filter((e) => !/404|Couldn't load texture|load failed|compare load failed|Failed to load resource|catalog/.test(e));
 check('no unexpected console errors', unexpected.length === 0, unexpected.slice(0, 3).join(' | '));
 await browser.close();

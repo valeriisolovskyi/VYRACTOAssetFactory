@@ -1,7 +1,7 @@
 // Application controller: owns the state (catalog, mode, selection) and connects the catalog,
 // the loader, the studio and the UI components. Only one set of models is in GPU memory at a
 // time: switching assets disposes the previous model before the next one is loaded.
-import { catalogUrlFrom, loadCatalog } from '../catalog/load';
+import { catalogUrlFrom, loadCatalog, type CatalogResult } from '../catalog/load';
 import type { Catalog, ShowroomAsset } from '../catalog/types';
 import { DetailsPanel } from '../components/DetailsPanel';
 import { h } from '../components/dom';
@@ -96,10 +96,11 @@ export class App {
   }
 
   async start() {
-    const url = catalogUrlFrom(window.location, import.meta.env.VITE_SHOWROOM_CATALOG as string | undefined);
+    const target = catalogUrlFrom(window.location, import.meta.env.VITE_SHOWROOM_CATALOG as string | undefined);
+    const url = target.url;
     this.gallery.setSource({ kind: 'loading', url });
     this.controls.showEmpty('Reading catalog…');
-    const result = await loadCatalog(url);
+    const result: CatalogResult = target.ok ? await loadCatalog(url) : { kind: 'error', url, message: target.message };
     if (result.kind === 'ok') {
       this.catalog = result.catalog;
       const c = result.catalog;
