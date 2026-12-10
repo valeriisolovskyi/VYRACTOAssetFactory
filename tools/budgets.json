@@ -142,6 +142,20 @@
         0.05,
         1.5
       ]
+    },
+    "district_backdrop": {
+      "triangles": [
+        300000
+      ],
+      "max_bytes": 33554432,
+      "height_m": [
+        5,
+        300
+      ],
+      "footprint_m": [
+        100,
+        3000
+      ]
     }
   },
   "max_texture_px": 2048,

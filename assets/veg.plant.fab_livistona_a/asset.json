@@ -1,0 +1,87 @@
+{
+  "id": "veg.plant.fab_livistona_a",
+  "name": "Livistona fan palm in planter (AllQuad, CC-BY)",
+  "category": "vegetation/plant",
+  "district": "D02",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "veg_plant_fab_livistona_a",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "kind": "model",
+    "source_dir": "livistona_palm",
+    "model_glob": "source/*.fbx",
+    "texture_px": 1024,
+    "materials": {
+      "LIVISTONA": {
+        "base": "textures/LIVISTONA_CHINENSIS_DIFFUSE_.jpeg",
+        "opacity": "textures/LIVISTONA_CHINENSIS_ALPHA_.jpeg",
+        "normal": "textures/LIVISTONA_CHINENSIS_NORMAL_.jpeg",
+        "roughness": "textures/LIVISTONA_CHINENSIS_ROUGHNESS_.jpeg",
+        "double_sided": true
+      },
+      "PLANTER": {
+        "base": "textures/PLANTER_TERRA_BASE_Mat_Base_Color.jpg",
+        "normal": "textures/PLANTER_TERRA_BASE_Mat_Normal_OpenGL.jpg",
+        "roughness": "textures/PLANTER_TERRA_BASE_Mat_Roughness.jpg"
+      }
+    },
+    "decimate": {
+      "0": 0.18,
+      "1": 0.045
+    }
+  },
+  "budget_class": "plant",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/478c95c6-c8e4-4d44-9853-c4481d211d8a",
+    "title": "[FREE] Livistona Chinensis - Fan Palm",
+    "local_dir": "third_party/fab/livistona_palm",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "CC-BY-4.0",
+    "attribution": "\"[FREE] Livistona Chinensis - Fan Palm\" by AllQuad (Fab), CC-BY 4.0",
+    "third_party": [
+      {
+        "id": "478c95c6-c8e4-4d44-9853-c4481d211d8a",
+        "name": "[FREE] Livistona Chinensis - Fan Palm",
+        "url": "https://www.fab.com/listings/478c95c6-c8e4-4d44-9853-c4481d211d8a",
+        "license": "CC-BY-4.0",
+        "notes": "Credit required."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": ""
+  },
+  "description": "Potted Chinese fan palm with terracotta planter.",
+  "preview": {
+    "shots": [
+      {
+        "name": "hero",
+        "loc": [
+          1.35,
+          -3.0,
+          0.8999999999999999
+        ],
+        "target": [
+          0,
+          0,
+          0.75
+        ],
+        "lens": 35
+      }
+    ]
+  }
+}

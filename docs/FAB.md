@@ -42,3 +42,28 @@ python factory/run.py build veg.plant.ms_tropical_palm
 node tools/optimize.mjs veg.plant.ms_tropical_palm
 node tools/validate.mjs veg.plant.ms_tropical_palm
 ```
+
+## Imported so far (2026-12-10)
+
+| Recipe | Source | Licence | LOD0 tris / size | three.js |
+|---|---|---|---|---|
+| veg.plant.ms_tropical_palm_a | Megascans Tropical Palm | Fab Standard | 2.4k / 1.1 MB | pass |
+| veg.plant.ms_lady_palm_a | Megascans Broadleaf Lady Palm | Fab Standard | 1.2k / 1.2 MB | pass |
+| veg.plant.ms_fan_palm_a | Megascans Fan Palm | Fab Standard | 0.7k / 1.3 MB | pass |
+| mat.d02.ms_stucco_a / _b | Megascans Stucco Wall / Facade (2 x 2 m) | Fab Standard | swatch / 1.7, 1.1 MB | pass |
+| prop.decor.ms_flower_pot_a | Megascans Flower Pot (14 cm) | Fab Standard | 2.3k / 0.3 MB | pass |
+| prop.decor.ms_concrete_planter_s | Megascans Small Concrete Planter (15 cm) | Fab Standard | 2.6k / 0.3 MB | pass |
+| veg.tree.fab_palm_upward_a | UPWARD "Plant Series - Palm Tree" | CC-BY 4.0 | 3.4k / 0.65 MB | pass |
+| veg.tree.fab_palm_realistic_a | Next Spring "Realistic Palm Model" (decimated 4%) | CC-BY 4.0 | 7.5k / 0.76 MB | pass |
+| veg.plant.fab_livistona_a | AllQuad "Livistona Chinensis" in planter | CC-BY 4.0 | 11k / 2.2 MB | pass |
+| env.backdrop.real_miami_a | 3D SHOP "Real Miami in 3D" (whole district) | CC-BY 4.0 | 214k / 11.7 MB | pass |
+
+Downloaded, not yet imported: "Contemporary Villa with Landscaping" (4.1M tris, 122 materials) and
+"Modern Contemporary Luxury Villa" (457k tris, 95 materials), both Fab Standard Personal tier
+(only that tier is free: valid while revenue < USD 100k at acquisition), and "modern house"
+(CC-BY, 1.2M tris, 53 materials). Arch-viz models: they need decimation plus a texture bake into
+one or two atlases before they fit the building budget.
+
+Import notes: Megascans plants carry wind/AO masks in vertex colours; fab_import drops them
+(three.js would tint and cut the leaves). The Node optimiser decodes PNG only, so `material:
+source` rewrites every image as power-of-two PNG first and resets IOR/specular to glTF defaults.

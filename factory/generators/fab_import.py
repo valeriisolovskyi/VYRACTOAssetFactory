@@ -99,14 +99,18 @@ def prepare_textures(maps: dict[str, Path], out: Path, stem: str, max_px: int, f
     """Write glTF-ready PNGs: base (RGBA, opacity in alpha), orm (R=AO, G=rough, B=metal), normal."""
     from PIL import Image
     out.mkdir(parents=True, exist_ok=True)
+    res = {"files": {}}
     if "base" not in maps:
         raise SystemExit(f"no base colour map among {sorted(p.name for p in maps.values())}")
-    base = _load(maps["base"], "RGB", max_px)
+    base = _load(maps["base"], "RGBA", max_px)
+    if "opacity" not in maps and min(base.getchannel("A").getextrema()) == 255:
+        base = base.convert("RGB")   # no real alpha: keep the texture opaque
+    elif "opacity" not in maps:
+        res["alpha"] = True          # cut-out leaves carried in the base colour alpha
     size = base.size
-    res = {"files": {}}
     if "opacity" in maps:
         a = _load(maps["opacity"], "L", None).resize(size)
-        base = Image.merge("RGBA", (*base.split(), a))
+        base = Image.merge("RGBA", (*base.convert("RGB").split(), a))
         res["alpha"] = True
     p = out / f"{stem}_base.png"
     base.save(p, optimize=True)
@@ -151,6 +155,48 @@ def _import_model(src: Path, glob: str) -> list:
     return [o for o in bpy.data.objects if o not in before]
 
 
+def _images_to_png(out: Path, max_px: int) -> None:
+    """The Node optimiser decodes PNG only: rewrite every imported image (often JPEG) as PNG."""
+    from PIL import Image
+    import io
+    out.mkdir(parents=True, exist_ok=True)
+    for i, img in enumerate(list(bpy.data.images)):
+        if img.source != "FILE" and not img.packed_file:
+            continue
+        data = img.packed_file.data if img.packed_file else Path(bpy.path.abspath(img.filepath)).read_bytes()
+        im = Image.open(io.BytesIO(data))
+        im = im.convert("RGBA" if "A" in im.getbands() else "RGB")
+        # power-of-two sides (KTX2 policy), capped at max_px
+        pw = lambda n: min(max_px, 1 << max(2, round(math.log2(max(n, 4)))))
+        if im.size != (pw(im.size[0]), pw(im.size[1])):
+            im = im.resize((pw(im.size[0]), pw(im.size[1])), Image.LANCZOS)
+        p = out / f"img_{i:03d}.png"
+        im.save(p)
+        cs = img.colorspace_settings.name
+        if img.packed_file:
+            img.unpack(method="REMOVE")
+        img.filepath = str(p)
+        img.source = "FILE"
+        img.reload()
+        img.colorspace_settings.name = cs
+
+
+def _plain_pbr() -> None:
+    """Reset IOR / specular to glTF defaults so the exporter adds no KHR_materials_ior/specular
+    (the City Engine runtime check allows core PBR + basisu + meshopt only)."""
+    for m in bpy.data.materials:
+        if not m.use_nodes:
+            continue
+        for n in m.node_tree.nodes:
+            if n.type == "BSDF_PRINCIPLED":
+                for key, val in (("IOR", 1.5), ("Specular IOR Level", 0.5), ("Specular Tint", (1, 1, 1, 1))):
+                    sock = n.inputs.get(key)
+                    if sock is not None:
+                        for l in list(sock.links):
+                            m.node_tree.links.remove(l)
+                        sock.default_value = val
+
+
 def _join(objs, name):
     meshes = [o for o in objs if o.type == "MESH"]
     bpy.ops.object.select_all(action="DESELECT")
@@ -162,9 +208,8 @@ def _join(objs, name):
     if len(meshes) > 1:
         bpy.ops.object.join()
     obj = bpy.context.view_layer.objects.active
-    for o in objs:
-        if o.name in bpy.data.objects and o is not obj and o.type != "MESH":
-            bpy.data.objects.remove(o)
+    for o in [o for o in bpy.data.objects if o.type != "MESH"]:
+        bpy.data.objects.remove(o)
     obj.name = obj.data.name = name
     return obj
 
@@ -195,6 +240,11 @@ def build_model(params: dict, lod: int, name: str, work: Path):
             bpy.data.objects.remove(o)
     empties = [o for o in bpy.data.objects if o.type != "MESH"]
     obj = _join(keep + empties, name)
+    if not params.get("keep_vertex_colors"):
+        # Megascans plants store wind/AO masks in vertex colours; three.js would multiply them
+        # into base colour and alpha (red tint, cut stems), so drop them
+        for ca in list(obj.data.color_attributes):
+            obj.data.color_attributes.remove(ca)
     if params.get("rotate_x_deg"):   # e.g. stand a flat Megascans surface plane up as a wall swatch
         obj.data.transform(Matrix.Rotation(math.radians(params["rotate_x_deg"]), 4, "X"))
     if params.get("rotate_z_deg"):
@@ -210,7 +260,28 @@ def build_model(params: dict, lod: int, name: str, work: Path):
         mod.use_collapse_triangulate = True
         bpy.context.view_layer.objects.active = obj
         bpy.ops.object.modifier_apply(modifier=mod.name)
+    if params.get("materials"):
+        # per-material rebuild from explicit maps: {"<source material regex>": {"base": rel, "opacity": rel, ...}}
+        done = {}
+        for i, slot in enumerate(obj.data.materials):
+            for rx, spec in params["materials"].items():
+                if slot and re.search(rx, slot.name, re.I):
+                    maps = {k: src / v for k, v in spec.items() if k in MAPS}
+                    tag = re.sub(r"\W+", "_", rx).strip("_").lower()
+                    tx = prepare_textures(maps, work / "textures", f"{name.rsplit('_LOD', 1)[0]}_{tag}", params.get("texture_px", 2048), spec.get("normal_flip_green", False))
+                    alpha = spec.get("alpha_clip", tx.get("alpha", False))
+                    if not alpha and tx.get("alpha"):   # alpha channel is not coverage: drop it
+                        from PIL import Image
+                        Image.open(tx["base"]).convert("RGB").save(tx["base"])
+                    obj.data.materials[i] = bl.make_material(bl.MatSpec(f"{name.rsplit('_LOD', 1)[0]}_{tag}", color=(1, 1, 1, 1), rough=spec.get("rough", 0.8),
+                                                  tex={k: tx[k] for k in ("base", "orm", "normal") if k in tx},
+                                                  alpha_clip=alpha, double_sided=spec.get("double_sided", alpha)))
+                    done[slot.name] = tx["files"]
+                    break
+        return [obj], {"source_meshes": names, "selected": sel, "materials": done, "decimate": ratio}
     if params.get("material", "rebuild") == "source":
+        _images_to_png(work / "textures" / "src", params.get("texture_px", 2048))
+        _plain_pbr()
         # keep the download's own glTF PBR materials (new Megascans glTF exports are clean:
         # base(+opacity), packed ORM/ORT, normal, alphaMode MASK); only trim unused slots
         used = {obj.data.materials[p.material_index].name for p in obj.data.polygons if obj.data.materials}

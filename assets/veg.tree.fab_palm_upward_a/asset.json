@@ -1,0 +1,85 @@
+{
+  "id": "veg.tree.fab_palm_upward_a",
+  "name": "Palm tree, game-ready (UPWARD, CC-BY)",
+  "category": "vegetation/tree",
+  "district": "D02",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "veg_tree_fab_palm_upward_a",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "kind": "model",
+    "source_dir": "palm_tree_upward",
+    "model_glob": "source/*.fbx",
+    "scale_to_height_m": 9.0,
+    "texture_px": 1024,
+    "materials": {
+      "PalmBark": {
+        "base": "textures/PalmBark_BaseColor.png",
+        "normal": "textures/PalmBark_Normal.png",
+        "roughness": "textures/PalmBark_Roughness.png"
+      },
+      "PalmLeaf": {
+        "base": "textures/PalmLeaf_BaseColor.png",
+        "alpha_clip": true,
+        "double_sided": true
+      }
+    },
+    "decimate": {
+      "1": 0.5
+    }
+  },
+  "budget_class": "tree",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/0f9f40f9-e23b-4057-8525-f8651976f252",
+    "title": "Plant Series - Palm Tree",
+    "local_dir": "third_party/fab/palm_tree_upward",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "CC-BY-4.0",
+    "attribution": "\"Plant Series - Palm Tree\" by UPWARD (Fab), CC-BY 4.0",
+    "third_party": [
+      {
+        "id": "0f9f40f9-e23b-4057-8525-f8651976f252",
+        "name": "Plant Series - Palm Tree",
+        "url": "https://www.fab.com/listings/0f9f40f9-e23b-4057-8525-f8651976f252",
+        "license": "CC-BY-4.0",
+        "notes": "Credit required."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": ""
+  },
+  "description": "Game-ready coconut-type palm.",
+  "preview": {
+    "shots": [
+      {
+        "name": "hero",
+        "loc": [
+          7,
+          -17,
+          4.5
+        ],
+        "target": [
+          0,
+          0,
+          5
+        ],
+        "lens": 35
+      }
+    ]
+  }
+}
