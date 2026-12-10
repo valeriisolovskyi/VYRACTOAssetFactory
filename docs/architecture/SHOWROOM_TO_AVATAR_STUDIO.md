@@ -23,9 +23,9 @@ from PR #4/#6/#7 plus the NPC, avatar and wardrobe v0 work):
 Not inspected: the VYRACTO repository (read-only by project rule; only the City Engine contract
 recorded in `docs/M0-DISCOVERY.md` is used), MetaHuman exports (kept outside the public repo).
 
-The latest showroom security fix on PR #4 (`5e34db4`, `?catalog=` restricted to the page origin)
-is **not** on the avatar branch yet. Anything built for the Avatar Studio must start from a base
-that contains it.
+PR #4, #6 and #7 were merged into `main` by the PO on 2026-12-10 (17:37 UTC) while this document
+was written. The avatar branch predates the last PR #4 fix (`5e34db4`, `?catalog=` restricted to
+the page origin), so Phase 2 code must start from `main` (or merge `main` first).
 
 ---
 
@@ -152,7 +152,7 @@ tool, debug `window` handle.
 | G11 | No hair as a separate asset (hair is part of body/avatar) | `avatar.py` | Hair Studio |
 | G12 | No avatar configuration contract, no migration, no deprecation fields in catalog | — | Persistence |
 | G13 | City Engine has no skinned-mesh, LOD or avatar support (`M0-DISCOVERY.md`) | VYRACTO (read-only) | Phase 5 |
-| G14 | `?catalog=` origin fix (`5e34db4`) not on avatar branch | branch hygiene | Security |
+| G14 | `?catalog=` origin fix (`5e34db4`, now on `main`) not on avatar branch | branch hygiene | Security |
 
 ---
 
@@ -196,8 +196,8 @@ tool, debug `window` handle.
   client and a backend validator, so it has no three.js or DOM dependency.
 * **avatar-runtime** is the piece the VYRACTO City Engine would eventually consume (Phase 5).
 * Location: start as `apps/model-showroom/src/avatar/{core,runtime}` folders in Phase 2 to avoid
-  touching the open showroom PRs' structure; promote to `packages/avatar-core` and
-  `packages/avatar-runtime` (npm workspaces) once PR #4/#6/#7 are merged. No new dependencies are
+  churning the showroom structure; promote to `packages/avatar-core` and
+  `packages/avatar-runtime` (npm workspaces) when a second consumer (Studio app) appears. No new dependencies are
   needed for either (three.js and Vitest already exist).
 
 ### 3.2 Component boundaries
@@ -468,7 +468,7 @@ Exit: PO decisions D1–D9 answered.
 6. Women's body family + items (wardrobe v0 gap).
 Exit: `validate.mjs` passes body + all items + anim set; catalog 0.2 contains them.
 
-### Phase 2 — Avatar Preview (~1–2 weeks, after PR #4/#6/#7 are merged)
+### Phase 2 — Avatar Preview (~1–2 weeks, from `main`, which now has PR #4/#6/#7)
 1. Extract avatar-core (config parse/validate/migrate, resolver) with unit tests.
 2. avatar-runtime: AvatarAssembler, ResourceCache, zone mask + tint patches, shared animation.
 3. Showroom "Avatar inspector" mode (internal): assemble from a config JSON, skeleton/bind diff,
@@ -516,5 +516,5 @@ mesh merge per avatar. Requires VYRACTO-side work and its own approval.
 | R4 | MetaHuman licence blocks some product features | D9; keep MetaHuman isolated behind `face.source` and `entitlement` |
 | R5 | Skin tone is baked into body textures; tone sliders need neutral albedo | Phase 3 skin re-bake |
 | R6 | Draw calls per avatar in crowds | Phase 5 merge/LOD; budget enforcement in resolver |
-| R7 | Showroom PRs #4/#6/#7 still open; refactoring now would conflict | Phase 2 starts after merge; this PR adds docs only |
+| R7 | Avatar/wardrobe branch (no PR) diverges from `main` that now holds the showroom | Merge `main` into avatar work before Phase 1/2 code; this PR adds docs only |
 | R8 | City Engine has no avatar support | Phase 5 VYRACTO work, separate approval |
