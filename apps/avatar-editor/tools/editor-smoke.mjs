@@ -1,0 +1,128 @@
+#!/usr/bin/env node
+// Browser smoke for the avatar editor: serves dist/ (vite build output, with wardrobe data), clicks
+// the avatar's parts, checks that the organizer opens for the right slot, swaps type/colour/size,
+// switches body, and writes screenshots to smoke-out/.
+//   node tools/editor-smoke.mjs [distDir]
+import { createServer } from 'node:http';
+import { mkdir, readFile, stat } from 'node:fs/promises';
+import { extname, join, normalize, resolve } from 'node:path';
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const dist = resolve(process.argv[2] ?? 'dist');
+const outDir = resolve('smoke-out');
+await mkdir(outDir, { recursive: true });
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm' };
+const server = createServer(async (req, res) => {
+  const p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '');
+  const file = join(dist, p || 'index.html');
+  if (!file.startsWith(dist)) return res.writeHead(403).end();
+  try {
+    const f = (await stat(file)).isDirectory() ? join(file, 'index.html') : file;
+    res.writeHead(200, { 'content-type': TYPES[extname(f)] ?? 'application/octet-stream' }).end(await readFile(f));
+  } catch {
+    res.writeHead(404).end();
+  }
+});
+await new Promise((r) => server.listen(0, r));
+const url = `http://127.0.0.1:${server.address().port}/`;
+
+const results = [];
+const check = (name, ok, info = '') => {
+  results.push({ name, ok, info });
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${info ? ` (${info})` : ''}`);
+};
+
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+await page.goto(url);
+await page.waitForFunction(() => window.__editor && ('ready' in window.__editor), null, { timeout: 120000 });
+const ready = await page.evaluate(() => window.__editor.ready);
+check('editor boots', ready, ready ? '' : await page.evaluate(() => window.__editor.error));
+if (!ready) process.exit(1);
+await page.evaluate(() => window.__editor.idle());
+await page.waitForTimeout(800);
+await page.screenshot({ path: join(outDir, '00_start.png') });
+const stats = await page.evaluate(() => window.__editor.stats());
+check('avatar assembled', stats.items.length >= 2, `${stats.items.join(', ')}; ${stats.tris} tris, ${stats.meshes} meshes`);
+
+// Click every slot's on-screen centre, expect the organizer for that slot.
+const slots = await page.$$eval('.org-tab', (b) => b.map((x) => x.dataset.slot));
+for (const slot of slots) {
+  await page.evaluate(() => window.__editor.open(null));
+  await page.waitForTimeout(600);
+  const pt = await page.evaluate((s) => window.__editor.project(s), slot);
+  if (!pt) {
+    check(`click ${slot}`, false, 'slot not on avatar');
+    continue;
+  }
+  // nudge up a bit for hair (centre of the box can be inside the skull = still hair/head)
+  const picked = await page.evaluate(({ x, y }) => window.__editor.pick(x, y), pt);
+  await page.mouse.click(pt.x, pt.y);
+  await page.waitForTimeout(700);
+  const open = await page.$eval('.organizer', (e) => e.dataset.open);
+  const pressed = await page.$eval('.org-tab[aria-pressed="true"]', (e) => e.dataset.slot).catch(() => null);
+  check(`click ${slot} opens organizer`, open === 'true' && pressed === slot, `picked=${picked} tab=${pressed}`);
+  await page.screenshot({ path: join(outDir, `10_click_${slot}.png`) });
+}
+
+// Swap type, colour, size on 'top'
+await page.evaluate(() => window.__editor.open('top'));
+await page.waitForTimeout(600);
+const opts = await page.$$eval('.org-opt[data-item]', (b) => b.map((x) => x.dataset.item));
+const before = await page.evaluate(() => window.__editor.config().outfit.top?.item);
+const other = opts.find((o) => o !== before);
+if (other) {
+  await page.click(`.org-opt[data-item="${other}"]`);
+  await page.evaluate(() => window.__editor.idle());
+  const after = await page.evaluate(() => window.__editor.config().outfit.top?.item);
+  check('swap top type', after === other, `${before} -> ${after}`);
+}
+await page.click('.org-swatch[data-color="#c0392b"]');
+await page.click('.org-size[data-size="XL"]');
+await page.evaluate(() => window.__editor.idle());
+const top = await page.evaluate(() => window.__editor.config().outfit.top);
+check('colour + size applied', top?.color === '#c0392b' && top?.size === 'XL', JSON.stringify(top));
+await page.waitForTimeout(500);
+await page.screenshot({ path: join(outDir, '20_top_red_xl.png') });
+
+for (const [slot, color] of [['bottom', '#f2f1ec'], ['feet', '#f1c40f'], ['hair', '#c0442b']]) {
+  if (!slots.includes(slot)) continue;
+  await page.evaluate((s) => window.__editor.open(s), slot);
+  await page.waitForTimeout(500);
+  await page.click(`.org-swatch[data-color="${color}"]`);
+  await page.evaluate(() => window.__editor.idle());
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: join(outDir, `21_${slot}_colour.png`) });
+}
+
+// Body switch keeps the outfit
+const bodies = await page.$$eval('#body option', (o) => o.map((x) => x.value));
+if (bodies.length > 1) {
+  const cfgBefore = await page.evaluate(() => window.__editor.config().outfit);
+  await page.selectOption('#body', bodies[bodies.length - 1]);
+  await page.evaluate(() => window.__editor.idle());
+  await page.waitForTimeout(800);
+  const cfgAfter = await page.evaluate(() => window.__editor.config().outfit);
+  check('body switch keeps outfit', JSON.stringify(cfgBefore) === JSON.stringify(cfgAfter), bodies.at(-1));
+  await page.screenshot({ path: join(outDir, '30_other_body.png') });
+}
+
+// Random looks
+for (let i = 0; i < 3; i++) {
+  await page.evaluate(() => window.__editor.open(null));
+  await page.click('#random');
+  await page.evaluate(() => window.__editor.idle());
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: join(outDir, `40_random_${i}.png`) });
+}
+const glErrors = errors.filter((e) => !/favicon/.test(e));
+check('no console errors', glErrors.length === 0, glErrors.slice(0, 3).join(' | '));
+await browser.close();
+server.close();
+const failed = results.filter((r) => !r.ok).length;
+console.log(`${results.length - failed}/${results.length} passed`);
+process.exit(failed ? 1 : 0);

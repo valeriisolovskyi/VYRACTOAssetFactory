@@ -1,0 +1,240 @@
+// Wardrobe index + avatar config: pure data, no three.js (testable in node).
+//
+// index.json (written by tools/make-index.mjs from the factory GLBs):
+//   { "schema": "vyracto.wardrobe-index", "version": 1,
+//     "bodies": [ { "id": "body.man.a", "label": "...", "url": "glb/body_man_a.glb" } ],
+//     "items":  [ { "id": "item.top.hoodie.man_a", "logical": "item.top.hoodie", "slot": "top",
+//                   "body": "body.man.a", "url": "glb/...", "tint": [r,g,b] } ] }
+// Items are built per body; the config names the logical id and the editor picks the variant
+// that fits the current body (AVATAR_STUDIO_ARCHITECTURE.md §4.1).
+
+export const SLOTS = ['hair', 'top', 'outer', 'bottom', 'feet', 'head'] as const;
+export type Slot = (typeof SLOTS)[number];
+
+/** Slots shown in the organizer, in order. 'outer' and 'head' appear only when items exist. */
+export const SLOT_LABELS: Record<Slot, string> = {
+  hair: 'Волосы',
+  top: 'Верх',
+  outer: 'Куртка',
+  bottom: 'Низ',
+  feet: 'Обувь',
+  head: 'Головной убор',
+};
+
+/** Slots that may be empty ("none" option). Hair may be bald, bottom/top may not. */
+export const OPTIONAL_SLOTS: ReadonlySet<Slot> = new Set(['hair', 'outer', 'head', 'feet']);
+
+export const SIZES = ['S', 'M', 'L', 'XL'] as const;
+export type Size = (typeof SIZES)[number];
+/** Garment inflation along the vertex normal, metres. M = as authored. */
+export const SIZE_OFFSET: Record<Size, number> = { S: -0.003, M: 0, L: 0.006, XL: 0.013 };
+
+export interface BodyEntry {
+  id: string;
+  label: string;
+  url: string;
+}
+export interface ItemEntry {
+  id: string;
+  logical: string;
+  slot: Slot;
+  body: string;
+  url: string;
+  tint: [number, number, number] | null;
+  label: string;
+}
+export interface WardrobeIndex {
+  bodies: BodyEntry[];
+  items: ItemEntry[];
+}
+
+export interface SlotChoice {
+  item: string; // logical id
+  color: string | null; // '#rrggbb', null = authored colour
+  size: Size;
+}
+export interface AvatarConfig {
+  schema: 'vyracto.avatar-config';
+  schemaVersion: 1;
+  body: string;
+  outfit: Partial<Record<Slot, SlotChoice>>;
+  /** Colour of hair that is part of the body mesh (wardrobe v0 bodies); null = authored. */
+  hairColor?: string | null;
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const SAFE_URL = /^[A-Za-z0-9._\-/]+\.glb$/;
+const ID = /^[a-z0-9_]+(\.[a-z0-9_]+)+$/;
+const HEX = /^#[0-9a-f]{6}$/i;
+
+export function isSlot(s: unknown): s is Slot {
+  return typeof s === 'string' && (SLOTS as readonly string[]).includes(s);
+}
+
+/** "item.top.tee_basic" -> "Tee basic"; "hair.buzz_cut" -> "Buzz cut". */
+export function prettyName(logical: string): string {
+  const parts = logical.split('.');
+  const last = parts[parts.length - 1] ?? logical;
+  const s = last.replace(/_/g, ' ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** Validates index.json. Relative URLs only (no '..', no scheme): the editor never fetches elsewhere. */
+export function parseIndex(raw: unknown): WardrobeIndex {
+  if (!isObj(raw)) throw new Error('index: not an object');
+  const bodies: BodyEntry[] = [];
+  const items: ItemEntry[] = [];
+  const url = (v: unknown, where: string) => {
+    if (typeof v !== 'string' || !SAFE_URL.test(v) || v.split('/').includes('..') || v.startsWith('/'))
+      throw new Error(`index: bad url in ${where}`);
+    return v;
+  };
+  for (const b of Array.isArray(raw.bodies) ? raw.bodies : []) {
+    if (!isObj(b) || typeof b.id !== 'string' || !ID.test(b.id)) throw new Error('index: bad body');
+    bodies.push({ id: b.id, label: typeof b.label === 'string' ? b.label : b.id, url: url(b.url, b.id) });
+  }
+  const bodyIds = new Set(bodies.map((b) => b.id));
+  for (const it of Array.isArray(raw.items) ? raw.items : []) {
+    if (!isObj(it) || typeof it.id !== 'string' || !ID.test(it.id)) throw new Error('index: bad item');
+    if (!isSlot(it.slot)) throw new Error(`index: bad slot in ${it.id}`);
+    if (typeof it.body !== 'string' || !bodyIds.has(it.body)) throw new Error(`index: ${it.id} fits unknown body`);
+    const logical = typeof it.logical === 'string' && ID.test(it.logical) ? it.logical : it.id;
+    const tint =
+      Array.isArray(it.tint) && it.tint.length === 3 && it.tint.every((n) => typeof n === 'number' && n >= 0 && n <= 1)
+        ? (it.tint as [number, number, number])
+        : null;
+    items.push({
+      id: it.id,
+      logical,
+      slot: it.slot,
+      body: it.body,
+      url: url(it.url, it.id),
+      tint,
+      label: typeof it.label === 'string' ? it.label : prettyName(logical),
+    });
+  }
+  if (bodies.length === 0) throw new Error('index: no bodies');
+  return { bodies, items };
+}
+
+/**
+ * Every logical item of a slot, for any body (Val 2026-12-10: anyone can wear anything, any colour
+ * or cut; no filtering by gender or body). The variant built for `body` is preferred; items with no
+ * variant for it come from another body and are re-fitted to this skeleton at runtime.
+ */
+export function optionsFor(index: WardrobeIndex, body: string, slot: Slot): ItemEntry[] {
+  const seen = new Set<string>();
+  const out: ItemEntry[] = [];
+  for (const it of index.items) {
+    if (it.slot !== slot || seen.has(it.logical)) continue;
+    seen.add(it.logical);
+    out.push(variantFor(index, it.logical, body)!);
+  }
+  return out;
+}
+
+/** The variant built for this body, else the first variant of any body (null = unknown item). */
+export function variantFor(index: WardrobeIndex, logical: string, body: string): ItemEntry | null {
+  return (
+    index.items.find((it) => it.logical === logical && it.body === body) ??
+    index.items.find((it) => it.logical === logical) ??
+    null
+  );
+}
+
+/** True when the item has a variant made for this body (no runtime re-fit needed). */
+export function fitsNatively(index: WardrobeIndex, logical: string, body: string): boolean {
+  return index.items.some((it) => it.logical === logical && it.body === body);
+}
+
+/** Slots that have at least one item for this body, in SLOTS order. */
+export function slotsFor(index: WardrobeIndex, _body: string): Slot[] {
+  return SLOTS.filter((s) => index.items.some((it) => it.slot === s));
+}
+
+/** Default look: first option for every mandatory slot, first hair if any. */
+export function defaultConfig(index: WardrobeIndex, body?: string): AvatarConfig {
+  const b = body && index.bodies.some((x) => x.id === body) ? body : index.bodies[0]!.id;
+  const outfit: AvatarConfig['outfit'] = {};
+  for (const slot of slotsFor(index, b)) {
+    if (slot === 'outer' || slot === 'head') continue;
+    const first = optionsFor(index, b, slot)[0];
+    if (first) outfit[slot] = { item: first.logical, color: null, size: 'M' };
+  }
+  return { schema: 'vyracto.avatar-config', schemaVersion: 1, body: b, outfit };
+}
+
+/**
+ * Switching body keeps every choice whose logical item also fits the new body; slots whose item
+ * does not fit fall back to the default for that slot (returned in `dropped`).
+ */
+export function changeBody(index: WardrobeIndex, cfg: AvatarConfig, body: string): { config: AvatarConfig; dropped: Slot[] } {
+  const base = defaultConfig(index, body);
+  const dropped: Slot[] = [];
+  const outfit: AvatarConfig['outfit'] = {};
+  for (const slot of SLOTS) {
+    const cur = cfg.outfit[slot];
+    if (cur && variantFor(index, cur.item, base.body)) outfit[slot] = { ...cur };
+    else {
+      if (cur) dropped.push(slot);
+      const d = base.outfit[slot];
+      if (d) outfit[slot] = { ...d };
+    }
+  }
+  return { config: { ...base, outfit, hairColor: cfg.hairColor ?? null }, dropped };
+}
+
+/** Parses an imported/saved config; anything unknown or not fitting falls back to defaults. */
+export function parseConfig(index: WardrobeIndex, raw: unknown): AvatarConfig {
+  if (!isObj(raw) || raw.schema !== 'vyracto.avatar-config' || raw.schemaVersion !== 1)
+    throw new Error('config: not a vyracto.avatar-config v1');
+  const body = typeof raw.body === 'string' ? raw.body : '';
+  const cfg = defaultConfig(index, body);
+  const outfit = isObj(raw.outfit) ? raw.outfit : {};
+  for (const [slot, v] of Object.entries(outfit)) {
+    if (!isSlot(slot)) continue;
+    if (v === null) {
+      if (OPTIONAL_SLOTS.has(slot)) delete cfg.outfit[slot];
+      continue;
+    }
+    if (!isObj(v) || typeof v.item !== 'string' || !variantFor(index, v.item, cfg.body)) continue;
+    const color = typeof v.color === 'string' && HEX.test(v.color) ? v.color.toLowerCase() : null;
+    const size = (SIZES as readonly unknown[]).includes(v.size) ? (v.size as Size) : 'M';
+    cfg.outfit[slot] = { item: v.item, color, size };
+  }
+  if (typeof raw.hairColor === 'string' && HEX.test(raw.hairColor)) cfg.hairColor = raw.hairColor.toLowerCase();
+  return cfg;
+}
+
+/** Hidden body zones: item hide lists are {bone: [band,...]}; returns "bone:band" keys. */
+export function hiddenZoneKeys(hides: ReadonlyArray<Record<string, number[]> | undefined>): Set<string> {
+  const out = new Set<string>();
+  for (const h of hides) {
+    if (!h) continue;
+    for (const [bone, bands] of Object.entries(h)) for (const b of bands) out.add(`${bone}:${b}`);
+  }
+  return out;
+}
+
+/** Mask (1 = discard) over a zone table [[bone, band], ...]. */
+export function zoneMask(table: ReadonlyArray<readonly [string, number]>, hidden: ReadonlySet<string>): Float32Array {
+  const m = new Float32Array(512);
+  table.forEach(([bone, band], i) => {
+    if (i < 512 && hidden.has(`${bone}:${band}`)) m[i] = 1;
+  });
+  return m;
+}
+
+/** Which slot a click on bare body skin opens, from the bone the hit vertex belongs to. */
+export function slotForBone(bone: string): Slot {
+  const b = bone.toLowerCase();
+  if (/head|neck|jaw|eye|brow|lip|teeth|tongue|ear|nose|cheek|hair/.test(b)) return 'hair';
+  if (/foot|ball|toe/.test(b)) return 'feet';
+  if (/thigh|calf|knee|pelvis|hip|leg/.test(b)) return 'bottom';
+  return 'top';
+}
+
+export const PALETTES: Record<'hair' | 'cloth', string[]> = {
+  hair: ['#0d0b0a', '#2a1c14', '#4a2f1d', '#7a4e2c', '#a8743f', '#d8b47a', '#e8d6b0', '#9a9a98', '#e9e9e6', '#7a1f1f', '#c0442b', '#2b4a8a', '#5a2a7a', '#2f7a5a'],
+  cloth: ['#f2f1ec', '#c9c6be', '#7d7b77', '#3a3a3c', '#141416', '#2b3a55', '#3f6ea6', '#9cc3e6', '#2f5a3a', '#7a8a4a', '#c8b48a', '#8a5a3a', '#7a1f2a', '#c0392b', '#e67e22', '#f1c40f', '#e8a0b4', '#6a3d8a'],
+};

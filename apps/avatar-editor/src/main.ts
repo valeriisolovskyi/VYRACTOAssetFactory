@@ -1,0 +1,399 @@
+// Avatar editor prototype: click a part of the avatar (hair, top, bottom, shoes) and the organizer
+// opens for that slot. Raycast pick -> slot -> panel (AVATAR_STUDIO_ARCHITECTURE.md M4 flow),
+// separate from the showroom's asset-inspection mode.
+import {
+  ACESFilmicToneMapping,
+  CircleGeometry,
+  Clock,
+  Color,
+  DirectionalLight,
+  HemisphereLight,
+  Mesh,
+  MeshStandardMaterial,
+  PCFShadowMap,
+  PerspectiveCamera,
+  PMREMGenerator,
+  Raycaster,
+  Scene,
+  SkinnedMesh,
+  SRGBColorSpace,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+} from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import {
+  OPTIONAL_SLOTS,
+  SLOT_LABELS,
+  changeBody,
+  defaultConfig,
+  optionsFor,
+  parseConfig,
+  parseIndex,
+  slotsFor,
+  PALETTES,
+  SIZES,
+  type AvatarConfig,
+  type Slot,
+  type WardrobeIndex,
+} from './core/wardrobe';
+import { Avatar } from './runtime/Avatar';
+import { Organizer } from './ui/Organizer';
+import './styles.css';
+
+const STORAGE_KEY = 'vyracto.avatar-editor.config.v1';
+const DATA_BASE = 'wardrobe/';
+
+const app = document.getElementById('app')!;
+const viewport = document.createElement('div');
+viewport.className = 'viewport';
+app.append(viewport);
+
+const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = SRGBColorSpace;
+renderer.toneMapping = ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = PCFShadowMap;
+viewport.append(renderer.domElement);
+
+const scene = new Scene();
+scene.background = new Color(0x1b1c1e);
+const pmrem = new PMREMGenerator(renderer);
+const room = new RoomEnvironment();
+scene.environment = pmrem.fromScene(room, 0.04).texture;
+scene.environmentIntensity = 0.55;
+room.dispose();
+pmrem.dispose();
+const key = new DirectionalLight(0xfff3e6, 2.4);
+key.position.set(2.2, 4, 3);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.bias = -0.0004;
+key.shadow.normalBias = 0.02;
+key.shadow.camera.left = key.shadow.camera.bottom = -1.5;
+key.shadow.camera.right = key.shadow.camera.top = 1.5;
+const fill = new DirectionalLight(0xdfe6ee, 0.55);
+fill.position.set(-3, 2, 1.5);
+const rim = new DirectionalLight(0xffffff, 0.9);
+rim.position.set(-1, 3, -3);
+scene.add(key, fill, rim, new HemisphereLight(0xffffff, 0x222222, 0.25));
+const floor = new Mesh(new CircleGeometry(1.4, 96), new MeshStandardMaterial({ color: 0x26272a, roughness: 0.92 }));
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const camera = new PerspectiveCamera(30, 1, 0.05, 100);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.maxPolarAngle = Math.PI * 0.55;
+controls.minDistance = 0.5;
+controls.maxDistance = 7;
+controls.screenSpacePanning = true;
+const HOME = { target: new Vector3(0, 0.95, 0), pos: new Vector3(0.6, 1.25, 4.1) };
+camera.position.copy(HOME.pos);
+controls.target.copy(HOME.target);
+
+function resize() {
+  const w = Math.max(viewport.clientWidth, 1);
+  const h = Math.max(viewport.clientHeight, 1);
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(viewport);
+resize();
+
+// --- top bar ---------------------------------------------------------------------------------
+const bar = document.createElement('header');
+bar.className = 'topbar';
+bar.innerHTML = `<strong>VYRACTO · Редактор аватара</strong><label>Тело <select id="body"></select></label>
+<button id="random" title="Случайный образ">Случайно</button><button id="reset">Сброс</button>
+<button id="export">Экспорт JSON</button><button id="import">Импорт</button><span id="status" class="status"></span>`;
+app.append(bar);
+const hint = document.createElement('div');
+hint.className = 'hint';
+hint.textContent = 'Кликни на волосы, одежду или обувь, чтобы открыть органайзер';
+app.append(hint);
+const status = bar.querySelector<HTMLSpanElement>('#status')!;
+const bodySel = bar.querySelector<HTMLSelectElement>('#body')!;
+
+// --- state -----------------------------------------------------------------------------------
+let index: WardrobeIndex;
+let avatar: Avatar;
+let config: AvatarConfig;
+let openSlot: Slot | null = null;
+let busy = Promise.resolve();
+
+const organizer = new Organizer({
+  onTab: (s) => open(s),
+  onClose: () => open(null),
+  onItem: (slot, logical) =>
+    mutate(async () => {
+      if (logical === null) delete config.outfit[slot];
+      else config.outfit[slot] = { item: logical, color: config.outfit[slot]?.color ?? null, size: config.outfit[slot]?.size ?? 'M' };
+      await avatar.setItem(slot, logical);
+      if (logical) {
+        avatar.setColor(slot, config.outfit[slot]!.color);
+        avatar.setSize(slot, config.outfit[slot]!.size);
+      }
+    }),
+  onColor: (slot, hex) =>
+    mutate(async () => {
+      const c = config.outfit[slot];
+      if (c) {
+        c.color = hex;
+        avatar.setColor(slot, hex);
+      } else if (slot === 'hair' && avatar.bodyHasHair) {
+        config.hairColor = hex;
+        avatar.setBodyHairColor(hex);
+      }
+    }),
+  onSize: (slot, size) =>
+    mutate(async () => {
+      const c = config.outfit[slot];
+      if (!c) return;
+      c.size = size;
+      avatar.setSize(slot, size);
+    }),
+});
+app.append(organizer.root);
+
+function hairBuiltIn() {
+  return avatar.bodyHasHair && !optionsFor(index, config.body, 'hair').length;
+}
+function visibleSlots(): Slot[] {
+  const s = slotsFor(index, config.body);
+  if (hairBuiltIn() && !s.includes('hair')) s.unshift('hair');
+  return s;
+}
+function renderPanel() {
+  organizer.render(index, config, visibleSlots(), openSlot, hairBuiltIn());
+}
+
+function open(slot: Slot | null) {
+  openSlot = slot;
+  avatar.highlight(slot, true);
+  renderPanel();
+  focusSlot(slot);
+  hint.hidden = !!slot;
+}
+
+function mutate(fn: () => Promise<void>) {
+  busy = busy
+    .then(async () => {
+      status.textContent = 'загрузка…';
+      await fn();
+      save();
+      renderPanel();
+      status.textContent = '';
+    })
+    .catch((e: unknown) => {
+      console.error(e);
+      status.textContent = `Ошибка: ${(e as Error).message}`;
+    });
+  return busy;
+}
+
+function save() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+  } catch {
+    /* private mode */
+  }
+}
+
+// --- camera focus ----------------------------------------------------------------------------
+let focusAnim: { from: [Vector3, Vector3]; to: [Vector3, Vector3]; t: number } | null = null;
+function focusSlot(slot: Slot | null) {
+  let target = HOME.target.clone();
+  let pos = HOME.pos.clone();
+  const box = slot ? avatar.slotBox(slot) : null;
+  if (box && !box.isEmpty()) {
+    const c = box.getCenter(new Vector3());
+    const size = box.getSize(new Vector3());
+    const r = Math.max(size.y, size.x, 0.25);
+    const dist = Math.min(Math.max(r * 2.6, 0.9), 4.1);
+    const dir = camera.position.clone().sub(controls.target).setY(0).normalize();
+    if (dir.lengthSq() < 0.1) dir.set(0.15, 0, 1).normalize();
+    // keep the avatar left of the panel: shift target to the right of the view
+    const right = new Vector3().crossVectors(new Vector3(0, 1, 0), dir).normalize().multiplyScalar(-dist * 0.18);
+    target = c.clone().add(right);
+    pos = target.clone().add(dir.multiplyScalar(dist)).setY(c.y + r * 0.25);
+  }
+  focusAnim = { from: [camera.position.clone(), controls.target.clone()], to: [pos, target], t: 0 };
+}
+
+// --- picking ---------------------------------------------------------------------------------
+const ray = new Raycaster();
+const ndc = new Vector2();
+function pick(clientX: number, clientY: number): Slot | null {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const meshes = avatar.pickables();
+  for (const m of meshes) if ((m as SkinnedMesh).isSkinnedMesh) (m as SkinnedMesh).computeBoundingSphere();
+  const hit = ray.intersectObjects(meshes, false)[0];
+  if (!hit || !hit.face) return null;
+  return avatar.slotForHit(hit.object as Mesh, hit.face.a);
+}
+
+let down: { x: number; y: number } | null = null;
+let lastHover = 0;
+renderer.domElement.addEventListener('pointerdown', (e) => (down = { x: e.clientX, y: e.clientY }));
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return;
+  down = null;
+  const slot = pick(e.clientX, e.clientY);
+  open(slot && visibleSlots().includes(slot) ? slot : null);
+});
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (e.buttons || !avatar) return;
+  const now = performance.now();
+  if (now - lastHover < 60) return;
+  lastHover = now;
+  const slot = pick(e.clientX, e.clientY);
+  const ok = slot && visibleSlots().includes(slot) ? slot : null;
+  avatar.highlight(ok);
+  renderer.domElement.style.cursor = ok ? 'pointer' : '';
+  hint.textContent = ok ? `${SLOT_LABELS[ok]}: кликни, чтобы настроить` : 'Кликни на волосы, одежду или обувь, чтобы открыть органайзер';
+});
+renderer.domElement.addEventListener('pointerleave', () => avatar?.highlight(null));
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') open(null);
+});
+
+// --- top bar actions -------------------------------------------------------------------------
+bodySel.addEventListener('change', () =>
+  mutate(async () => {
+    const { config: next, dropped } = changeBody(index, config, bodySel.value);
+    config = next;
+    await avatar.apply(config);
+    if (config.hairColor) avatar.setBodyHairColor(config.hairColor);
+    if (dropped.length) status.textContent = `Сброшено: ${dropped.map((s) => SLOT_LABELS[s]).join(', ')}`;
+    focusSlot(openSlot);
+  }),
+);
+bar.querySelector('#reset')!.addEventListener('click', () =>
+  mutate(async () => {
+    config = defaultConfig(index, config.body);
+    await avatar.apply(config);
+    avatar.setBodyHairColor(null);
+  }),
+);
+bar.querySelector('#random')!.addEventListener('click', () =>
+  mutate(async () => {
+    const pickOne = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)]!;
+    const next = defaultConfig(index, config.body);
+    for (const slot of slotsFor(index, next.body)) {
+      const opts = optionsFor(index, next.body, slot);
+      if (OPTIONAL_SLOTS.has(slot) && slot !== 'hair' && Math.random() < 0.5) {
+        delete next.outfit[slot];
+        continue;
+      }
+      next.outfit[slot] = {
+        item: pickOne(opts).logical,
+        color: Math.random() < 0.25 ? null : pickOne(PALETTES[slot === 'hair' ? 'hair' : 'cloth']),
+        size: pickOne(SIZES),
+      };
+    }
+    next.hairColor = pickOne(PALETTES.hair);
+    config = next;
+    await avatar.apply(config);
+    avatar.setBodyHairColor(config.hairColor ?? null);
+  }),
+);
+bar.querySelector('#export')!.addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'avatar-config.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+bar.querySelector('#import')!.addEventListener('click', () => {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = 'application/json,.json';
+  inp.addEventListener('change', async () => {
+    const f = inp.files?.[0];
+    if (!f || f.size > 64 * 1024) return;
+    const text = await f.text();
+    mutate(async () => {
+      config = parseConfig(index, JSON.parse(text));
+      bodySel.value = config.body;
+      await avatar.apply(config);
+      avatar.setBodyHairColor(config.hairColor ?? null);
+    });
+  });
+  inp.click();
+});
+
+// --- loop ------------------------------------------------------------------------------------
+const clock = new Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.1);
+  avatar?.mixer?.update(dt);
+  if (focusAnim) {
+    focusAnim.t = Math.min(focusAnim.t + dt / 0.45, 1);
+    const k = 1 - Math.pow(1 - focusAnim.t, 3);
+    camera.position.lerpVectors(focusAnim.from[0], focusAnim.to[0], k);
+    controls.target.lerpVectors(focusAnim.from[1], focusAnim.to[1], k);
+    if (focusAnim.t >= 1) focusAnim = null;
+  }
+  controls.update();
+  renderer.render(scene, camera);
+});
+
+// --- boot ------------------------------------------------------------------------------------
+async function boot() {
+  status.textContent = 'загрузка…';
+  const res = await fetch(DATA_BASE + 'index.json', { cache: 'no-cache' });
+  if (!res.ok) throw new Error(`index.json: HTTP ${res.status}`);
+  index = parseIndex(await res.json());
+  avatar = new Avatar(renderer, index, DATA_BASE);
+  scene.add(avatar.root);
+  bodySel.replaceChildren(
+    ...index.bodies.map((b) => {
+      const o = document.createElement('option');
+      o.value = b.id;
+      o.textContent = b.label;
+      return o;
+    }),
+  );
+  config = defaultConfig(index);
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) config = parseConfig(index, JSON.parse(saved));
+  } catch {
+    config = defaultConfig(index);
+  }
+  bodySel.value = config.body;
+  await avatar.apply(config);
+  if (config.hairColor) avatar.setBodyHairColor(config.hairColor);
+  renderPanel();
+  status.textContent = '';
+  // test hook (smoke script)
+  (window as unknown as { __editor: unknown }).__editor = {
+    ready: true,
+    config: () => structuredClone(config),
+    pick: (x: number, y: number) => pick(x, y),
+    open,
+    stats: () => avatar.stats(),
+    idle: () => busy,
+    project: (slot: Slot) => {
+      const b = avatar.slotBox(slot);
+      if (!b) return null;
+      const p = b.getCenter(new Vector3()).project(camera);
+      const r = renderer.domElement.getBoundingClientRect();
+      return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
+    },
+  };
+}
+boot().catch((e: unknown) => {
+  console.error(e);
+  status.textContent = `Ошибка загрузки: ${(e as Error).message}`;
+  (window as unknown as { __editor: unknown }).__editor = { ready: false, error: String(e) };
+});

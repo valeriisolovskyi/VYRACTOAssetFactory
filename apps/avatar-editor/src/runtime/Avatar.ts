@@ -1,0 +1,344 @@
+// Assembles a body + per-body garment GLBs into one animated avatar (WARDROBE.md "Runtime").
+// Items are re-bound to the body's bones by name; hide masks are recomputed on every change.
+import {
+  AnimationMixer,
+  Box3,
+  Group,
+  Mesh,
+  MeshStandardMaterial,
+  Object3D,
+  Skeleton,
+  SkinnedMesh,
+  type AnimationClip,
+  type Bone,
+  type BufferGeometry,
+  type WebGLRenderer,
+} from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import {
+  SIZE_OFFSET,
+  hiddenZoneKeys,
+  slotForBone,
+  variantFor,
+  zoneMask,
+  type AvatarConfig,
+  type ItemEntry,
+  type Slot,
+  type WardrobeIndex,
+} from '../core/wardrobe';
+import { baseLuminance, patchMaterial, type AvatarUniforms } from './patch';
+
+interface ItemMeta {
+  slot: Slot;
+  layer: number;
+  hide: Record<string, number[]>;
+}
+type ZoneTable = Array<[string, number]>;
+
+interface PartMesh {
+  mesh: Mesh;
+  zones: ZoneTable | null;
+  uniforms: AvatarUniforms[];
+  /** Slot this mesh answers to when clicked ('body' parts are resolved per hit vertex). */
+  slot: Slot | 'body';
+  isHair: boolean;
+}
+
+interface LoadedItem {
+  entry: ItemEntry;
+  meta: ItemMeta;
+  root: Object3D;
+  parts: PartMesh[];
+}
+
+interface Template {
+  scene: Group;
+  animations: AnimationClip[];
+}
+
+const SLOT_LAYER: Record<Slot, number> = { feet: 1, bottom: 2, top: 3, outer: 4, head: 5, hair: 6 };
+
+function findUp<T>(o: Object3D | null, key: string): T | undefined {
+  for (let p = o; p; p = p.parent) if (p.userData && key in p.userData) return p.userData[key] as T;
+  return undefined;
+}
+
+function zoneTableOf(o: Object3D): ZoneTable | null {
+  const z = findUp<{ table_json?: string; table?: ZoneTable }>(o, 'vyr_zones');
+  if (!z) return null;
+  try {
+    const t = z.table ?? (z.table_json ? (JSON.parse(z.table_json) as ZoneTable) : null);
+    return Array.isArray(t) ? t : null;
+  } catch {
+    return null;
+  }
+}
+
+const isHairName = (n: string) => /hair|brow|lash|beard|stubble/i.test(n);
+
+export class Avatar {
+  readonly root = new Group();
+  mixer: AnimationMixer | null = null;
+  private loader: GLTFLoader;
+  private cache = new Map<string, Promise<Template>>();
+  private body: { id: string; scene: Object3D; bones: Map<string, Bone>; parts: PartMesh[] } | null = null;
+  private items = new Map<Slot, LoadedItem>();
+  private glowSlot: Slot | null = null;
+  private pinnedSlot: Slot | null = null;
+  clips: AnimationClip[] = [];
+
+  constructor(
+    renderer: WebGLRenderer,
+    private readonly index: WardrobeIndex,
+    private readonly baseUrl: string,
+  ) {
+    const ktx2 = new KTX2Loader().setTranscoderPath(new URL('basis/', document.baseURI).href).detectSupport(renderer);
+    this.loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2);
+    this.root.name = 'avatar';
+  }
+
+  private load(url: string): Promise<Template> {
+    let p = this.cache.get(url);
+    if (!p) {
+      p = this.loader.loadAsync(this.baseUrl + url).then((g) => ({ scene: g.scene, animations: g.animations }));
+      p.catch(() => this.cache.delete(url));
+      this.cache.set(url, p);
+    }
+    return p;
+  }
+
+  /** Deep clone with own skeletons and own (patchable) materials. */
+  private instantiate(t: Template): Object3D {
+    const clone = cloneSkinned(t.scene);
+    clone.traverse((o) => {
+      const m = o as Mesh;
+      if (!m.isMesh) return;
+      m.material = Array.isArray(m.material) ? m.material.map((x) => x.clone()) : m.material.clone();
+      m.castShadow = true;
+      m.receiveShadow = true;
+      m.frustumCulled = false;
+    });
+    return clone;
+  }
+
+  private collectParts(root: Object3D, slot: Slot | 'body', tint: [number, number, number] | null): PartMesh[] {
+    const parts: PartMesh[] = [];
+    root.traverse((o) => {
+      const m = o as Mesh;
+      if (!m.isMesh) return;
+      const zones = zoneTableOf(m);
+      const geo = m.geometry as BufferGeometry;
+      const hasZones = !!zones && !!geo.getAttribute('_zone');
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      const uniforms = mats.map((mat) => {
+        const u = patchMaterial(mat, hasZones);
+        if ((mat as MeshStandardMaterial).isMeshStandardMaterial) u.uBaseLum.value = baseLuminance(mat as MeshStandardMaterial, tint);
+        return u;
+      });
+      const name = `${m.name} ${mats.map((x) => x.name).join(' ')}`;
+      parts.push({ mesh: m, zones: hasZones ? zones : null, uniforms, slot, isHair: slot === 'hair' || isHairName(name) });
+    });
+    return parts;
+  }
+
+  async setBody(id: string): Promise<void> {
+    if (this.body?.id === id) return;
+    const entry = this.index.bodies.find((b) => b.id === id);
+    if (!entry) throw new Error(`unknown body ${id}`);
+    const t = await this.load(entry.url);
+    for (const it of this.items.values()) it.root.removeFromParent();
+    this.items.clear();
+    if (this.body) this.body.scene.removeFromParent();
+    const scene = this.instantiate(t);
+    const bones = new Map<string, Bone>();
+    scene.traverse((o) => {
+      if ((o as Bone).isBone) bones.set(o.name, o as Bone);
+    });
+    this.body = { id, scene, bones, parts: this.collectParts(scene, 'body', null) };
+    this.root.add(scene);
+    this.mixer?.stopAllAction();
+    this.mixer = new AnimationMixer(scene);
+    this.clips = t.animations;
+    const idle = t.animations.find((c) => /idle/i.test(c.name)) ?? t.animations[0];
+    if (idle) this.mixer.clipAction(idle).play();
+  }
+
+  /** True when the body itself carries hair (wardrobe v0: no separate hair items). */
+  get bodyHasHair(): boolean {
+    return !!this.body?.parts.some((p) => p.isHair);
+  }
+
+  async setItem(slot: Slot, logical: string | null): Promise<void> {
+    const body = this.body;
+    if (!body) throw new Error('no body');
+    const old = this.items.get(slot);
+    if (logical === null) {
+      if (old) old.root.removeFromParent();
+      this.items.delete(slot);
+      this.refreshMasks();
+      return;
+    }
+    const entry = variantFor(this.index, logical, body.id);
+    if (!entry) throw new Error(`unknown item ${logical}`);
+    if (old && old.entry.id === entry.id) return;
+    const t = await this.load(entry.url);
+    if (this.body !== body) return; // body changed meanwhile
+    const inst = this.instantiate(t);
+    const holder = new Group();
+    holder.name = entry.id;
+    let meta: ItemMeta = { slot, layer: SLOT_LAYER[slot], hide: {} };
+    const skinned: SkinnedMesh[] = [];
+    inst.traverse((o) => {
+      if ((o as SkinnedMesh).isSkinnedMesh) skinned.push(o as SkinnedMesh);
+      const v = o.userData?.vyr_item as Partial<ItemMeta> | undefined;
+      if (v) meta = { slot, layer: typeof v.layer === 'number' ? v.layer : meta.layer, hide: v.hide ?? meta.hide };
+    });
+    for (const sm of skinned) {
+      const names = sm.skeleton.bones.map((b) => b.name);
+      const missing = names.filter((n) => !body.bones.has(n));
+      if (missing.length) throw new Error(`${entry.id}: bones missing on ${body.id}: ${missing.slice(0, 4).join(', ')}`);
+      // Same bone names on every body. An item made for another body keeps its own inverse bind
+      // matrices, so its rest pose is mapped onto this body's bones: a skeleton-driven re-fit.
+      const bindMatrix = sm.bindMatrix.clone();
+      const skel = new Skeleton(names.map((n) => body.bones.get(n)!), sm.skeleton.boneInverses);
+      sm.removeFromParent();
+      holder.add(sm);
+      sm.bind(skel, bindMatrix);
+    }
+    // Rigid meshes (no skin) stay as they are; rare for garments.
+    if (!skinned.length) holder.add(inst);
+    const parts = this.collectParts(holder, slot, entry.tint);
+    if (old) old.root.removeFromParent();
+    body.scene.add(holder);
+    this.items.set(slot, { entry, meta, root: holder, parts });
+    this.refreshMasks();
+  }
+
+  setColor(slot: Slot, hex: string | null): void {
+    for (const p of this.partsOf(slot))
+      for (const u of p.uniforms) {
+        u.uTintOn.value = hex ? 1 : 0;
+        if (hex) u.uTint.value.set(hex); // Color.set(hex) converts sRGB -> linear
+      }
+  }
+
+  setSize(slot: Slot, size: keyof typeof SIZE_OFFSET): void {
+    for (const p of this.partsOf(slot)) for (const u of p.uniforms) u.uInflate.value = SIZE_OFFSET[size];
+  }
+
+  async apply(cfg: AvatarConfig): Promise<void> {
+    await this.setBody(cfg.body);
+    const slots = new Set<Slot>([...this.items.keys(), ...(Object.keys(cfg.outfit) as Slot[])]);
+    await Promise.all(
+      [...slots].map(async (slot) => {
+        const c = cfg.outfit[slot];
+        if (slot === 'hair' && this.bodyHasHair && !this.index.items.some((i) => i.slot === 'hair')) return;
+        await this.setItem(slot, c ? c.item : null);
+      }),
+    );
+    for (const slot of [...Object.keys(cfg.outfit), 'hair'] as Slot[]) {
+      const c = cfg.outfit[slot];
+      if (slot === 'hair' && !c) continue;
+      this.setColor(slot, c?.color ?? null);
+      this.setSize(slot, c?.size ?? 'M');
+    }
+  }
+
+  /** Hair colour when hair is part of the body (v0). */
+  setBodyHairColor(hex: string | null) {
+    for (const p of this.body?.parts ?? []) if (p.isHair) for (const u of p.uniforms) {
+      u.uTintOn.value = hex ? 1 : 0;
+      if (hex) u.uTint.value.set(hex);
+    }
+  }
+
+  private partsOf(slot: Slot): PartMesh[] {
+    const it = this.items.get(slot);
+    if (it) return it.parts;
+    if (slot === 'hair') return this.body?.parts.filter((p) => p.isHair) ?? [];
+    return [];
+  }
+
+  private refreshMasks() {
+    if (!this.body) return;
+    const all = [...this.items.values()];
+    const apply = (parts: PartMesh[], hidden: Set<string>) => {
+      for (const p of parts) {
+        if (!p.zones) continue;
+        const m = zoneMask(p.zones, hidden);
+        for (const u of p.uniforms) u.uHide.value.set(m);
+      }
+    };
+    apply(this.body.parts.filter((p) => !p.isHair), hiddenZoneKeys(all.map((i) => i.meta.hide)));
+    for (const it of all)
+      apply(it.parts, hiddenZoneKeys(all.filter((o) => o.meta.layer > it.meta.layer && o.meta.slot !== 'hair').map((o) => o.meta.hide)));
+  }
+
+  /** Meshes for raycasting. */
+  pickables(): Mesh[] {
+    const out: Mesh[] = [];
+    this.root.traverse((o) => {
+      if ((o as Mesh).isMesh && o.visible) out.push(o as Mesh);
+    });
+    return out;
+  }
+
+  /** Maps a raycast hit to a slot: garment -> its slot; body skin -> slot by bone; hair -> hair. */
+  slotForHit(mesh: Mesh, vertex: number): Slot | null {
+    for (const [slot, it] of this.items) if (it.parts.some((p) => p.mesh === mesh)) return slot;
+    const part = this.body?.parts.find((p) => p.mesh === mesh);
+    if (!part) return null;
+    if (part.isHair) return 'hair';
+    const z = (mesh.geometry as BufferGeometry).getAttribute('_zone');
+    if (z && part.zones) {
+      const entry = part.zones[Math.round(z.getX(vertex))];
+      if (entry) return slotForBone(entry[0]);
+    }
+    return 'top';
+  }
+
+  /** Hover/selection glow for every mesh of a slot. */
+  highlight(slot: Slot | null, pinned = false) {
+    if (pinned) this.pinnedSlot = slot;
+    else this.glowSlot = slot;
+    const all = [...(this.body?.parts ?? []), ...[...this.items.values()].flatMap((i) => i.parts)];
+    for (const p of all) for (const u of p.uniforms) u.uGlow.value = 0;
+    const set = (s: Slot | null, v: number) => {
+      if (s) for (const p of this.partsOf(s)) for (const u of p.uniforms) u.uGlow.value = Math.max(u.uGlow.value, v);
+    };
+    set(this.pinnedSlot, 0.35);
+    set(this.glowSlot, 0.8);
+  }
+
+  /** World-space box of a slot's meshes (for camera focus). */
+  slotBox(slot: Slot): Box3 | null {
+    const parts = this.partsOf(slot);
+    if (!parts.length) return null;
+    const box = new Box3();
+    for (const p of parts) {
+      p.mesh.updateWorldMatrix(true, false);
+      if ((p.mesh as SkinnedMesh).isSkinnedMesh) {
+        const sm = p.mesh as SkinnedMesh;
+        sm.computeBoundingBox();
+        box.union(sm.boundingBox!.clone().applyMatrix4(sm.matrixWorld));
+      } else box.expandByObject(p.mesh);
+    }
+    return box;
+  }
+
+  stats() {
+    let tris = 0;
+    let meshes = 0;
+    this.root.traverse((o) => {
+      const m = o as Mesh;
+      if (!m.isMesh) return;
+      meshes++;
+      const g = m.geometry as BufferGeometry;
+      tris += (g.index ? g.index.count : g.getAttribute('position').count) / 3;
+    });
+    return { tris: Math.round(tris), meshes, items: [...this.items.values()].map((i) => i.entry.id) };
+  }
+}

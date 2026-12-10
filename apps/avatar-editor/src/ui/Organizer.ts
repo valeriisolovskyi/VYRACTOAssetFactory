@@ -1,0 +1,140 @@
+// The organizer panel: opens for one slot (from a click on the avatar or a tab) and offers type,
+// colour and size. It only edits the config through callbacks; the app applies it to the avatar.
+import {
+  OPTIONAL_SLOTS,
+  PALETTES,
+  SIZES,
+  SLOT_LABELS,
+  fitsNatively,
+  optionsFor,
+  type AvatarConfig,
+  type Size,
+  type Slot,
+  type WardrobeIndex,
+} from '../core/wardrobe';
+
+export interface OrganizerCallbacks {
+  onItem(slot: Slot, logical: string | null): void;
+  onColor(slot: Slot, hex: string | null): void;
+  onSize(slot: Slot, size: Size): void;
+  onTab(slot: Slot): void;
+  onClose(): void;
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+export class Organizer {
+  readonly root = el('aside', 'organizer');
+  private tabs = el('nav', 'org-tabs');
+  private body = el('div', 'org-body');
+  slot: Slot | null = null;
+
+  constructor(private readonly cb: OrganizerCallbacks) {
+    const head = el('header', 'org-head');
+    const title = el('h2', '', 'Органайзер');
+    const close = el('button', 'org-close', '×');
+    close.title = 'Закрыть (Esc)';
+    close.addEventListener('click', () => cb.onClose());
+    head.append(title, close);
+    this.root.append(head, this.tabs, this.body);
+    this.root.dataset.open = 'false';
+  }
+
+  /** Re-renders for the given slot (null closes). `hairBuiltIn`: v0 bodies carry hair; only colour applies. */
+  render(index: WardrobeIndex, cfg: AvatarConfig, slots: Slot[], slot: Slot | null, hairBuiltIn: boolean) {
+    this.slot = slot;
+    this.root.dataset.open = slot ? 'true' : 'false';
+    this.tabs.replaceChildren(
+      ...slots.map((s) => {
+        const b = el('button', 'org-tab', SLOT_LABELS[s]);
+        b.dataset.slot = s;
+        b.setAttribute('aria-pressed', String(s === slot));
+        b.addEventListener('click', () => this.cb.onTab(s));
+        return b;
+      }),
+    );
+    this.body.replaceChildren();
+    if (!slot) return;
+    const choice = cfg.outfit[slot];
+
+    // Type
+    const opts = optionsFor(index, cfg.body, slot);
+    const typeSec = this.section('Тип');
+    const grid = el('div', 'org-grid');
+    if (OPTIONAL_SLOTS.has(slot) && !(slot === 'hair' && hairBuiltIn)) {
+      grid.append(this.option(slot === 'hair' ? 'Без волос' : 'Нет', !choice, () => this.cb.onItem(slot, null)));
+    }
+    for (const o of opts) {
+      const b = this.option(o.label, choice?.item === o.logical, () => this.cb.onItem(slot, o.logical), o.logical);
+      if (!fitsNatively(index, o.logical, cfg.body)) {
+        b.classList.add('refit');
+        b.title = 'Сшито для другого тела, подогнано по скелету';
+      }
+      grid.append(b);
+    }
+    if (slot === 'hair' && hairBuiltIn && !opts.length) grid.append(el('p', 'org-note', 'Причёски этого тела встроены в модель; отдельные причёски появятся с wardrobe v1. Цвет можно менять.'));
+    typeSec.append(grid);
+
+    // Colour
+    const colSec = this.section('Цвет');
+    const sw = el('div', 'org-swatches');
+    const current = slot === 'hair' && hairBuiltIn && !choice ? (cfg.hairColor ?? null) : (choice?.color ?? null);
+    const orig = el('button', 'org-swatch org-swatch-orig', 'Исходный');
+    orig.setAttribute('aria-pressed', String(current === null));
+    orig.addEventListener('click', () => this.cb.onColor(slot, null));
+    sw.append(orig);
+    for (const hex of PALETTES[slot === 'hair' ? 'hair' : 'cloth']) {
+      const b = el('button', 'org-swatch');
+      b.style.background = hex;
+      b.title = hex;
+      b.dataset.color = hex;
+      b.setAttribute('aria-pressed', String(current === hex));
+      b.addEventListener('click', () => this.cb.onColor(slot, hex));
+      sw.append(b);
+    }
+    const picker = el('input', 'org-picker');
+    picker.type = 'color';
+    picker.value = current ?? '#888888';
+    picker.title = 'Любой цвет';
+    picker.addEventListener('input', () => this.cb.onColor(slot, picker.value));
+    sw.append(picker);
+    colSec.append(sw);
+    const disabled = !choice && !(slot === 'hair' && hairBuiltIn);
+    colSec.toggleAttribute('data-disabled', disabled);
+
+    // Size (garments only)
+    if (slot !== 'hair') {
+      const sizeSec = this.section('Размер');
+      const row = el('div', 'org-sizes');
+      for (const s of SIZES) {
+        const b = el('button', 'org-size', s);
+        b.dataset.size = s;
+        b.setAttribute('aria-pressed', String((choice?.size ?? 'M') === s));
+        b.addEventListener('click', () => this.cb.onSize(slot, s));
+        row.append(b);
+      }
+      sizeSec.append(row);
+      sizeSec.toggleAttribute('data-disabled', !choice);
+    }
+  }
+
+  private section(title: string): HTMLElement {
+    const s = el('section', 'org-sec');
+    s.append(el('h3', '', title));
+    this.body.append(s);
+    return s;
+  }
+
+  private option(label: string, on: boolean, click: () => void, id?: string): HTMLButtonElement {
+    const b = el('button', 'org-opt', label);
+    b.setAttribute('aria-pressed', String(on));
+    if (id) b.dataset.item = id;
+    b.addEventListener('click', click);
+    return b;
+  }
+}
