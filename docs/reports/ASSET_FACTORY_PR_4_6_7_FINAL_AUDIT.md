@@ -1,5 +1,7 @@
 # Asset Factory: final pre-merge audit of PR #4, #6, #7
 
+> Sections 2 to 8 describe round 1 (heads `5e34db4` / `01e9b2b` / `2920789`). Section 9 is round 2 after the fixes; section 1 gives the current verdict.
+
 Audit date: 2026-12-10 (UTC). Auditor: Claude (independent thread; earlier "mergeable" claims from other threads were not relied on, everything below was re-run).
 Scope: PR #4 (model showroom), PR #6 (security and rendering fixes), PR #7 (static demo bundle builder).
 Nothing was merged, closed, force-pushed or rewritten. This report lives on its own branch
@@ -7,19 +9,22 @@ Nothing was merged, closed, force-pushed or rewritten. This report lives on its 
 
 ## 1. Executive summary
 
-| PR | Head | Verdict | Why |
-|----|------|---------|-----|
-| #4 Model showroom | `5e34db4` | **READY** (to merge into its base, the PR #1 branch) | All functional checks, tests, strict typecheck, build and browser smoke (30/30) pass. One dev-server symlink gap belongs to the security scope of #6 (see F-1). |
-| #6 Security + rendering | `01e9b2b` | **NOT READY** | Its own scope ("symlink escapes", "regression coverage for every rejected path") is not met: the dev/preview server follows symlinks out of the runtime package (F-1, reproduced), and `checkPackagePath` accepts control characters/edge whitespace (F-2, only caught by the second guard, no test). Minimal fix ready. |
-| #7 Demo builder | `2920789` | **NOT READY** | Symlinks inside the runtime package are copied verbatim into the demo (F-3, reproduced: a link to a file outside the package ends up in the bundle). Smaller: `--extra` silently replaces a validated catalog entry (F-4). Minimal fix ready. |
+**Status after round 2 (2026-12-10 ~17:45 UTC): all three PRs READY, to be merged in the order #1 → #4 → #6 → #7.**
+
+| PR | Head (round 2) | Verdict | Notes |
+|----|----------------|---------|-------|
+| #4 Model showroom | `5e34db4` (unchanged) | **READY** (into its base, the PR #1 branch) | Functional scope verified; tests, strict typecheck, build, browser smoke 30/30. |
+| #6 Security + rendering | `fe56372` | **READY** | F-1 (dev server followed symlinks) and F-2 (control characters / edge whitespace in catalog paths) fixed with 14 regression tests. |
+| #7 Demo builder | `7efe86e` | **READY** | #6 merged forward (`a59ca78`); F-3 (symlinks copied into the demo) and F-4 (`--extra` replacing a validated entry) fixed with 3 regression tests. |
+
+Round 1 (same day, heads `5e34db4` / `01e9b2b` / `2920789`) found #6 and #7 NOT READY; the findings are kept below for the record.
+Val approved applying the minimal fixes; see section 9 for what changed and the re-run evidence.
 
 Important for merge order: **PR #4 does not target `main`.** Its base is `claude/project-thread-7x4x4n` (the PR #1 branch).
 The chain into `main` is therefore **#1 → #4 → #6 → #7**; #4/#6/#7 cannot reach `main` without #1.
 
-All three fixes together are 28 lines in 3 files: `docs/reports/ASSET_FACTORY_PR_4_6_7_PROPOSED_FIXES.patch`
-(applies to PR #7's head; F-1/F-2 belong on the PR #6 branch, F-3/F-4 on the PR #7 branch). With the patch applied:
-typecheck exit 0, showroom tests 104/104 + 24/24, and every reproduced escape is refused (section 5).
-Once applied (plus regression tests for each), #6 and #7 would be READY in my assessment.
+Remaining non-blocking items: F-5 (cosmetic file name), F-6 (render flags on model meshes, informational),
+F-7 (dot-only path segments, Windows untested), sibling-PR conflicts after #4 lands (#9 `tools/package.mjs`, #2 `README.md`).
 
 ## 2. Repository and PR state (checked 2026-12-10 ~17:20 UTC)
 
@@ -149,9 +154,53 @@ Merge conflicts: none inside the chain. Outside it (sibling PRs into the PR #1 b
 - GLB-internal external URIs are not checked by the showroom (GLTFLoader resolves them next to the GLB). With `?catalog=` same-origin only, this is limited to files the package itself provides. Informational.
 - F-5, F-6, F-7 are cosmetic/informational.
 
-## 8. Final merge recommendation
+## 8. Round 1 merge recommendation (superseded by section 9)
 
 - **PR #4: READY** to merge into its base after PR #1 (or once retargeted to `main` after #1 is merged).
 - **PR #6: NOT READY.** Apply F-1 and F-2 from `ASSET_FACTORY_PR_4_6_7_PROPOSED_FIXES.patch` (≈16 lines in `tools/runtime-plugin.ts` and `src/catalog/parse.ts`) with regression tests, then merge #6 forward into #7.
 - **PR #7: NOT READY.** Apply F-3 and F-4 (≈15 lines in `tools/build-demo.mjs`) with tests.
 - Nothing was merged. The dependency chain was re-checked at the end of the audit: unchanged (`8ac56e4` → `5e34db4` → `01e9b2b` → `2920789`).
+
+## 9. Round 2: fixes applied and re-verified
+
+Val approved applying the minimal fixes with regression tests (normal commits, no force-push, no merge).
+
+| Branch | New commit | Change |
+|--------|-----------|--------|
+| PR #6 `claude/showroom-fixes-1796809707` | `fe56372` | `tools/runtime-plugin.ts`: new `resolveServedFile()` = lexical `resolveInside()` + `realpath` containment; a symlink leading out of the package answers 403. `src/catalog/parse.ts`: `checkPackagePath` refuses control characters and edge whitespace. Tests: 13 path cases in `test/catalog.test.ts` (check + parser drops the asset), symlink fixture test in `test/resources.test.ts` (outside link, dir link, dangling, inside link still allowed, lexical escapes, missing). |
+| PR #7 `claude/showroom-demo-bundle-1796812992` | `a59ca78` (merge of #6 @ `fe56372`), `7efe86e` | `tools/build-demo.mjs`: `findSymlinks()` refuses a runtime package that contains symlinks; `extraIdCollisions()` refuses an `--extra` id that is already packaged. Both run before `checkOutDir`/`vite`, so nothing is built or deleted. Tests: 3 new in `tools/build-demo.test.mjs` incl. a CLI test asserting exit 1 and no output folder. |
+
+Negative control: with the implementation reverted and the new tests kept, 14 of 118 showroom tests fail on #6 and 3 of 27 demo tests fail on #7; with the fix all pass.
+
+Re-run from fresh `git worktree` checkouts of the pushed heads (`npm ci` root + app), Node v22.23.5:
+
+| Head | Command | Exit | Result |
+|------|---------|------|--------|
+| #6 `fe56372` | `npm test` (root) | 0 | 10/10 |
+| #6 | `npm --prefix apps/model-showroom run typecheck` | 0 | no errors |
+| #6 | `npm --prefix apps/model-showroom test` | 0 | vitest 118/118 |
+| #6 | `npm --prefix apps/model-showroom run build` | 0 | built |
+| #6 | browser smoke vs `vite preview` (M1 runtime, local NPC GLB) | 0 | 30/30 |
+| #6 | live `vite` dev server, runtime with outside symlinks: `/runtime/catalog.json`, `/runtime/leak.json`, `/runtime/tmpdir/outside-secret.txt` | | 200, **403**, **403** |
+| #7 `7efe86e` | `npm test` (root) | 0 | 10/10 |
+| #7 | typecheck | 0 | no errors |
+| #7 | `npm --prefix apps/model-showroom test` | 0 | vitest 118/118; node:test 27/27 |
+| #7 | build | 0 | built |
+| #7 | `npm run showroom:demo` ×2 (M1 runtime + 2 NPC `--extra`) | 0, 0 | 11 assets each; **34/34 files byte-identical** |
+| #7 | demo with symlinked runtime | 1 | "contains symlinks"; no output folder created |
+| #7 | demo with `--extra prop.d02.bench_a=<npc.glb>` | 1 | "would replace the packaged (validated) catalog entry"; no output folder |
+| #7 | browser smoke vs the generated demo (`python3 -m http.server`) | 0 | **34/34** (11 assets incl. 2 NPCs, KTX2 transcoded, no GPU accumulation, compare, local GLB, cross-origin `?catalog=` refused) |
+| all | `git status --short` after all runs; source runtime `diff -r` | | empty; unchanged |
+
+Path probes re-run against the new code: 0 of 33 catalog inputs resolve outside the package, and `"..\t/x.glb"`, `"..\n/x.glb"`, `"a/..\t/..\t/x.glb"`, `" ../x.glb"`, `"..%20/x.glb"` are now rejected by `checkPackagePath` itself.
+
+Dependency chain re-checked after the pushes: `main 229e6ce` ⊂ #1 `8ac56e4` ⊂ #4 `5e34db4` ⊂ #6 `fe56372` ⊂ #7 `7efe86e`; GitHub reports #4, #6, #7 (and #8) `mergeable_state: clean`; simulated merges onto `main` in order are all conflict-free and the result equals #7's tree.
+PR #8 (draft, based on the #7 branch) now lags two more commits on #7 and will need a merge-forward; its branch was not touched.
+
+### Final recommendation (round 2)
+
+- **PR #4: READY** (merge into the PR #1 branch after/with #1, or retarget to `main` after #1 is merged).
+- **PR #6: READY.**
+- **PR #7: READY.**
+- Use merge commits, in order #1 → #4 → #6 → #7. Do not delete the #7 branch while PR #8 is based on it.
+- Nothing was merged or closed; no force-push; no history rewritten.
