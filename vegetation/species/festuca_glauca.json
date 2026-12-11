@@ -1,0 +1,225 @@
+{
+  "schema": "vyracto.vegetation.species/1",
+  "version": "0.1.0",
+  "id": "festuca_glauca",
+  "display_name": "Blue fescue",
+  "botanical_name": "Festuca glauca",
+  "category": "ornamental_grass",
+  "tags": [
+    "grass",
+    "evergreen",
+    "ornamental",
+    "edging",
+    "drought_tolerant"
+  ],
+  "districts": [
+    "coastal_subtropical",
+    "temperate_northeast"
+  ],
+  "botany": {
+    "habit": "Small, dense, hemispherical tuft of fine, stiff, blue-grey needle-like leaves.",
+    "leaf": "Inrolled, 1-2 mm wide, 10-25 cm, glaucous blue-grey.",
+    "flowering": "Early summer: narrow straw-coloured panicles slightly above the foliage.",
+    "native_range": "Southern Europe; standard edging grass in Mediterranean-style planting."
+  },
+  "dimensions": {
+    "height_m": [
+      0.15,
+      0.45
+    ],
+    "crown_width_m": [
+      0.2,
+      0.45
+    ]
+  },
+  "strategy": {
+    "type": "procedural",
+    "archetype": "clump",
+    "params": {
+      "blades": {
+        "count": 240,
+        "length_m": [
+          0.14,
+          0.27
+        ],
+        "width_m": 0.0035,
+        "base_radius_m": 0.04,
+        "tilt_deg": [
+          0,
+          80
+        ],
+        "arch": 0.35,
+        "twist_deg": 15,
+        "segments": 5,
+        "tint_jitter": 0.06
+      },
+      "stalks": {
+        "count": 9,
+        "height_m": [
+          0.3,
+          0.4
+        ],
+        "tilt_deg": [
+          2,
+          25
+        ],
+        "mode": "full_card",
+        "head_cards": 2,
+        "base_radius_m": 0.03
+      }
+    }
+  },
+  "materials": {
+    "foliage": {
+      "rough": 0.86,
+      "atlas": {
+        "grid": [
+          2,
+          2
+        ],
+        "size": [
+          512,
+          512
+        ],
+        "roughness": [
+          0.55,
+          0.7
+        ],
+        "normal_strength": 1.0,
+        "palette": [
+          [
+            0.42,
+            0.56,
+            0.6
+          ],
+          [
+            0.47,
+            0.6,
+            0.63
+          ],
+          [
+            0.38,
+            0.52,
+            0.56
+          ]
+        ],
+        "veins": 2,
+        "taper_start": 0.55,
+        "tip_color": [
+          0.55,
+          0.6,
+          0.55
+        ],
+        "flower_palette": [
+          [
+            0.74,
+            0.7,
+            0.52
+          ],
+          [
+            0.78,
+            0.73,
+            0.55
+          ],
+          [
+            0.7,
+            0.65,
+            0.48
+          ]
+        ],
+        "bristles": 160,
+        "bristle_len": 0.06,
+        "plume_frac": 0.35,
+        "stem_color": [
+          0.7,
+          0.68,
+          0.5
+        ],
+        "cells": [
+          {
+            "painter": "blade",
+            "kind": "blade"
+          },
+          {
+            "painter": "plume",
+            "kind": "flower"
+          },
+          {
+            "painter": "blade",
+            "kind": "blade"
+          },
+          {
+            "painter": "plume",
+            "kind": "flower"
+          }
+        ]
+      }
+    }
+  },
+  "variation": {
+    "height_m": {
+      "dist": "normal",
+      "mean": 0.32,
+      "sd": 0.04
+    },
+    "crown_width_m": {
+      "dist": "normal",
+      "mean": 0.32,
+      "sd": 0.04
+    },
+    "yaw_deg": {
+      "dist": "uniform",
+      "min": 0,
+      "max": 360
+    },
+    "leaf_density": {
+      "dist": "uniform",
+      "min": 0.9,
+      "max": 1.1
+    },
+    "flower_density": {
+      "dist": "uniform",
+      "min": 0.3,
+      "max": 1.3
+    },
+    "leaf_hue_shift": {
+      "dist": "normal",
+      "mean": 0,
+      "sd": 0.008,
+      "clamp": [
+        -0.02,
+        0.02
+      ]
+    },
+    "leaf_value": {
+      "dist": "uniform",
+      "min": 0.94,
+      "max": 1.06
+    }
+  },
+  "lod_profile": "perennial",
+  "budget_class": "veg_perennial",
+  "texture_px": {
+    "foliage": 512
+  },
+  "source": {
+    "type": "procedural",
+    "origin": "factory/vegetation (clump archetype) + procedural atlas, this repository",
+    "references": [
+      "Botanical descriptions (habit, leaf, flower) summarised in botany; no third-party images are shipped or traced."
+    ],
+    "license_requirements": "None: fully procedural."
+  },
+  "license": {
+    "spdx": "LicenseRef-VYRACTO-Proprietary",
+    "attribution": null,
+    "third_party": []
+  },
+  "variants": {
+    "count": 1,
+    "base_seed": 808
+  },
+  "engine": {
+    "suggested_id": "veg.blue_fescue"
+  }
+}

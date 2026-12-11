@@ -1,0 +1,257 @@
+{
+  "schema": "vyracto.vegetation.species/1",
+  "id": "juniperus_virginiana",
+  "version": "0.1.0",
+  "display_name": "Eastern red cedar",
+  "botanical_name": "Juniperus virginiana",
+  "category": "evergreen_tree",
+  "tags": [
+    "conifer",
+    "evergreen",
+    "northeast",
+    "park"
+  ],
+  "districts": [
+    "temperate_northeast"
+  ],
+  "botany": {
+    "habit": "Dense narrow-oval to columnar crown; dark blue-green, slightly bronze in winter.",
+    "leaf": "Tiny scale leaves on four-sided shoots; juvenile needle-like leaves mixed in.",
+    "flowering": "None (dusty-blue berry-like cones).",
+    "bark": "Reddish-brown, shredding in long strips.",
+    "native_range": "Eastern North America; parks, highway edges, yards.",
+    "notes": "Conifer: foliage carried low (park, yard and median planting rather than tight sidewalk pits)."
+  },
+  "dimensions": {
+    "height_m": [
+      6,
+      16
+    ],
+    "crown_width_m": [
+      2.5,
+      6
+    ],
+    "trunk_diameter_m": [
+      0.2,
+      0.5
+    ]
+  },
+  "strategy": {
+    "type": "procedural",
+    "archetype": "branching",
+    "params": {
+      "trunk": {
+        "sinuosity": 0.08,
+        "flare": 0.55,
+        "lobes": 0.02,
+        "step_m": 0.24,
+        "height_m": 8.5,
+        "radius_m": 0.18,
+        "clear_stem_m": 0.6
+      },
+      "crown": {
+        "lobe_shell": true,
+        "attractors": 2600,
+        "influence_m": 1.3,
+        "kill_m": 0.3,
+        "step_m": 0.2,
+        "tropism": [
+          0,
+          0,
+          0.04
+        ],
+        "shell_bias": 0.75,
+        "lobes": 4,
+        "iterations": 200,
+        "shape": "ovate",
+        "centre_z": 5.4,
+        "radii": [
+          2.2,
+          2.2,
+          4.8
+        ]
+      },
+      "pipe": {
+        "exponent": 2.3,
+        "tip_radius_m": 0.007,
+        "min_radius_m": 0.007
+      },
+      "foliage": {
+        "cards": 3000,
+        "card_m": 0.9,
+        "fold_deg": 24,
+        "tip_depth": 4,
+        "normal_bend": 0.7,
+        "tint_jitter": 0.06,
+        "ao_floor": 0.36,
+        "droop": 0.08,
+        "min_height_frac": 1.0,
+        "ground_clearance_m": 0.15
+      }
+    }
+  },
+  "materials": {
+    "bark": {
+      "style": "fibrous",
+      "color": [
+        0.45,
+        0.28,
+        0.2
+      ],
+      "contrast": 1.1,
+      "lichen": 0.02,
+      "tile_m": [
+        0.4,
+        1.0
+      ]
+    },
+    "foliage": {
+      "rough": 0.86,
+      "atlas": {
+        "grid": [
+          2,
+          2
+        ],
+        "size": [
+          2048,
+          2048
+        ],
+        "roughness": [
+          0.6,
+          0.6
+        ],
+        "translucency_lift": 0.03,
+        "normal_strength": 1.6,
+        "palette": [
+          [
+            0.09,
+            0.17,
+            0.11
+          ],
+          [
+            0.11,
+            0.19,
+            0.12
+          ],
+          [
+            0.08,
+            0.15,
+            0.1
+          ],
+          [
+            0.13,
+            0.21,
+            0.13
+          ]
+        ],
+        "cells": [
+          {
+            "painter": "scale_spray",
+            "kind": "leaf"
+          },
+          {
+            "painter": "scale_spray",
+            "kind": "leaf"
+          },
+          {
+            "painter": "scale_spray",
+            "kind": "leaf"
+          },
+          {
+            "painter": "scale_spray",
+            "kind": "leaf"
+          }
+        ],
+        "segment_width": 0.018,
+        "depth": 4,
+        "stem_color": [
+          0.4,
+          0.28,
+          0.2
+        ]
+      }
+    }
+  },
+  "variation": {
+    "height_m": {
+      "dist": "normal",
+      "mean": 10.0,
+      "sd": 1.6
+    },
+    "crown_width_m": {
+      "dist": "normal",
+      "mean": 4.0,
+      "sd": 0.6
+    },
+    "yaw_deg": {
+      "dist": "uniform",
+      "min": 0,
+      "max": 360
+    },
+    "leaf_density": {
+      "dist": "uniform",
+      "min": 0.9,
+      "max": 1.1
+    },
+    "leaf_hue_shift": {
+      "dist": "normal",
+      "mean": 0,
+      "sd": 0.008,
+      "clamp": [
+        -0.02,
+        0.02
+      ]
+    },
+    "leaf_value": {
+      "dist": "uniform",
+      "min": 0.93,
+      "max": 1.07
+    },
+    "branch_density": {
+      "dist": "uniform",
+      "min": 0.9,
+      "max": 1.1
+    },
+    "crown_shape": {
+      "dist": "uniform",
+      "min": 0.92,
+      "max": 1.08
+    },
+    "trunk_lean_deg": {
+      "dist": "normal",
+      "mean": 0,
+      "sd": 1.5,
+      "clamp": [
+        -4,
+        4
+      ]
+    }
+  },
+  "lod_profile": "tree_street",
+  "budget_class": "veg_tree_large",
+  "texture_px": {
+    "foliage": 2048,
+    "bark": 512
+  },
+  "source": {
+    "type": "procedural",
+    "origin": "factory/vegetation (branching archetype) + procedural atlas, this repository",
+    "references": [
+      "Botanical descriptions (habit, leaf, flower) summarised in botany; no third-party images are shipped or traced."
+    ],
+    "license_requirements": "None: fully procedural."
+  },
+  "license": {
+    "spdx": "LicenseRef-VYRACTO-Proprietary",
+    "attribution": null,
+    "third_party": []
+  },
+  "variants": {
+    "count": 3,
+    "base_seed": 751
+  },
+  "engine": {
+    "suggested_id": "veg.eastern_red_cedar",
+    "notes": "Boston / New York districts. Instanced per sub-mesh: 2 draw calls (bark, foliage). LODs are separate files."
+  }
+}

@@ -96,10 +96,91 @@
         1.4
       ],
       "centre_tolerance_m": 0.18
+    },
+    "veg_tree_large": {
+      "triangles": [
+        30000,
+        9000,
+        2000
+      ],
+      "max_bytes": 3145728,
+      "height_m": [
+        3,
+        30
+      ],
+      "footprint_m": [
+        1,
+        25
+      ]
+    },
+    "veg_palm": {
+      "triangles": [
+        16000,
+        6000,
+        1600
+      ],
+      "max_bytes": 3145728,
+      "height_m": [
+        2,
+        30
+      ],
+      "footprint_m": [
+        1,
+        16
+      ]
+    },
+    "veg_shrub": {
+      "triangles": [
+        12000,
+        4000,
+        1000
+      ],
+      "max_bytes": 1572864,
+      "height_m": [
+        0.3,
+        5
+      ],
+      "footprint_m": [
+        0.3,
+        6
+      ]
+    },
+    "veg_perennial": {
+      "triangles": [
+        7000,
+        2400,
+        600
+      ],
+      "max_bytes": 1048576,
+      "height_m": [
+        0.1,
+        2.5
+      ],
+      "footprint_m": [
+        0.1,
+        3
+      ]
+    },
+    "veg_climber": {
+      "triangles": [
+        14000,
+        4500,
+        900
+      ],
+      "max_bytes": 2097152,
+      "height_m": [
+        0.5,
+        12
+      ],
+      "footprint_m": [
+        0.3,
+        12
+      ]
     }
   },
   "max_texture_px": 2048,
   "pivot_tolerance_m": 0.05,
   "lod_bbox_tolerance": 0.2,
-  "_character": "character: street NPC for crowds. Proposal by the factory (not in the VYRACTO guide yet): LOD0 <=18k tris for near NPCs, LOD1 <=6k mid, LOD2 <=2k far (built at 16k/5k/1.6k); 1 material, 1 texture set, 53 bones, <=4 influences."
+  "_character": "character: street NPC for crowds. Proposal by the factory (not in the VYRACTO guide yet): LOD0 <=18k tris for near NPCs, LOD1 <=6k mid, LOD2 <=2k far (built at 16k/5k/1.6k); 1 material, 1 texture set, 53 bones, <=4 influences.",
+  "_vegetation": "veg_* classes: proposals from the vegetation factory (2026-12-09), sized from measured demo assets and the density scene in docs/VEGETATION.md; pending CB-24 like the rest."
 }

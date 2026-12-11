@@ -1,0 +1,72 @@
+{
+  "name": "trees_more",
+  "description": "More tree species per district (conifers + broadleaf, 3 variants each) plus third variants of the first Northeast trees and olive/jacaranda variants 2-3.",
+  "species": [
+    "pinus_strobus",
+    "picea_abies",
+    "picea_pungens",
+    "tsuga_canadensis",
+    "thuja_occidentalis",
+    "juniperus_virginiana",
+    "betula_papyrifera",
+    "ginkgo_biloba",
+    "pyrus_calleryana",
+    "ulmus_americana",
+    "prunus_serrulata",
+    "pinus_pinea",
+    "pinus_canariensis",
+    "cupressus_sempervirens",
+    "araucaria_heterophylla",
+    "quercus_virginiana",
+    {
+      "species": "platanus_x_acerifolia",
+      "variants": [
+        3
+      ]
+    },
+    {
+      "species": "gleditsia_triacanthos",
+      "variants": [
+        3
+      ]
+    },
+    {
+      "species": "acer_rubrum",
+      "variants": [
+        3
+      ]
+    },
+    {
+      "species": "acer_platanoides",
+      "variants": [
+        3
+      ]
+    },
+    {
+      "species": "tilia_cordata",
+      "variants": [
+        3
+      ]
+    },
+    {
+      "species": "quercus_palustris",
+      "variants": [
+        3
+      ]
+    },
+    {
+      "species": "olea_europaea",
+      "variants": [
+        2,
+        3
+      ]
+    },
+    {
+      "species": "jacaranda_mimosifolia",
+      "variants": [
+        2,
+        3
+      ]
+    }
+  ]
+}

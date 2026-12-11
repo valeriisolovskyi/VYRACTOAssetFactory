@@ -1,0 +1,12 @@
+{
+  "name": "northeast",
+  "description": "Boston / New York street trees (district biome temperate_northeast): London plane, honey locust, red maple, Norway maple, littleleaf linden, pin oak.",
+  "species": [
+    "platanus_x_acerifolia",
+    "gleditsia_triacanthos",
+    "acer_rubrum",
+    "acer_platanoides",
+    "tilia_cordata",
+    "quercus_palustris"
+  ]
+}

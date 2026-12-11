@@ -1,0 +1,260 @@
+{
+  "schema": "vyracto.vegetation.species/1",
+  "id": "picea_pungens",
+  "version": "0.1.0",
+  "display_name": "Blue spruce",
+  "botanical_name": "Picea pungens f. glauca",
+  "category": "evergreen_tree",
+  "tags": [
+    "conifer",
+    "evergreen",
+    "northeast",
+    "yard"
+  ],
+  "districts": [
+    "temperate_northeast"
+  ],
+  "botany": {
+    "habit": "Dense, stiff, symmetrical cone with horizontal tiers down to the ground.",
+    "leaf": "Sharp silvery blue-green needles 2-3 cm.",
+    "flowering": "None.",
+    "bark": "Grey, scaly.",
+    "native_range": "Rocky Mountains; widely planted in northeastern front yards.",
+    "notes": "Conifer: foliage carried low (park, yard and median planting rather than tight sidewalk pits)."
+  },
+  "dimensions": {
+    "height_m": [
+      8,
+      20
+    ],
+    "crown_width_m": [
+      4,
+      8
+    ],
+    "trunk_diameter_m": [
+      0.25,
+      0.6
+    ]
+  },
+  "strategy": {
+    "type": "procedural",
+    "archetype": "branching",
+    "params": {
+      "trunk": {
+        "sinuosity": 0.04,
+        "flare": 0.55,
+        "lobes": 0.02,
+        "step_m": 0.24,
+        "height_m": 12.0,
+        "radius_m": 0.22,
+        "clear_stem_m": 0.5
+      },
+      "crown": {
+        "lobe_shell": true,
+        "attractors": 3000,
+        "influence_m": 1.8,
+        "kill_m": 0.4,
+        "step_m": 0.24,
+        "tropism": [
+          0,
+          0,
+          0.0
+        ],
+        "shell_bias": 0.8,
+        "lobes": 2,
+        "iterations": 200,
+        "shape": "cone",
+        "centre_z": 6.6,
+        "radii": [
+          3.6,
+          3.6,
+          6.8
+        ]
+      },
+      "pipe": {
+        "exponent": 2.3,
+        "tip_radius_m": 0.007,
+        "min_radius_m": 0.007
+      },
+      "foliage": {
+        "cards": 3200,
+        "card_m": 1.15,
+        "fold_deg": 24,
+        "tip_depth": 4,
+        "normal_bend": 0.7,
+        "tint_jitter": 0.06,
+        "ao_floor": 0.36,
+        "droop": 0.05,
+        "min_height_frac": 1.0,
+        "ground_clearance_m": 0.15
+      }
+    }
+  },
+  "materials": {
+    "bark": {
+      "style": "scaly",
+      "color": [
+        0.36,
+        0.34,
+        0.32
+      ],
+      "contrast": 0.9,
+      "lichen": 0.03,
+      "tile_m": [
+        0.6,
+        1.0
+      ]
+    },
+    "foliage": {
+      "rough": 0.8,
+      "atlas": {
+        "grid": [
+          2,
+          2
+        ],
+        "size": [
+          2048,
+          2048
+        ],
+        "roughness": [
+          0.6,
+          0.6
+        ],
+        "translucency_lift": 0.03,
+        "normal_strength": 1.6,
+        "palette": [
+          [
+            0.22,
+            0.3,
+            0.32
+          ],
+          [
+            0.26,
+            0.34,
+            0.36
+          ],
+          [
+            0.19,
+            0.27,
+            0.29
+          ],
+          [
+            0.29,
+            0.37,
+            0.38
+          ]
+        ],
+        "cells": [
+          {
+            "painter": "conifer_spray",
+            "kind": "leaf"
+          },
+          {
+            "painter": "conifer_spray",
+            "kind": "leaf"
+          },
+          {
+            "painter": "conifer_spray",
+            "kind": "leaf"
+          },
+          {
+            "painter": "conifer_spray",
+            "kind": "leaf"
+          }
+        ],
+        "leaf_len": 0.07,
+        "leaf_aspect": 0.12,
+        "laterals": 10,
+        "droop": -0.04,
+        "needles_per_point": 4.4,
+        "stem_color": [
+          0.5,
+          0.42,
+          0.3
+        ]
+      }
+    }
+  },
+  "variation": {
+    "height_m": {
+      "dist": "normal",
+      "mean": 13.0,
+      "sd": 1.8
+    },
+    "crown_width_m": {
+      "dist": "normal",
+      "mean": 6.0,
+      "sd": 0.8
+    },
+    "yaw_deg": {
+      "dist": "uniform",
+      "min": 0,
+      "max": 360
+    },
+    "leaf_density": {
+      "dist": "uniform",
+      "min": 0.9,
+      "max": 1.1
+    },
+    "leaf_hue_shift": {
+      "dist": "normal",
+      "mean": 0,
+      "sd": 0.008,
+      "clamp": [
+        -0.02,
+        0.02
+      ]
+    },
+    "leaf_value": {
+      "dist": "uniform",
+      "min": 0.93,
+      "max": 1.07
+    },
+    "branch_density": {
+      "dist": "uniform",
+      "min": 0.9,
+      "max": 1.1
+    },
+    "crown_shape": {
+      "dist": "uniform",
+      "min": 0.92,
+      "max": 1.08
+    },
+    "trunk_lean_deg": {
+      "dist": "normal",
+      "mean": 0,
+      "sd": 1.5,
+      "clamp": [
+        -4,
+        4
+      ]
+    }
+  },
+  "lod_profile": "tree_street",
+  "budget_class": "veg_tree_large",
+  "texture_px": {
+    "foliage": 2048,
+    "bark": 512
+  },
+  "source": {
+    "type": "procedural",
+    "origin": "factory/vegetation (branching archetype) + procedural atlas, this repository",
+    "references": [
+      "Botanical descriptions (habit, leaf, flower) summarised in botany; no third-party images are shipped or traced."
+    ],
+    "license_requirements": "None: fully procedural."
+  },
+  "license": {
+    "spdx": "LicenseRef-VYRACTO-Proprietary",
+    "attribution": null,
+    "third_party": []
+  },
+  "variants": {
+    "count": 3,
+    "base_seed": 721
+  },
+  "engine": {
+    "suggested_id": "veg.blue_spruce",
+    "notes": "Boston / New York districts. Instanced per sub-mesh: 2 draw calls (bark, foliage). LODs are separate files."
+  }
+}
