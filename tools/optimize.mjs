@@ -19,6 +19,7 @@ import { dedup, prune, weld, reorder, meshopt, listTextureSlots } from '@gltf-tr
 import { MeshoptEncoder } from 'meshoptimizer';
 import { encodeToKTX2 } from 'ktx2-encoder';
 import { PNG } from 'pngjs';
+import { loadRecipe } from './lib/recipe.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -62,7 +63,8 @@ export async function optimizeFile(src, dst, { maxTexturePx = 1024, maxNormalPx 
 
   // Material fixes the Blender exporter cannot express reliably.
   for (const m of doc.getRoot().listMaterials()) {
-    if (m.getAlphaMode() === 'MASK') m.setDoubleSided(true);
+    // vegetation foliage ships explicit back faces (extras.vyr_two_sided = 'duplicated'), see factory/vegetation/materials.py
+    if (m.getAlphaMode() === 'MASK' && m.getExtras()?.vyr_two_sided !== 'duplicated') m.setDoubleSided(true);
     report.materials.push({ name: m.getName(), alphaMode: m.getAlphaMode(), doubleSided: m.getDoubleSided() });
   }
 
@@ -110,13 +112,17 @@ async function main() {
   if (!ids.length) throw new Error('usage: node tools/optimize.mjs <asset-id> [...]');
   for (const id of ids) {
     const work = join(ROOT, 'work', id);
-    const recipe = JSON.parse(await readFile(join(ROOT, 'assets', id, 'asset.json'), 'utf8'));
+    const recipe = await loadRecipe(id);
     const files = (await readdir(work)).filter((f) => f.endsWith('.glb')).sort();
     const build = JSON.parse(await readFile(join(work, 'build.json'), 'utf8'));
     const reports = [];
     for (const f of files) {
       const t0 = performance.now();
-      const r = await optimizeFile(join(work, f), join(work, 'opt', f), { maxTexturePx: recipe.texture_max_px ?? 1024, maxNormalPx: recipe.normal_max_px ?? 1024,
+      // per-LOD texture caps (vegetation LOD profiles): lod_texture_max_px[lod] overrides texture_max_px
+      const lodN = Number(/_LOD(\d+)\.glb$/.exec(f)?.[1] ?? 0);
+      const lodMax = recipe.lod_texture_max_px?.[lodN];
+      const maxTex = lodMax ?? recipe.texture_max_px ?? 1024;
+      const r = await optimizeFile(join(work, f), join(work, 'opt', f), { maxTexturePx: maxTex, maxNormalPx: Math.min(maxTex, recipe.normal_max_px ?? 1024),
         aoPng: (() => { const l = Object.values(build.lods).find((x) => x.file.endsWith(f)); return l?.ao ? join(ROOT, l.ao) : null; })(),
         aoMaxPx: null });
       r.seconds = +((performance.now() - t0) / 1000).toFixed(1);

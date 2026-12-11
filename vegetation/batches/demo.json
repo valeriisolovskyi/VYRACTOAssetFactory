@@ -1,0 +1,14 @@
+{
+  "name": "demo",
+  "description": "First factory demonstration (vegetation brief section 12): jacaranda, olive, palm, three shrub variations, two flowering plants, two ornamental grasses.",
+  "species": [
+    "jacaranda_mimosifolia",
+    "olea_europaea",
+    "phoenix_canariensis",
+    { "species": "pittosporum_tobira", "variants": [1, 2, 3] },
+    "agapanthus_praecox",
+    "lavandula_angustifolia",
+    "pennisetum_alopecuroides",
+    "festuca_glauca"
+  ]
+}

@@ -26,6 +26,8 @@ import { describeImages, summarizeIssues, isKtx2Notice, KTX2_COMPAT_NOTICES, PIN
 
 // Re-exported so callers and tests have one import point for the policy.
 export { describeImages, summarizeIssues, isKtx2Notice, KTX2_COMPAT_NOTICES, PINNED_VALIDATOR_VERSION, POLICY_ID };
+// Ported from PR #5: generated vegetation recipes live in work/<id>/recipe.json (tools/lib/recipe.mjs).
+import { recipePath as resolveRecipePath } from './lib/recipe.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BUDGETS = JSON.parse(await readFile(join(ROOT, 'tools', 'budgets.json'), 'utf8'));
@@ -62,7 +64,7 @@ export async function validateAsset(id, { root = ROOT } = {}) {
   const lods = [];
 
   // 0. recipe and input files. Every path is derived from `root`.
-  const recipePath = join(root, 'assets', id, 'asset.json');
+  const recipePath = await resolveRecipePath(id, root);
   let recipe = {};
   try {
     recipe = JSON.parse(await readFile(recipePath, 'utf8'));
@@ -122,12 +124,35 @@ export async function validateAsset(id, { root = ROOT } = {}) {
     const dev = Math.max(...s0.map((v, k) => Math.abs(s[k] - v) / Math.max(v, 0.01)));
     add(lods[i].lod, 'lod.same_extent', dev <= BUDGETS.lod_bbox_tolerance, `max extent deviation ${(dev * 100).toFixed(0)}% from LOD0`);
   }
+  if (recipe?.vegetation && lods.length > 1) {
+    // PR #5: each LOD should cut triangles substantially, and never introduce new materials
+    const mats0 = new Set(lods[0].materials);
+    for (let i = 1; i < lods.length; i++) {
+      const r = lods[i].triangles / Math.max(1, lods[i - 1].triangles);
+      add(lods[i].lod, 'lod.reduction_ratio', r <= 0.6, `${(r * 100).toFixed(0)}% of LOD${lods[i - 1].lod} triangles`, 'warning');
+      add(lods[i].lod, 'lod.same_materials', lods[i].materials.every((m) => mats0.has(m)), `materials ${lods[i].materials.join(', ')}`);
+    }
+  }
+  // PR #5: export reproducibility (factory/veg.py repro writes work/<id>/repro.json)
+  let reproducible = null;
+  try {
+    const rp = JSON.parse(await readFile(join(root, 'work', id, 'repro.json'), 'utf8'));
+    const build = JSON.parse(await readFile(join(root, 'work', id, 'build.json'), 'utf8'));
+    const current = Object.entries(rp.lods).every(([l, r]) => build.lods[l]?.sha256 === r.reference);
+    if (!current) add(null, 'export.reproducible', false, `repro.json is from an earlier build (${rp.checked_at}): rerun factory/veg.py repro`, 'warning');
+    else {
+      reproducible = rp.identical;
+      add(null, 'export.reproducible', rp.identical, `rebuild ${rp.identical ? 'byte-identical' : 'differs'} (${rp.checked_at})`);
+    }
+  } catch {
+    if (recipe?.vegetation) add(null, 'export.reproducible', false, 'not checked yet: run factory/veg.py repro', 'warning');
+  }
 
   const errors = checks.filter((c) => c.status === 'error').length;
   const warnings = checks.filter((c) => c.status === 'warning').length;
   const result = { asset_id: id, version: recipe?.version ?? null, status: errors ? 'fail' : 'pass', errors, warnings, validated_at: new Date().toISOString(),
     validator: { gltf_validator: validatorVersion, policy: POLICY_ID, pinned_gltf_validator: PINNED_VALIDATOR_VERSION },
-    note: 'Technical validation only. Artistic approval is a separate human review.', lods, checks };
+    note: 'Technical validation only. Artistic approval is a separate human review.', reproducible, lods, checks };
   await mkdir(join(root, 'work', id), { recursive: true });
   await writeFile(join(root, 'work', id, 'validation.json'), JSON.stringify(result, null, 2) + '\n');
   return result;
@@ -217,7 +242,14 @@ async function validateLod({ id, f, lod, dir, root, io, budget, recipe, add }) {
   const missingImage = gltfRoot.listTextures().filter((t) => !t.getImage() || t.getImage().byteLength === 0);
   add(lod, 'textures.image_data', missingImage.length === 0, missingImage.length ? `${id} ${f}: texture(s) without image data: ${missingImage.map((t) => t.getName() || '(unnamed)').join(', ')}` : `${gltfRoot.listTextures().length} texture(s) with image data`);
   for (const m of gltfRoot.listMaterials()) {
-    if (/leaf|impostor/i.test(m.getName())) add(lod, `materials.alpha.${m.getName()}`, m.getAlphaMode() === 'MASK' && m.getDoubleSided(), `alphaMode=${m.getAlphaMode()}, doubleSided=${m.getDoubleSided()}`);
+    // PR #5: vegetation declares its cut-out slots (alpha_materials) and may carry back faces in the
+    // geometry instead of doubleSided (extras.vyr_two_sided = 'duplicated')
+    const alphaSlots = Array.isArray(recipe?.alpha_materials) ? recipe.alpha_materials : [];
+    const isAlphaSlot = alphaSlots.some((s) => m.getName().endsWith(`_${s}`));
+    if (/leaf|impostor/i.test(m.getName()) || isAlphaSlot) add(lod, `materials.alpha.${m.getName()}`, m.getAlphaMode() === 'MASK' && (m.getDoubleSided() || m.getExtras()?.vyr_two_sided === 'duplicated'), `alphaMode=${m.getAlphaMode()}, doubleSided=${m.getDoubleSided()}${m.getExtras()?.vyr_two_sided ? ', back faces in geometry' : ''}`);
+    if (recipe?.vegetation && isAlphaSlot) add(lod, `materials.alpha_cutoff.${m.getName()}`, Math.abs(m.getAlphaCutoff() - 0.5) < 1e-6, `alphaCutoff=${m.getAlphaCutoff()} (three.js alphaTest)`);
+    const unsupportedMat = m.listExtensions().map((e) => e.extensionName).filter((e) => !RUNTIME_EXTENSIONS.has(e));
+    if (unsupportedMat.length) add(lod, `materials.webgl_compat.${m.getName()}`, false, `material extensions not handled by the engine: ${unsupportedMat.join(', ')}`);
     if (m.getAlphaMode() === 'BLEND') add(lod, `materials.blend.${m.getName()}`, false, 'alpha BLEND: sorted transparency, keep rare', 'warning');
   }
 
@@ -233,11 +265,28 @@ async function validateLod({ id, f, lod, dir, root, io, budget, recipe, add }) {
   add(lod, 'pivot.base_at_y0', Math.abs(min[1]) <= tol, `min y = ${min[1].toFixed(3)} m`);
   const cx = (min[0] + max[0]) / 2, cz = (min[2] + max[2]) / 2;
   const footprint = Math.max(size[0], size[2]);
-  if ((recipe?.pivot ?? 'base_centre') === 'base_centre') add(lod, 'pivot.centred_xz', Math.abs(cx) <= Math.max(tol, footprint * 0.1) && Math.abs(cz) <= Math.max(tol, footprint * 0.1), `bbox centre x=${cx.toFixed(2)}, z=${cz.toFixed(2)} m`);
+  // PR #5: single-trunk vegetation is pivoted at the trunk foot: an asymmetric crown may sit off-centre
+  const trunkPivot = recipe?.vegetation?.pivot_mode === 'trunk_base';
+  const ctol = Math.max(tol, footprint * (trunkPivot ? 0.25 : 0.1));
+  if ((recipe?.pivot ?? 'base_centre') === 'base_centre') add(lod, 'pivot.centred_xz', Math.abs(cx) <= ctol && Math.abs(cz) <= ctol, `bbox centre x=${cx.toFixed(2)}, z=${cz.toFixed(2)} m (tolerance ${ctol.toFixed(2)} m${trunkPivot ? ', trunk-foot pivot' : ''})`);
   if (budget) {
     add(lod, 'scale.height', size[1] >= budget.height_m[0] && size[1] <= budget.height_m[1], `height ${size[1].toFixed(2)} m (expected ${budget.height_m.join('–')})`);
     add(lod, 'scale.footprint', footprint >= budget.footprint_m[0] && footprint <= budget.footprint_m[1], `footprint ${size[0].toFixed(2)} x ${size[2].toFixed(2)} m`);
     add(lod, 'budget.file_size', bytes.byteLength <= budget.max_bytes, `${(bytes.byteLength / 1048576).toFixed(2)} MiB (limit ${(budget.max_bytes / 1048576).toFixed(0)} MiB)`);
+  }
+  if (recipe?.vegetation) {
+    // PR #5: COLOR_0 (baked crown occlusion + tint) on foliage primitives; LOD0 inside the species range
+    const noColor = gltfRoot.listMeshes().flatMap((me) => me.listPrimitives()).filter((p) => /_foliage$/.test(p.getMaterial()?.getName() ?? '') && !p.getAttribute('COLOR_0')).length;
+    add(lod, 'vegetation.vertex_colour', noColor === 0, `${noColor} foliage primitives without COLOR_0`, 'warning');
+    const ex = recipe.vegetation.dimensions_expected, k = recipe.vegetation.variation ?? {};
+    if (lod === 0 && ex?.height_m) {
+      const hOk = size[1] >= ex.height_m[0] * 0.95 && size[1] <= ex.height_m[1] * 1.05;
+      add(lod, 'vegetation.height_in_species_range', hOk, `height ${size[1].toFixed(2)} m, species ${ex.height_m.join('–')} m (variant target ${k.height_m ?? '-'})`);
+      if (ex.crown_width_m) {
+        const wOk = footprint >= ex.crown_width_m[0] * 0.8 && footprint <= ex.crown_width_m[1] * 1.2;
+        add(lod, 'vegetation.width_in_species_range', wOk, `crown ${footprint.toFixed(2)} m, species ${ex.crown_width_m.join('–')} m`);
+      }
+    }
   }
   return {
     validatorVersion,

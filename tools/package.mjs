@@ -15,6 +15,8 @@ import { fileURLToPath } from 'node:url';
 import { POLICY_ID, PINNED_VALIDATOR_VERSION } from './lib/validator-policy.mjs';
 import { readGlbJson, glbAnimations } from './lib/glb-info.mjs';
 
+import { loadRecipe } from './lib/recipe.mjs';
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist', 'runtime');
 const readJson = async (p) => JSON.parse(await readFile(p, 'utf8'));
@@ -48,7 +50,7 @@ export async function releaseGateProblems(id, recipe, val, work) {
 }
 
 async function packageAsset(id) {
-  const recipe = await readJson(join(ROOT, 'assets', id, 'asset.json'));
+  const recipe = await loadRecipe(id);
   const work = join(ROOT, 'work', id);
   const build = await readJson(join(work, 'build.json'));
   const opt = await readJson(join(work, 'optimize.json'));
@@ -92,7 +94,15 @@ async function packageAsset(id) {
     optimization: { status: 'optimized', geometry: 'EXT_meshopt_compression (glTF-Transform meshopt, level medium)', textures: opt.policy },
     validation: { status: val.status, errors: val.errors, warnings: val.warnings, validated_at: val.validated_at, report: `work/${id}/validation.json` },
     art_review: { status: 'pending', note: 'Technical validation is not artistic approval.' },
-    previews, engine: recipe.engine,
+    previews, engine: recipe.engine, ...(recipe.tags ? { tags: recipe.tags } : {}),
+    ...(recipe.vegetation ? { vegetation: {
+      species_id: recipe.vegetation.species_id, botanical_name: recipe.vegetation.botanical_name, category: recipe.vegetation.category,
+      variant: recipe.vegetation.variant, districts: recipe.vegetation.districts ?? null, species_file: recipe.vegetation.species_file, species_sha256: recipe.vegetation.species_sha256,
+      strategy: { type: recipe.vegetation.strategy.type, archetype: recipe.vegetation.strategy.archetype ?? null, source_id: recipe.vegetation.strategy.source_id ?? null },
+      variation: recipe.vegetation.variation, dimensions_expected: recipe.vegetation.dimensions_expected,
+      lod_switch_m: recipe.vegetation.lod_profile.switch_m, normalisation: build.normalisation,
+      reproducible: val.reproducible ?? null,
+    } } : {}),
   };
   const manifest = lods.map((l) => ({
     id: l.lod === 0 ? id : `${id}.lod${l.lod}`, kind: 'glb', url: l.url, bytes: l.bytes, temporary: false,
