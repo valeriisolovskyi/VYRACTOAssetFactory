@@ -223,7 +223,32 @@ async function validateLod({ id, f, lod, dir, root, io, budget, recipe, add }) {
 
   // 5. scale and pivot
   if (!scene || prims === 0 || missingPos > 0) return { validatorVersion };
-  const { min, max } = getBounds(scene);
+  // Skinned meshes (PR #2): Meshopt quantisation moves the dequantisation transform into the inverse
+  // bind matrices, so node-based bounds are meaningless; measure the unquantised Blender export
+  // (bind pose, work/<id>/<file>) instead. A missing bind-pose source is a failed check, not a pass.
+  const skinned = gltfRoot.listSkins().length > 0;
+  let boundsScene = scene;
+  if (skinned) {
+    const src = join(root, 'work', id, f);
+    try {
+      const bdoc = await io.read(src);
+      boundsScene = bdoc.getRoot().getDefaultScene() ?? bdoc.getRoot().listScenes()[0];
+    } catch (e) {
+      add(lod, 'files.bind_pose_source', false, `${id} ${f}: cannot read ${src}: ${errText(e)}`);
+      return { validatorVersion };
+    }
+    const skins = gltfRoot.listSkins();
+    const joints = Math.max(...skins.map((s) => s.listJoints().length));
+    add(lod, 'skin.joints', joints <= 64, `${skins.length} skin(s), ${joints} joints (limit 64 for GPU skinning uniforms)`);
+    const req = recipe?.animations?.required ?? [];
+    const clips = gltfRoot.listAnimations().map((a) => a.getName());
+    add(lod, 'animation.clips', req.every((c) => clips.includes(c)), `clips: ${clips.join(', ') || 'none'}; required: ${req.join(', ') || 'none'}`);
+    for (const mesh of gltfRoot.listMeshes()) for (const p of mesh.listPrimitives()) {
+      const ok = p.getAttribute('JOINTS_0') && p.getAttribute('WEIGHTS_0') && !p.getAttribute('JOINTS_1');
+      add(lod, `skin.influences.${mesh.getName()}`, !!ok, ok ? 'JOINTS_0/WEIGHTS_0 only (<= 4 influences)' : 'missing or more than 4 influences');
+    }
+  }
+  const { min, max } = getBounds(boundsScene);
   if (![...min, ...max].every(Number.isFinite)) {
     add(lod, 'structure.bounds', false, `${id} ${f}: scene has no measurable geometry`);
     return { validatorVersion };
@@ -233,7 +258,10 @@ async function validateLod({ id, f, lod, dir, root, io, budget, recipe, add }) {
   add(lod, 'pivot.base_at_y0', Math.abs(min[1]) <= tol, `min y = ${min[1].toFixed(3)} m`);
   const cx = (min[0] + max[0]) / 2, cz = (min[2] + max[2]) / 2;
   const footprint = Math.max(size[0], size[2]);
-  if ((recipe?.pivot ?? 'base_centre') === 'base_centre') add(lod, 'pivot.centred_xz', Math.abs(cx) <= Math.max(tol, footprint * 0.1) && Math.abs(cz) <= Math.max(tol, footprint * 0.1), `bbox centre x=${cx.toFixed(2)}, z=${cz.toFixed(2)} m`);
+  // characters (PR #2): pivot is between the ankles; the A-pose bind pose holds the hands forward,
+  // so the bind-pose bbox centre sits ahead of the pivot (budget centre_tolerance_m)
+  const ctol = budget?.centre_tolerance_m ?? Math.max(tol, footprint * 0.1);
+  if ((recipe?.pivot ?? 'base_centre') === 'base_centre') add(lod, 'pivot.centred_xz', Math.abs(cx) <= ctol && Math.abs(cz) <= ctol, `bbox centre x=${cx.toFixed(2)}, z=${cz.toFixed(2)} m (tolerance ${ctol.toFixed(2)} m)`);
   if (budget) {
     add(lod, 'scale.height', size[1] >= budget.height_m[0] && size[1] <= budget.height_m[1], `height ${size[1].toFixed(2)} m (expected ${budget.height_m.join('–')})`);
     add(lod, 'scale.footprint', footprint >= budget.footprint_m[0] && footprint <= budget.footprint_m[1], `footprint ${size[0].toFixed(2)} x ${size[2].toFixed(2)} m`);

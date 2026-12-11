@@ -79,9 +79,27 @@
         5,
         200
       ]
+    },
+    "character": {
+      "triangles": [
+        18000,
+        6000,
+        2000
+      ],
+      "max_bytes": 4194304,
+      "height_m": [
+        1.4,
+        2.1
+      ],
+      "footprint_m": [
+        0.3,
+        1.4
+      ],
+      "centre_tolerance_m": 0.18
     }
   },
   "max_texture_px": 2048,
   "pivot_tolerance_m": 0.05,
-  "lod_bbox_tolerance": 0.2
+  "lod_bbox_tolerance": 0.2,
+  "_character": "character: street NPC for crowds. Proposal by the factory (not in the VYRACTO guide yet): LOD0 <=18k tris for near NPCs, LOD1 <=6k mid, LOD2 <=2k far (built at 16k/5k/1.6k); 1 material, 1 texture set, 53 bones, <=4 influences."
 }

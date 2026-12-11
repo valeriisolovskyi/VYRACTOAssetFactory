@@ -49,6 +49,11 @@ npm test                                                                 # Node-
 - LODs as separate files `<stem>_LOD<n>.glb`; the engine has no LOD switching yet.
 - Runtime files are content-hashed: `<stem>_LOD0.<sha256[:10]>.glb`.
 
+## Characters
+
+Casual street NPCs (rigged, walk/idle clips, LOD0-2) are described in [docs/NPC.md](docs/NPC.md).
+They need the CC0 MakeHuman data: `tools/third_party/fetch_mpfb.sh`.
+
 ## Model showroom
 
 `apps/model-showroom/` is a standalone three.js + TypeScript (Vite) app for inspecting packaged
