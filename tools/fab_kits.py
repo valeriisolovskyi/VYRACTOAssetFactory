@@ -28,11 +28,14 @@ for m in man:
         "id": aid, "name": f"{m['title']} ({idx.upper()}, Megascans kit)",
         "category": "kit/building" if bld else "kit/street", "district": "NE" if bld else "ALL",
         "version": "0.1.0", "generator": "fab_import", "seed": 0, "file_stem": aid.replace('.', '_'),
-        "lods": [0],
+        "lods": [0, 1, 2] if bld else [0, 1],
         "params": {"kind": "kit", "source_dir": m['src_dir'], "model_glob": "*_tier_2.gltf",
-                   "piece_pivot": pivot, "gap_m": 0.5, **({"texture_px": 1024} if pivot == "base_centre" else {})},
+                   "piece_pivot": pivot, "gap_m": 0.5, **({"texture_px": 1024} if pivot == "base_centre" else {}),
+                   # integrated-GPU budget (docs/PERF.md): LOD1 ~30 %, LOD2 ~8 % of the scan's triangles
+                   "decimate": {"1": 0.3, "2": 0.08} if bld else {"1": 0.25}},
         "budget_class": "building_kit" if bld else "street_kit",
-        "pivot": "kit", "front": "+Z", "texture_max_px": 2048, "normal_max_px": 2048,
+        "pivot": "kit", "front": "+Z", "texture_max_px": 1024, "normal_max_px": 1024,
+        "lod_texture_max_px": {"1": 512, "2": 256} if bld else {"1": 256},
         "source": {"type": "fab", "origin": f"https://www.fab.com/listings/{m['uid']}", "title": m['title'],
                    "local_dir": f"third_party/fab/{m['src_dir']}", "redistributable": False},
         "license": {"spdx": "LicenseRef-Fab-Standard", "attribution": None, "third_party": [{

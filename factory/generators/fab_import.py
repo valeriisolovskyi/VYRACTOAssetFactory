@@ -479,6 +479,16 @@ def build_kit(params: dict, lod: int, name: str, work: Path):
     for o in [o for o in bpy.data.objects if o.type != "MESH"]:
         bpy.data.objects.remove(o)
     unit_fix = _inch_fix(src, meshes) if params.get("unit_check", True) else 1.0
+    ratio = (params.get("decimate") or {}).get(str(lod))
+    if ratio and ratio < 1.0:   # far LODs: collapse-decimate every piece, snapping origin unchanged
+        for o in meshes:
+            if len(o.data.polygons) < 24:
+                continue
+            mod = o.modifiers.new("decimate", "DECIMATE")
+            mod.ratio = ratio
+            mod.use_collapse_triangulate = True
+            bpy.context.view_layer.objects.active = o
+            bpy.ops.object.modifier_apply(modifier=mod.name)
     for i, o in enumerate(meshes):
         if not params.get("keep_vertex_colors"):
             for ca in list(o.data.color_attributes):
@@ -501,7 +511,7 @@ def build_kit(params: dict, lod: int, name: str, work: Path):
         pieces.append(o)
     _images_to_png(work / "textures" / "src", params.get("texture_px", 2048))
     _plain_pbr()
-    return pieces, {"kit": True, "piece_pivot": pivot, "unit_fix": unit_fix, "pieces": info_pieces}
+    return pieces, {"kit": True, "piece_pivot": pivot, "unit_fix": unit_fix, "decimate": ratio, "pieces": info_pieces}
 
 
 def build(params: dict, tex: dict, lod: int, seed: int):

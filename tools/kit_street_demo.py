@@ -123,7 +123,7 @@ views=[{"name":"bshops","pos":[25.5,1.7,8.5],"target":[30,2.4,0],"fov":60},{"nam
        {"name":"road","pos":[-6,4.5,10],"target":[30,7,7],"fov":55},
        {"name":"brick","pos":[34,2.2,13],"target":[38,6,0],"fov":60},
        {"name":"curb","pos":[10,1.2,9],"target":[14,0,4],"fov":50}]
-L={"width":1920,"height":1080,"sun":[0.62,0.55,0.55],"ground":"#3d3c3b","extent":140,"place":place,"boxes":boxes,"views":views,"slots":slots,"optimize":os.environ.get("KIT_OPT","1")=="1"}
+L={"width":1920,"height":1080,"sun":[0.62,0.55,0.55],"ground":"#3d3c3b","extent":140,"place":place,"boxes":boxes,"views":views,"slots":slots,"optimize":os.environ.get("KIT_OPT","1")=="1","lod_dist":[0,25,80],"slot_cull_m":60,"tier":os.environ.get("KIT_TIER","high")}
 json.dump(L,open(sys.argv[1],'w'))
 # engine-facing slot manifest: what can be bought, where, at which size
 man={"version":1,"street":STREET,"slots":[{k:v for k,v in sl.items() if k!="content"} | {"aspect":round(sl["size"][0]/sl["size"][1],3),"group":sl["id"].rsplit(".",1)[0]} for sl in slots]}

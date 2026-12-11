@@ -8,20 +8,27 @@
   "seed": 0,
   "file_stem": "kit_street_ms_street_curbs_b",
   "lods": [
-    0
+    0,
+    1
   ],
   "params": {
     "kind": "kit",
     "source_dir": "street_curbs_semf4",
     "model_glob": "*_tier_2.gltf",
     "piece_pivot": "authored",
-    "gap_m": 0.5
+    "gap_m": 0.5,
+    "decimate": {
+      "1": 0.25
+    }
   },
   "budget_class": "street_kit",
   "pivot": "kit",
   "front": "+Z",
-  "texture_max_px": 2048,
-  "normal_max_px": 2048,
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "lod_texture_max_px": {
+    "1": 256
+  },
   "source": {
     "type": "fab",
     "origin": "https://www.fab.com/listings/1df1ddcf-8cd0-4e3a-b9f5-d2b396f05009",

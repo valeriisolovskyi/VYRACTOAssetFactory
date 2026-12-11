@@ -8,7 +8,8 @@
   "seed": 0,
   "file_stem": "kit_street_ms_urban_european_park_bench_wood_medium_01_a",
   "lods": [
-    0
+    0,
+    1
   ],
   "params": {
     "kind": "kit",
@@ -16,13 +17,19 @@
     "model_glob": "*_tier_2.gltf",
     "piece_pivot": "base_centre",
     "gap_m": 0.5,
-    "texture_px": 1024
+    "texture_px": 1024,
+    "decimate": {
+      "1": 0.25
+    }
   },
   "budget_class": "street_kit",
   "pivot": "kit",
   "front": "+Z",
-  "texture_max_px": 2048,
-  "normal_max_px": 2048,
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "lod_texture_max_px": {
+    "1": 256
+  },
   "source": {
     "type": "fab",
     "origin": "https://www.fab.com/listings/76bbd18d-3f97-4edc-a25d-79e0b6f2d238",

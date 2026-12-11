@@ -8,20 +8,27 @@
   "seed": 0,
   "file_stem": "kit_street_ms_modular_curb_kit_a",
   "lods": [
-    0
+    0,
+    1
   ],
   "params": {
     "kind": "kit",
     "source_dir": "modular_curb_kit_xbttdihdw",
     "model_glob": "*_tier_2.gltf",
     "piece_pivot": "authored",
-    "gap_m": 0.5
+    "gap_m": 0.5,
+    "decimate": {
+      "1": 0.25
+    }
   },
   "budget_class": "street_kit",
   "pivot": "kit",
   "front": "+Z",
-  "texture_max_px": 2048,
-  "normal_max_px": 2048,
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "lod_texture_max_px": {
+    "1": 256
+  },
   "source": {
     "type": "fab",
     "origin": "https://www.fab.com/listings/b982cdde-e656-4a30-a5d1-011723a5ed77",

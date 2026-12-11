@@ -8,20 +8,27 @@
   "seed": 0,
   "file_stem": "kit_street_ms_modular_stairs_kit_b",
   "lods": [
-    0
+    0,
+    1
   ],
   "params": {
     "kind": "kit",
     "source_dir": "modular_stairs_kit_wjfmed1dw",
     "model_glob": "*_tier_2.gltf",
     "piece_pivot": "authored",
-    "gap_m": 0.5
+    "gap_m": 0.5,
+    "decimate": {
+      "1": 0.25
+    }
   },
   "budget_class": "street_kit",
   "pivot": "kit",
   "front": "+Z",
-  "texture_max_px": 2048,
-  "normal_max_px": 2048,
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "lod_texture_max_px": {
+    "1": 256
+  },
   "source": {
     "type": "fab",
     "origin": "https://www.fab.com/listings/2e1f1c1b-f77b-4937-9c28-f42ba72e66c1",

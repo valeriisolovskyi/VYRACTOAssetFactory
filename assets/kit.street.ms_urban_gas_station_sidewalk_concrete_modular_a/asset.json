@@ -8,20 +8,27 @@
   "seed": 0,
   "file_stem": "kit_street_ms_urban_gas_station_sidewalk_concrete_modular_a",
   "lods": [
-    0
+    0,
+    1
   ],
   "params": {
     "kind": "kit",
     "source_dir": "urban_gas_station_sidewalk_concrete_modular_ymdpai0pf",
     "model_glob": "*_tier_2.gltf",
     "piece_pivot": "authored",
-    "gap_m": 0.5
+    "gap_m": 0.5,
+    "decimate": {
+      "1": 0.25
+    }
   },
   "budget_class": "street_kit",
   "pivot": "kit",
   "front": "+Z",
-  "texture_max_px": 2048,
-  "normal_max_px": 2048,
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "lod_texture_max_px": {
+    "1": 256
+  },
   "source": {
     "type": "fab",
     "origin": "https://www.fab.com/listings/5e8f70ee-3365-45cf-a935-0cbbd6f26eef",

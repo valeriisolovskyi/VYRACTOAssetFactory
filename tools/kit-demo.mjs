@@ -32,17 +32,18 @@ document.body.appendChild(renderer.domElement);
 const ktx2 = new KTX2Loader().setTranscoderPath('/node_modules/three/examples/jsm/libs/basis/').detectSupport(renderer);
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2);
 const cache = {};
-async function kit(id) {
-  if (!cache[id]) cache[id] = Promise.all([loader.loadAsync('/glb/' + id), fetch('/build/' + id).then((r) => r.json())]).then(([g, b]) => {
+async function kit(id, lod = 0) {
+  const ck = id + '@' + lod;
+  if (!cache[ck]) cache[ck] = Promise.all([loader.loadAsync('/glb/' + id + '/' + lod), fetch('/build/' + id).then((r) => r.json())]).then(([g, b]) => {
     const ps = []; g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (o.isMesh) ps.push(o); }); ps.sort((a, b) => a.name.localeCompare(b.name));
-    const info = b.info.lod0_info.pieces; let x = 0;
+    const info = (b.info['lod' + lod + '_info'] || b.info.lod0_info).pieces; let x = 0;
     ps.forEach((p, i) => {   // preview offset (layout_offset_x_m, or recomputed from sizes for older builds)
       const pi = info[i]; const off = pi.layout_offset_x_m ?? (x - pi.min_m[0]); x += pi.size_m[0] + 0.5;
       p.userData.base = p.matrixWorld.clone().premultiply(new THREE.Matrix4().makeTranslation(-off, 0, 0));
     });
     return { scene: g.scene, pieces: ps };
   });
-  return cache[id];
+  return cache[ck];
 }
 function stage(sunDir, ground, extent) {
   const scene = new THREE.Scene();
@@ -53,7 +54,7 @@ function stage(sunDir, ground, extent) {
   scene.environment = pm.fromScene(env, 0.02).texture; scene.environmentIntensity = 0.3;
   scene.add(new THREE.HemisphereLight(0xdfe9ff, 0x8a7a66, 0.2));
   const key = new THREE.DirectionalLight(0xfff1dc, 1.5); key.position.copy(sun).multiplyScalar(120); key.castShadow = true;
-  key.shadow.mapSize.set(4096, 4096); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.05;
+  key.shadow.mapSize.setScalar(window.__tier === 'low' ? 2048 : 4096); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.05;
   const s = key.shadow.camera; s.left = s.bottom = -extent; s.right = s.top = extent; s.far = 400; s.updateProjectionMatrix();
   scene.add(key, key.target);
   if (ground) { const g = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ color: ground, roughness: 0.95 })); g.rotation.x = -Math.PI / 2; g.position.y = -0.002; g.receiveShadow = true; scene.add(g); }
@@ -77,10 +78,12 @@ window.sheet = async (ids) => {
   renderer.render(scene, cam);
   return labels.map((l) => { const v = new THREE.Vector3(l.x, l.y, l.z).project(cam); return { ...l, sx: (v.x + 1) / 2 * W, sy: (1 - v.y) / 2 * H }; });
 };
-window.compose = async (L0) => { let L = L0;
+window.compose = async (L0) => { let L = L0; window.__tier = L.tier;
   const scene = stage(L.sun || [0.5, 0.7, 0.6], L.ground ?? '#8c877f', L.extent || 60);
   // optimize: merge each building's pieces per material (few draw calls), instance repeated props/curbs
   const opt = !!L.optimize, merged = new Map(), inst = new Map();
+  const LOFF = L.tier === 'low' ? 1 : 0;   // low tier (integrated GPU): start one LOD further
+  const LODS = L.lod_dist ? L.lod_dist.map((_, i) => i) : [0];   // lod_dist e.g. [0, 35, 110]
   const toFloat = (geo, mat4) => {
     const g = new THREE.BufferGeometry();
     for (const n of ['position', 'normal', 'uv']) { const a = geo.getAttribute(n); if (!a) continue; const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) f[i * a.itemSize + c] = a.getComponent(i, c); g.setAttribute(n, new THREE.BufferAttribute(f, a.itemSize)); }
@@ -94,8 +97,14 @@ window.compose = async (L0) => { let L = L0;
       if (!src) throw new Error('no piece ' + p.piece + ' in ' + p.kit);
       const gm = new THREE.Matrix4().compose(new THREE.Vector3(...p.pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, THREE.MathUtils.degToRad(p.rotY || 0), 0)), new THREE.Vector3(...(p.scale || [1, 1, 1])));
       const world = gm.multiply(src.userData.base);
-      if (p.g && p.g !== 'props' && p.g !== 'curb') { const key = p.g + '|' + src.material.uuid; if (!merged.has(key)) merged.set(key, { mat: src.material, geos: [] }); merged.get(key).geos.push(toFloat(src.geometry, world)); }
-      else { const key = p.kit + '#' + (p.piece ?? 0); if (!inst.has(key)) inst.set(key, { src, ms: [] }); inst.get(key).ms.push(world); }
+      if (p.g && p.g !== 'props' && p.g !== 'curb') {
+        for (const lod of LODS) {
+          const kl = await kit(p.kit, Math.min(lod + LOFF, 2)).catch(() => null); const sl = kl && kl.pieces[p.piece ?? 0]; if (!sl) continue;
+          const wl = new THREE.Matrix4().compose(new THREE.Vector3(...p.pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, THREE.MathUtils.degToRad(p.rotY || 0), 0)), new THREE.Vector3(...(p.scale || [1, 1, 1]))).multiply(sl.userData.base);
+          const key = p.g + '|' + lod + '|' + sl.material.uuid; if (!merged.has(key)) merged.set(key, { g: p.g, lod, mat: sl.material, geos: [] }); merged.get(key).geos.push(toFloat(sl.geometry, wl));
+        }
+      }
+      else { const ch = Math.floor(p.pos[0] / (L.chunk_m || 32)) + ',' + Math.floor(p.pos[2] / (L.chunk_m || 32)); const key = ch + '|' + p.kit + '#' + (p.piece ?? 0); if (!inst.has(key)) inst.set(key, { ch, kit: p.kit, piece: p.piece ?? 0, ms: [], g: p.g }); inst.get(key).ms.push({ pos: p.pos, rotY: p.rotY || 0, scale: p.scale }); }
       continue;
     }
     if (!src) throw new Error('no piece ' + p.piece + ' in ' + p.kit);
@@ -113,8 +122,33 @@ window.compose = async (L0) => { let L = L0;
     const orm = t('ORM');
     return new THREE.MeshStandardMaterial({ map: t('B', true), normalMap: t('N'), roughnessMap: orm, aoMap: orm, metalness: 0, color: b.tint || '#ffffff' });
   };
-  for (const { mat, geos } of merged.values()) { const m = new THREE.Mesh(mergeGeometries(geos), mat); m.castShadow = m.receiveShadow = true; scene.add(m); }
-  for (const { src, ms } of inst.values()) { const m = new THREE.InstancedMesh(src.geometry, src.material, ms.length); ms.forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); }
+  const lodObj = new Map();
+  for (const { g, lod, mat, geos } of merged.values()) {
+    const m = new THREE.Mesh(mergeGeometries(geos), mat); m.castShadow = m.receiveShadow = true;
+    if (!L.lod_dist) { scene.add(m); continue; }
+    if (!lodObj.has(g)) lodObj.set(g, L.lod_dist.map(() => new THREE.Group()));
+    lodObj.get(g)[lod].add(m);
+  }
+  for (const levels of lodObj.values()) {
+    const o = new THREE.LOD(); const c = new THREE.Box3(); levels.forEach((gr) => c.expandByObject(gr)); const ctr = c.getCenter(new THREE.Vector3());
+    levels.forEach((gr, i) => { gr.position.sub(ctr); o.addLevel(gr, L.lod_dist[i]); }); o.position.copy(ctr); scene.add(o);
+  }
+  // props/curbs: instanced per street chunk; chunk LOD = [kit LOD0 | LOD1 | hidden] (low tier: LOD1 | hidden)
+  const chunks = new Map(), PD = L.prop_lod_dist || [0, 25, 90];
+  for (const it of inst.values()) {
+    if (!chunks.has(it.ch)) chunks.set(it.ch, { levels: [new THREE.Group(), new THREE.Group()], box: new THREE.Box3() });
+    const c = chunks.get(it.ch);
+    for (const lv of [0, 1]) {
+      const kl = await kit(it.kit, Math.min(lv + LOFF, 1)).catch(() => null) || await kit(it.kit, 0); const sl = kl.pieces[it.piece];
+      const m = new THREE.InstancedMesh(sl.geometry, sl.material, it.ms.length);
+      it.ms.forEach((q, i) => { const w = new THREE.Matrix4().compose(new THREE.Vector3(...q.pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, THREE.MathUtils.degToRad(q.rotY), 0)), new THREE.Vector3(...(q.scale || [1, 1, 1]))).multiply(sl.userData.base); m.setMatrixAt(i, w); c.box.expandByPoint(new THREE.Vector3(...q.pos)); });
+      m.castShadow = L.tier !== 'low' || it.g === 'curb'; m.receiveShadow = true; m.computeBoundingSphere(); c.levels[lv].add(m);
+    }
+  }
+  for (const c of chunks.values()) {
+    const o = new THREE.LOD(); const ctr = c.box.getCenter(new THREE.Vector3()); o.position.copy(ctr);
+    c.levels.forEach((gr, i) => { gr.position.sub(ctr); o.addLevel(gr, PD[i]); }); o.addLevel(new THREE.Object3D(), PD[2]); scene.add(o);
+  }
   if (opt) {   // plain-colour boxes merged per colour
     const byCol = new Map(), rest = [];
     for (const b of L.boxes || []) { if (b.surf) { rest.push(b); continue; } const g = new THREE.BoxGeometry(...b.size); g.translate(...b.pos); const key = b.color + '|' + (b.rough ?? 0.9); if (!byCol.has(key)) byCol.set(key, []); byCol.get(key).push(g); }
@@ -125,8 +159,8 @@ window.compose = async (L0) => { let L = L0;
   // purchasable slots (storefront sign/display/awning, ads): one mesh per slot, own material,
   // UV 0..1 over the whole face, named 'slot:<id>' so the engine can swap content at runtime
   const card = (s) => {
-    const c = s.content || {}, px = 512, ar = s.size[0] / s.size[1];
-    const cw = ar >= 1 ? px * Math.min(ar, 8) : px, ch = ar >= 1 ? px : px / ar;
+    const c = s.content || {}, ar = s.size[0] / s.size[1], long = L.tier === 'low' ? 512 : 1024;
+    const cw = ar >= 1 ? long : long * ar, ch = ar >= 1 ? long / ar : long;
     const cv = document.createElement('canvas'); cv.width = Math.round(cw); cv.height = Math.round(ch);
     const g = cv.getContext('2d'); g.fillStyle = c.bg || '#1d3557'; g.fillRect(0, 0, cv.width, cv.height);
     if (s.type === 'awning') { g.fillStyle = c.fg || '#f1faee'; const n = Math.max(6, Math.round(s.size[0] / 0.35)); for (let i = 0; i < n; i += 2) g.fillRect(i * cv.width / n, 0, cv.width / n, cv.height); }
@@ -155,7 +189,8 @@ window.compose = async (L0) => { let L = L0;
     if (s.type === 'billboard') { frame(s.size[0] + 0.3, s.size[1] + 0.3, 0.25, 0, 0, -0.14); for (const x of [-s.size[0] / 3, s.size[0] / 3]) frame(0.25, s.post || 3, 0.25, x, -s.size[1] / 2 - (s.post || 3) / 2, -0.3, '#3a3c40'); }
     if (s.type === 'screen') frame(s.size[0] + 0.12, s.size[1] + 0.12, 0.05, 0, 0, -0.04);
     if (s.type === 'bus_panel') { frame(s.size[0] + 0.16, s.size[1] + 0.5, 0.12, 0, 0.1, -0.07, '#2b2e33'); }
-    scene.add(grp); slotMeshes.push(m.userData.slot);
+    if (L.slot_cull_m) { const o = new THREE.LOD(); o.position.copy(grp.position); grp.position.set(0, 0, 0); const wrap = new THREE.Group(); wrap.add(grp); o.addLevel(wrap, 0); o.addLevel(new THREE.Object3D(), L.slot_cull_m); scene.add(o); } else scene.add(grp);
+    slotMeshes.push(m.userData.slot);
   }
   window.__slots = slotMeshes;
   await new Promise((r) => { THREE.DefaultLoadingManager.onLoad = r; setTimeout(r, 15000); });
@@ -168,7 +203,9 @@ window.stats = () => {
   window.__scene.traverse((o) => { if (!o.isMesh) return; meshes++; const n = o.geometry.index ? o.geometry.index.count / 3 : o.geometry.getAttribute('position').count / 3; tris += n * (o.isInstancedMesh ? o.count : 1); for (const m of [].concat(o.material)) { mats.add(m); for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) if (m[k]) tex.add(m[k]); } });
   let bytes = 0;
   for (const t of tex) { if (t.isCompressedTexture) { for (const mm of t.mipmaps || []) bytes += mm.data.byteLength; } else { const im = t.image || {}; bytes += (im.width || 0) * (im.height || 0) * 4 * 1.33; } }
-  return { meshes, materials: mats.size, textures: tex.size, texture_mb: +(bytes / 1048576).toFixed(1), scene_triangles: Math.round(tris) };
+  const fmts = {}; for (const t of tex) fmts[t.format] = (fmts[t.format] || 0) + 1;
+  const byKind = {}; window.__scene.traverse((o) => { if (!o.isMesh) return; const k = o.isInstancedMesh ? 'instanced' : (o.name.startsWith('slot:') ? 'slots' : (o.parent && o.parent.parent && o.parent.parent.isLOD ? 'buildings' : 'other')); const n = (o.geometry.index ? o.geometry.index.count / 3 : o.geometry.getAttribute('position').count / 3) * (o.isInstancedMesh ? o.count : 1); byKind[k] = (byKind[k] || 0) + Math.round(n); });
+  return { formats: fmts, tris_by_kind: byKind, meshes, materials: mats.size, textures: tex.size, texture_mb: +(bytes / 1048576).toFixed(1), scene_triangles: Math.round(tris) };
 };
 window.ready = true;
 </script></body></html>`;
@@ -177,7 +214,7 @@ const server = createServer(async (req, res) => {
     const url = decodeURIComponent(req.url.split('?')[0]);
     if (url === '/') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(PAGE); }
     let file;
-    if (url.startsWith('/glb/')) { const id = url.slice(5); if (!/^[\w.\-]+$/.test(id)) throw new Error('bad id'); file = join(ROOT, 'work', id, 'opt', `${id.replace(/\./g, '_')}_LOD0.glb`); }
+    if (url.startsWith('/glb/')) { const [id, lod = '0'] = url.slice(5).split('/'); if (!/^[\w.\-]+$/.test(id) || !/^\d$/.test(lod)) throw new Error('bad id'); file = join(ROOT, 'work', id, 'opt', `${id.replace(/\./g, '_')}_LOD${lod}.glb`); }
     else if (url.startsWith('/surf/')) { const [, , name, f] = url.split('/'); if (!/^[\w\-]+$/.test(name) || !/^[\w\-.]+\.png$/.test(f)) throw new Error('bad surf'); file = join(process.env.KIT_DEMO_SURFACES || join(ROOT, 'third_party', 'fab_surfaces'), name, f); }
     else if (url.startsWith('/build/')) { const id = url.slice(7); if (!/^[\w.\-]+$/.test(id)) throw new Error('bad id'); file = join(ROOT, 'work', id, 'build.json'); }
     else { file = normalize(join(ROOT, url)); if (!file.startsWith(join(ROOT, 'node_modules'))) throw new Error('forbidden'); }
