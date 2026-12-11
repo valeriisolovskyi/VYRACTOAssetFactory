@@ -1,6 +1,7 @@
 // Packaging release gate (tools/package.mjs): nothing is packaged unless KTX2 payload decoding was
 // checked and passed, and the exact bytes being packaged decode again at packaging time.
 import { test } from 'node:test';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -65,6 +66,14 @@ test('P4 stale record: the GLB was swapped for one with an undecodable texture a
   await withPackaged({}, async ({ root, dist, id }) => {
     assert.equal((await validateAsset(id, { root })).status, 'pass');
     await writeFile(join(root, 'work', id, 'opt', FILE), await boxGlb({ image: { mime: 'image/ktx2', bytes: bad } }));
+    // the integrity gate sees the swap first (sha256 differs from the validated bytes)
+    await assert.rejects(packageAsset(id, { root, dist }), (e) => e instanceof GateError && /prop_test_box_LOD0\.glb changed after validation/.test(e.message));
+    await assert.rejects(stat(join(dist, 'assets', id)), { code: 'ENOENT' });
+    // and if the record's hash were forged to match, the decode gate on the exact bytes still refuses
+    const vpath = join(root, 'work', id, 'validation.json');
+    const v = JSON.parse(await readFile(vpath, 'utf8'));
+    v.lods[0].sha256 = createHash('sha256').update(await readFile(join(root, 'work', id, 'opt', FILE))).digest('hex');
+    await writeFile(vpath, JSON.stringify(v));
     await assert.rejects(packageAsset(id, { root, dist }),
       (e) => e instanceof GateError && /prop_test_box_LOD0\.glb: KTX2 decode failed for images\[0\].*startTranscoding\(\) failed/.test(e.message));
     await assert.rejects(stat(join(dist, 'assets', id)), { code: 'ENOENT' });

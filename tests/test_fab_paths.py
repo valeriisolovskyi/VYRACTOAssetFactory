@@ -157,11 +157,46 @@ class TestResolve(FabRoot):
         with self.assertRaises(FabPathError):
             fab_paths.source_dir("stucco_wall_abc", self.root)
 
-    def test_symlink_inside_root_is_allowed(self):
-        _png(self.root / "kits" / "brick set" / "Textures" / "T_x_2K_B.png")
+    def test_alias_dir_to_another_listing_rejected(self):
+        # isolation: a source path that goes through a symlink would record the wrong source
         self.link(self.root / "alias", self.root / "kits" / "brick set", True)
-        d = fab_paths.source_dir("alias", self.root)
-        self.assertEqual(d, (self.root / "kits" / "brick set").resolve())
+        with self.assertRaises(FabPathError) as cm:
+            fab_paths.source_dir("alias", self.root)
+        self.assertIn("goes through a symlink", str(cm.exception))
+        self.link(self.root / "kits_link", self.root / "kits", True)
+        with self.assertRaises(FabPathError):
+            fab_paths.source_dir("kits_link/brick set", self.root)
+
+    def test_sibling_listing_symlink_dir_rejected(self):
+        # nested link in listing A pointing into listing B (inside the root, but not inside A)
+        self.link(self.root / "stucco_wall_abc" / "Textures" / "borrowed", self.root / "kits" / "brick set" / "Textures", True)
+        with self.assertRaises(FabPathError) as cm:
+            fab_paths.source_dir("stucco_wall_abc", self.root)
+        self.assertIn("resolves into another source", str(cm.exception))
+
+    def test_sibling_listing_symlink_file_rejected(self):
+        _png(self.root / "kits" / "brick set" / "Textures" / "T_b_2K_B.png")
+        self.link(self.root / "stucco_wall_abc" / "Textures" / "T_x_2K_B.png", self.root / "kits" / "brick set" / "Textures" / "T_b_2K_B.png", False)
+        with self.assertRaises(FabPathError):
+            fab_paths.source_dir("stucco_wall_abc", self.root)
+
+    def test_link_within_same_source_allowed(self):
+        src = self.root / "kits" / "brick set"
+        _png(src / "Textures" / "T_x_2K_B.png")
+        self.link(src / "T_x_2K_B.png", src / "Textures" / "T_x_2K_B.png", False)
+        d = fab_paths.source_dir("kits/brick set", self.root)
+        self.assertEqual(sorted(p.name for p in fab_paths.source_files(d, self.root)), ["T_x_2K_B.png", "T_x_2K_B.png"])
+
+    def test_legit_nested_source_and_provenance(self):
+        d = fab_paths.source_dir("kits/brick set", self.root)
+        self.assertEqual(fab_paths.source_identity(d, self.root), "kits/brick set")
+
+    def test_nested_symlink_loop_rejected(self):
+        a = self.root / "stucco_wall_abc" / "Textures" / "a"
+        self.link(a, self.root / "stucco_wall_abc" / "Textures" / "b", True)
+        self.link(self.root / "stucco_wall_abc" / "Textures" / "b", a, True)
+        with self.assertRaises(FabPathError):
+            fab_paths.source_dir("stucco_wall_abc", self.root)
 
     def test_symlink_loop_fails_closed(self):
         self.link(self.root / "loop", self.root / "loop", True)
@@ -181,6 +216,11 @@ class TestResolve(FabRoot):
         src = fab_paths.source_dir("stucco_wall_abc", self.root)
         _png(src / "Textures" / "a_basecolor.png")
         self.assertTrue(fab_paths.source_file(src, "Textures/a_basecolor.png", self.root).is_file())
+        # a map path through a link into a sibling listing is refused
+        _png(self.root / "kits" / "brick set" / "x.png")
+        self.link(src / "sib.png", self.root / "kits" / "brick set" / "x.png", False)
+        with self.assertRaises(FabPathError):
+            fab_paths.source_file(src, "sib.png", self.root)
         for bad in ("../kits/brick set/x.png", "/etc/passwd", "C:\\x.png", ""):
             with self.assertRaises(FabPathError):
                 fab_paths.source_file(src, bad, self.root)
@@ -218,6 +258,13 @@ class TestScan(FabRoot):
     def test_valid_scan_with_spaces(self):
         ts = self.textures.scan("kits/brick set", "brick", n=8)
         self.assertEqual(ts.base.shape, (8, 8, 3))
+        self.assertEqual(ts.params["scan_source"], "kits/brick set")
+
+    def test_scan_rejects_sibling_listing_link(self):
+        _png(self.root / "stucco_wall_abc" / "Textures" / "T_s_8K_B.png")
+        self.link(self.root / "kits" / "brick set" / "Textures" / "T_s_8K_B.png", self.root / "stucco_wall_abc" / "Textures" / "T_s_8K_B.png", False)
+        with self.assertRaises(FabPathError):
+            self.textures.scan("kits/brick set", "x", n=8)
 
     def test_scan_rejects(self):
         for bad in ("../outside", "/etc", "C:\\fab", "", "kits/../../outside"):
@@ -296,6 +343,9 @@ class TestFabImport(FabRoot):
         self.assertEqual(sorted(info["maps"]), ["base", "roughness"])
         self.assertTrue(info["maps"]["base"].startswith("kits/brick set/Textures/"))
         self.assertTrue((work / "textures" / "t_base.png").is_file())
+        bl.reset_scene()
+        objs, info = self.fi.build({"kind": "model", "source_dir": "kits/brick set", "model_glob": "standard/*.gltf", "name": "t_LOD0", "_work": str(work)}, {}, 0, 0)
+        self.assertEqual(info["fab_source"], {"source_dir": "kits/brick set", "model_file": "kits/brick set/standard/cube_nonUE.gltf"})
 
 
 if __name__ == "__main__":

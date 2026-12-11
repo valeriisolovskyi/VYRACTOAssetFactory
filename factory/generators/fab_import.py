@@ -424,8 +424,22 @@ def build_surface(params: dict, name: str, work: Path):
     return [obj], {"maps": tx["files"], "tile_m": s}
 
 
+def _provenance(params: dict) -> dict:
+    """What was actually read: canonical source folder (+ model file), recorded in build.json info."""
+    src = source_dir(params)
+    out = {"source_dir": fab_paths.source_identity(src, FAB)}
+    if params.get("kind") != "surface":
+        files = fab_paths.source_glob(src, params.get("model_glob", "*.gltf"), FAB)
+        if files:
+            out["model_file"] = _rel(files[0])
+    return out
+
+
 def build(params: dict, tex: dict, lod: int, seed: int):
     work = Path(params["_work"])
+    prov = _provenance(params)
     if params.get("kind") == "surface":
-        return build_surface(params, params["name"], work)
-    return build_model(params, lod, params["name"], work)
+        objs, info = build_surface(params, params["name"], work)
+    else:
+        objs, info = build_model(params, lod, params["name"], work)
+    return objs, {**info, "fab_source": prov}
