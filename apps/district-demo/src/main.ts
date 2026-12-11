@@ -31,19 +31,18 @@ import { localToUtc, sunPosition, utcOffsetOn } from './sun';
 import { PRESETS, fetchWeather, type Weather } from './weather';
 import { makeLayout, rng } from './layout';
 import { Player, Walker } from './player';
-import { buildGround, buildInstances, type InstanceStats } from './world';
+import { buildGround, InstanceField } from './world';
+import { FrameStats, LOWER, TIERS, gpuName, probeTier, type Tier } from './quality';
 import './styles.css';
 
 const EDITOR_KEY = 'vyracto.avatar-editor.config.v1';
 const params = new URLSearchParams(location.search);
 const districtId: DistrictId = params.get('district') === 'coastal' ? 'coastal' : 'ne';
 const kit = KITS[districtId];
-const NPC_COUNT = Math.max(0, Math.min(32, Number(params.get('npcs') ?? 14)));
 
 // --- renderer / scene ------------------------------------------------------------------------
 const app = document.getElementById('app')!;
 const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('capture') });
-renderer.setPixelRatio(Math.min(devicePixelRatio, Number(params.get('dpr') ?? 1.5)));
 renderer.outputColorSpace = SRGBColorSpace;
 renderer.toneMapping = ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.55;
@@ -63,6 +62,25 @@ resize();
 
 // Sky, sun / moon, weather and night lighting: real place, live time and weather by default.
 const atmo = new Atmosphere(renderer, scene, kit.fog, kit.fogColor);
+
+// --- quality tier: GPU probe, ?quality= override, automatic downgrade on low frame rate ---------
+const GPU = gpuName(renderer.getContext());
+const qParam = params.get('quality');
+const autoQuality = !qParam || qParam === 'auto';
+let tier: Tier = !autoQuality && qParam in TIERS ? (qParam as Tier) : probeTier(GPU);
+const npcParam = params.get('npcs');
+const field = new InstanceField();
+let onTier: (() => void) | null = null;
+function applyTier(t: Tier) {
+  tier = t;
+  const q = TIERS[t];
+  renderer.setPixelRatio(Math.min(devicePixelRatio, Number(params.get('dpr') ?? q.dpr)));
+  resize();
+  atmo.setQuality(q);
+  field.quality = q;
+  onTier?.();
+}
+applyTier(tier);
 (window as unknown as { __atmo: Atmosphere }).__atmo = atmo;
 
 // --- UI ----------------------------------------------------------------------------------------
@@ -244,6 +262,8 @@ interface DistrictApi {
   view?: (pos: [number, number, number], target: [number, number, number]) => void;
   place?: (x: number, z: number, facing: number, camYaw?: number, camPitch?: number, camDist?: number) => void;
   freeze?: (on: boolean) => void;
+  setTier?: (t: Tier) => void;
+  breakdown?: () => Record<string, number>;
   sky?: (hours: number | null, weather?: string) => unknown;
   npc?: (i: number) => [number, number, number, number] | null;
   /** Capture mode (?capture): advance n frames of dt seconds and render the last one. */
@@ -258,7 +278,9 @@ async function boot() {
   const ground = await buildGround(renderer, kit, layout, 'ground/');
   scene.add(ground);
   setStatus('загрузка зданий и растений…');
-  const { group, stats } = await buildInstances(loader, 'models/', layout.placements, (d, t) => setStatus(`загрузка ассетов ${d}/${t}…`));
+  await field.load(loader, 'models/', layout.placements, (d, t) => setStatus(`загрузка ассетов ${d}/${t}…`));
+  const group = field.group;
+  const stats = field.stats;
   scene.add(group);
   const lampHeads = layout.placements
     .filter((p) => p.id === PROPS.lamp)
@@ -292,8 +314,9 @@ async function boot() {
     player.place(layout.spawn.x, layout.spawn.z, layout.spawn.rotY);
     me.play('idle');
     // pedestrians load in the background
+    const maxNpcs = Math.max(0, Math.min(32, Number(npcParam ?? TIERS.high.npcs)));
     void (async () => {
-      for (let i = 0; i < NPC_COUNT; i++) {
+      for (let i = 0; i < maxNpcs; i++) {
         const lane = layout.lanes[i % layout.lanes.length]!;
         const a = makeAvatar(index, base);
         try {
@@ -311,8 +334,15 @@ async function boot() {
     camera.lookAt(0, 3, 0);
   }
 
+  // tier changes hide pedestrians beyond the tier's budget
+  const npcLimit = () => Number(npcParam ?? TIERS[tier].npcs);
+  onTier = () => walkers.forEach((w, i) => (w.avatar.root.visible = i < npcLimit()));
+
   setStatus('');
   const clock = new Clock();
+  const frameStats = new FrameStats();
+  let lastFrame = performance.now();
+  let tierCheckAt = performance.now() + 6000; // let loading settle first
   let frames = 0;
   let fpsT = 0;
   let fps = 0;
@@ -321,8 +351,19 @@ async function boot() {
   const step = (dt: number, draw = true) => {
     if (!frozen) {
       player?.update(dt);
-      for (const w of walkers) w.update(dt);
+      const focus = player ? player.pos : camera.position;
+      walkers.forEach((w, i) => {
+        const r = w.avatar.root;
+        const on = i < npcLimit();
+        if (!on) return void (r.visible = false);
+        // far pedestrians: no skinning work, hidden (fog hides them anyway)
+        const near = r.position.distanceTo(focus) < 70;
+        r.visible = near;
+        if (near) w.update(dt);
+        else w.advance(dt);
+      });
     }
+    field.update(camera, player ? player.pos : camera.position);
     atmo.update(dt, player ? player.pos : camera.position, camera.position);
     if (draw) renderer.render(scene, camera);
   };
@@ -333,14 +374,28 @@ async function boot() {
       return;
     }
     step(dt);
+    const now = performance.now();
+    frameStats.push(now - lastFrame);
+    lastFrame = now;
     frames++;
     fpsT += dt;
     if (fpsT > 1) {
       fps = Math.round(frames / fpsT);
       frames = 0;
       fpsT = 0;
-      const info = renderer.info.render;
-      setStatus(`${fps} fps · ${info.calls} draw calls · ${(info.triangles / 1e6).toFixed(2)} M tris · аватар ${playerCfgSource} · прохожих ${walkers.length}`);
+      const info = renderer.info;
+      setStatus(
+        `${fps} fps · кадр ${frameStats.avg().toFixed(1)} мс (1% худших ${frameStats.p99().toFixed(1)} мс) · ${info.render.calls} draw calls · ${(info.render.triangles / 1e6).toFixed(2)} M треуг. · текстур ${info.memory.textures} · качество ${tier}${autoQuality ? ' (авто)' : ''} · ${GPU} · прохожих ${walkers.filter((w) => w.avatar.root.visible).length}/${walkers.length} · аватар ${playerCfgSource}`,
+      );
+      // automatic downgrade: after 4 s of evidence, below 45 fps on average -> next lower tier
+      if (autoQuality && now > tierCheckAt && frameStats.count > 60) {
+        const lower = LOWER[tier];
+        if (frameStats.avg() > 1000 / 45 && lower) {
+          applyTier(lower);
+          frameStats.reset();
+        }
+        tierCheckAt = now + 4000;
+      }
     }
     requestAnimationFrame(tick);
   };
@@ -349,7 +404,13 @@ async function boot() {
   api.stats = () => ({
     district: districtId,
     fps,
-    ...(stats as InstanceStats),
+    ...stats,
+    tier,
+    gpu: GPU,
+    frame_ms: frameStats.avg(),
+    frame_p99_ms: frameStats.p99(),
+    textures: renderer.info.memory.textures,
+    geometries: renderer.info.memory.geometries,
     walkers: walkers.length,
     avatar: playerCfgSource,
     calls: renderer.info.render.calls,
@@ -373,6 +434,8 @@ async function boot() {
     player.update(1);
   };
   api.freeze = (on) => (frozen = on);
+  api.setTier = (t) => applyTier(t);
+  api.breakdown = () => field.breakdown();
   api.sky = (hours, weather) => {
     timeOverride = hours;
     if (weather) wxMode = wxSel.value = weather;

@@ -36,9 +36,8 @@ const smooth = (a: number, b: number, x: number) => {
 };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-const SHADOW_HALF = 48;
 const PRECIP_BOX = { x: 44, y: 26, z: 44 };
-const LAMP_LIGHTS = 8;
+const LAMP_LIGHTS = 8; // allocated once (shader light count stays fixed); tiers use fewer
 
 interface Wettable {
   mat: MeshStandardMaterial;
@@ -75,6 +74,26 @@ export class Atmosphere {
   private lampHeads: Vector3[] = [];
   private swayUniforms: Array<{ uTime: { value: number }; uWind: { value: number } }> = [];
   private time = 0;
+  private shadowHalf = 48;
+  private maxLamps = LAMP_LIGHTS;
+  private rainFraction = 1;
+
+  /** Applies a quality tier: shadow map size and coverage, lamp lights, rain density. */
+  setQuality(q: { shadowMap: number; shadowHalf: number; lamps: number; rainDrops: number }) {
+    const s = this.sun.shadow;
+    if (s.mapSize.x !== q.shadowMap) {
+      s.mapSize.set(q.shadowMap, q.shadowMap);
+      s.map?.dispose();
+      s.map = null;
+    }
+    this.shadowHalf = q.shadowHalf;
+    Object.assign(s.camera, { left: -q.shadowHalf, right: q.shadowHalf, top: q.shadowHalf, bottom: -q.shadowHalf, near: 1, far: 400 });
+    s.camera.updateProjectionMatrix();
+    this.maxLamps = Math.min(LAMP_LIGHTS, q.lamps);
+    this.rainFraction = Math.min(1, q.rainDrops / 7000);
+    this.lampT = 1;
+    this.apply(this.sunPos, this.weather);
+  }
   night = 0;
   debug() {
     return { glows: this.glows.map((g) => `${g.mat.name}:${g.mat.emissiveIntensity.toFixed(2)}`), lamps: this.lampLights.map((l) => l.intensity), sway: this.swayUniforms.length, wet: this.wettable.length };
@@ -102,8 +121,6 @@ export class Atmosphere {
 
     const s = this.sun;
     s.castShadow = true;
-    s.shadow.mapSize.set(4096, 4096);
-    Object.assign(s.shadow.camera, { left: -SHADOW_HALF, right: SHADOW_HALF, top: SHADOW_HALF, bottom: -SHADOW_HALF, near: 1, far: 400 });
     s.shadow.bias = -0.0002;
     s.shadow.normalBias = 0.04;
     scene.add(s, s.target, this.hemi);
@@ -272,9 +289,9 @@ export class Atmosphere {
 
     this.rain.visible = weather.rain > 0.02;
     (this.rain.material as LineBasicMaterial).opacity = 0.3 + 0.35 * weather.rain;
-    this.rain.geometry.setDrawRange(0, Math.floor((this.rainPos.length / 3) * weather.rain));
+    this.rain.geometry.setDrawRange(0, Math.floor((this.rainPos.length / 3) * weather.rain * this.rainFraction));
     this.snow.visible = weather.snow > 0.02;
-    this.snow.geometry.setDrawRange(0, Math.floor((this.snowPos.length / 3) * weather.snow));
+    this.snow.geometry.setDrawRange(0, Math.floor((this.snowPos.length / 3) * weather.snow * this.rainFraction));
     void AdditiveBlending;
   }
 
@@ -286,7 +303,7 @@ export class Atmosphere {
       s.uWind.value = Math.min(this.weather.wind, 20);
     }
     // shadow frustum follows the viewer (texel-snapped)
-    const texel = (2 * SHADOW_HALF) / this.sun.shadow.mapSize.x;
+    const texel = (2 * this.shadowHalf) / this.sun.shadow.mapSize.x;
     const fx = Math.round(focus.x / texel) * texel;
     const fz = Math.round(focus.z / texel) * texel;
     this.sun.target.position.set(fx, 0, fz);
@@ -323,7 +340,7 @@ export class Atmosphere {
     this.lampT += dt;
     if (this.lampT > 0.5) {
       this.lampT = 0;
-      const near = this.night > 0.01 ? [...this.lampHeads].sort((p, q) => p.distanceToSquared(focus) - q.distanceToSquared(focus)).slice(0, LAMP_LIGHTS) : [];
+      const near = this.night > 0.01 ? [...this.lampHeads].sort((p, q) => p.distanceToSquared(focus) - q.distanceToSquared(focus)).slice(0, this.maxLamps) : [];
       this.lampLights.forEach((l, i) => {
         const p = near[i];
         l.intensity = p ? 55 * this.night : 0;

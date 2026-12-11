@@ -1,10 +1,13 @@
 // Builds the district into a three.js Group: textured ground (material library sets baked by
 // tools/district/bake_ground.py), markings, curbs, pits and beds, plus instanced factory GLBs.
 import {
+  Box3,
   BufferGeometry,
+  type Camera,
   CanvasTexture,
   Color,
   Float32BufferAttribute,
+  Frustum,
   Group,
   InstancedMesh,
   Matrix4,
@@ -13,6 +16,7 @@ import {
   Object3D,
   Quaternion,
   RepeatWrapping,
+  Sphere,
   SRGBColorSpace,
   Texture,
   TextureLoader,
@@ -22,6 +26,8 @@ import {
 } from 'three';
 import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Kit } from './kits';
+import { lodReady, sloppy, thinFoliage } from './lod';
+import { TIERS, type Quality } from './quality';
 import { CURB_H, EXTENT, LINE, ROAD_HALF, type Layout, type Placement, type Rect } from './layout';
 
 const FAR = EXTENT + 60;
@@ -241,10 +247,27 @@ export async function buildGround(renderer: WebGLRenderer, kit: Kit, layout: Lay
 }
 
 // ------------------------------------------------------------------------------- instanced GLBs
+// Every asset is drawn with InstancedMeshes, one per (part, LOD level). Each frame the field culls
+// instances against the camera frustum and distance, picks a LOD per instance and rewrites the
+// instance buffers, so the GPU only gets what is on screen at the detail it needs.
 interface Part {
   geometry: BufferGeometry;
   material: Material;
   local: Matrix4;
+}
+
+type Category = 'tree' | 'plant' | 'building' | 'prop';
+
+interface AssetLods {
+  id: string;
+  category: Category;
+  list: Placement[];
+  matrices: Matrix4[];
+  /** world bounding-sphere radius per placement (approx.) */
+  radius: number;
+  centreY: number;
+  /** levels[l] = InstancedMeshes of that level, one per part */
+  levels: InstancedMesh[][];
 }
 
 const TINTABLE = /brick|limestone_panel|lime_render|travertine|stucco/i;
@@ -257,77 +280,175 @@ export interface InstanceStats {
   triangles: number;
 }
 
-export async function buildInstances(loader: GLTFLoader, assetBase: string, placements: Placement[], onProgress?: (done: number, total: number) => void): Promise<{ group: Group; stats: InstanceStats }> {
-  const group = new Group();
-  group.name = 'instances';
-  const byId = new Map<string, Placement[]>();
-  for (const p of placements) {
-    const l = byId.get(p.id);
-    if (l) l.push(p);
-    else byId.set(p.id, [p]);
-  }
-  const stats: InstanceStats = { assets: 0, missing: [], instances: 0, drawCalls: 0, triangles: 0 };
-  let done = 0;
-  const m = new Matrix4();
-  const q = new Quaternion();
-  const up = new Vector3(0, 1, 0);
-  const tmp = new Matrix4();
-  const col = new Color();
-  await Promise.all(
-    [...byId.entries()].map(async ([id, list]) => {
-      let scene: Object3D;
-      try {
-        scene = (await loader.loadAsync(`${assetBase}${id}.glb`)).scene;
-      } catch {
-        stats.missing.push(id);
-        onProgress?.(++done, byId.size);
-        return;
-      }
-      stats.assets++;
-      scene.updateMatrixWorld(true);
-      const parts: Part[] = [];
-      scene.traverse((o) => {
-        const mesh = o as Mesh;
-        if (!mesh.isMesh) return;
-        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-        if (mats.length > 1) {
-          // multi-material: split by groups
-          for (const gr of mesh.geometry.groups) {
-            const g = mesh.geometry.clone();
-            g.clearGroups();
-            g.setIndex(mesh.geometry.index ? [...mesh.geometry.index.array.slice(gr.start, gr.start + gr.count)] : null);
-            parts.push({ geometry: g, material: mats[gr.materialIndex ?? 0]!, local: mesh.matrixWorld.clone() });
-          }
-        } else parts.push({ geometry: mesh.geometry, material: mats[0]!, local: mesh.matrixWorld.clone() });
-      });
-      const isBuilding = id.startsWith('bld.');
-      const isTree = id.startsWith('veg.tree.');
-      const isPlant = id.startsWith('veg.plant.');
-      for (const part of parts) {
-        const mat = part.material as MeshStandardMaterial;
-        if (mat.vertexColors && isPlant) mat.vertexColors = false; // Megascans vertex colours read red in three.js
-        const inst = new InstancedMesh(part.geometry, mat, list.length);
-        const tint = isBuilding && TINTABLE.test(mat.name);
-        list.forEach((p, i) => {
-          q.setFromAxisAngle(up, p.rotY);
-          m.compose(new Vector3(p.x, p.y, p.z), q, new Vector3(p.scale, p.scale, p.scale));
-          tmp.multiplyMatrices(m, part.local);
-          inst.setMatrixAt(i, tmp);
-          if (tint) inst.setColorAt(i, col.setRGB(...(p.tint ?? [1, 1, 1])));
+const categoryOf = (id: string): Category => (id.startsWith('veg.tree.') ? 'tree' : id.startsWith('veg.plant.') ? 'plant' : id.startsWith('bld.') ? 'building' : 'prop');
+
+export class InstanceField {
+  readonly group = new Group();
+  readonly stats: InstanceStats = { assets: 0, missing: [], instances: 0, drawCalls: 0, triangles: 0 };
+  private assets: AssetLods[] = [];
+  private frustum = new Frustum();
+  private pv = new Matrix4();
+  private sphere = new Sphere();
+  quality: Quality = TIERS.high;
+
+  async load(loader: GLTFLoader, assetBase: string, placements: Placement[], onProgress?: (done: number, total: number) => void) {
+    this.group.name = 'instances';
+    const byId = new Map<string, Placement[]>();
+    for (const p of placements) {
+      const l = byId.get(p.id);
+      if (l) l.push(p);
+      else byId.set(p.id, [p]);
+    }
+    let done = 0;
+    const q = new Quaternion();
+    const up = new Vector3(0, 1, 0);
+    const col = new Color();
+    await Promise.all(
+      [...byId.entries()].map(async ([id, list]) => {
+        let scene: Object3D;
+        try {
+          scene = (await loader.loadAsync(`${assetBase}${id}.glb`)).scene;
+        } catch {
+          this.stats.missing.push(id);
+          onProgress?.(++done, byId.size);
+          return;
+        }
+        this.stats.assets++;
+        scene.updateMatrixWorld(true);
+        const parts: Part[] = [];
+        scene.traverse((o) => {
+          const mesh = o as Mesh;
+          if (!mesh.isMesh) return;
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          if (mats.length > 1) {
+            for (const gr of mesh.geometry.groups) {
+              const g = mesh.geometry.clone();
+              g.clearGroups();
+              g.setIndex(mesh.geometry.index ? [...mesh.geometry.index.array.slice(gr.start, gr.start + gr.count)] : null);
+              parts.push({ geometry: g, material: mats[gr.materialIndex ?? 0]!, local: mesh.matrixWorld.clone() });
+            }
+          } else parts.push({ geometry: mesh.geometry, material: mats[0]!, local: mesh.matrixWorld.clone() });
         });
-        inst.instanceMatrix.needsUpdate = true;
-        inst.castShadow = isBuilding || isTree || id.startsWith('prop.');
-        inst.receiveShadow = true;
-        inst.name = `${id}:${mat.name}`;
-        inst.computeBoundingSphere();
-        group.add(inst);
-        stats.drawCalls++;
-        const tris = (part.geometry.index ? part.geometry.index.count : part.geometry.attributes.position!.count) / 3;
-        stats.triangles += tris * list.length;
+        const category = categoryOf(id);
+        const box = new Box3().setFromObject(scene);
+        const size = box.getSize(new Vector3());
+        // LOD geometries per part: [lod0, lod1, lod2]
+        const levelsGeo: Array<Array<BufferGeometry | null>> = [parts.map((p) => p.geometry)];
+        await lodReady;
+        const foliage = (m: Material) => (m as MeshStandardMaterial).alphaTest > 0 || (m as MeshStandardMaterial).transparent;
+        if (category === 'tree' || category === 'plant') {
+          const L = category === 'tree' ? [[0.45, 1.45, 0.3], [0.14, 2.2, 0.1]] : [[0.3, 1.5, 0.3], [0.1, 2.3, 0.1]];
+          for (const [keep, grow, trunk] of L) {
+            levelsGeo.push(
+              parts.map((p, i) => {
+                const g = foliage(p.material) ? thinFoliage(p.geometry, keep!, grow!, i + 1) : sloppy(p.geometry, trunk!);
+                return g ?? p.geometry;
+              }),
+            );
+          }
+        } else if (category === 'building') {
+          // far facades: topology-free simplification (details vanish in the haze at that range)
+          for (const ratio of [0.35, 0.12]) levelsGeo.push(parts.map((p) => (foliage(p.material) ? null : sloppy(p.geometry, ratio)) ?? p.geometry));
+        }
+        if (category === 'plant') for (const p of parts) if ((p.material as MeshStandardMaterial).vertexColors) (p.material as MeshStandardMaterial).vertexColors = false; // Megascans vertex colours read red in three.js
+        const matrices = list.map((p) => {
+          q.setFromAxisAngle(up, p.rotY);
+          return new Matrix4().compose(new Vector3(p.x, p.y, p.z), q, new Vector3(p.scale, p.scale, p.scale));
+        });
+        const levels = levelsGeo.map((geos, level) =>
+          parts.map((part, pi) => {
+            const mat = part.material as MeshStandardMaterial;
+            const inst = new InstancedMesh(geos[pi]!, mat, list.length);
+            const tint = category === 'building' && TINTABLE.test(mat.name);
+            if (tint) list.forEach((p, i) => inst.setColorAt(i, col.setRGB(...(p.tint ?? [1, 1, 1]))));
+            inst.castShadow = level === 0 && category !== 'plant';
+            inst.receiveShadow = true;
+            inst.frustumCulled = false; // culled per instance on the CPU
+            inst.name = `${id}:${mat.name}:lod${level}`;
+            inst.userData.local = part.local;
+            inst.count = 0;
+            this.group.add(inst);
+            return inst;
+          }),
+        );
+        const radius = (Math.max(size.x, size.z) / 2) * Math.max(...list.map((p) => p.scale)) * 1.1 + size.y * 0.1;
+        this.assets.push({ id, category, list, matrices, radius: Math.max(radius, size.y / 2), centreY: (box.min.y + box.max.y) / 2, levels });
+        for (const part of parts) {
+          const tris = (part.geometry.index ? part.geometry.index.count : part.geometry.attributes.position!.count) / 3;
+          this.stats.triangles += tris * list.length;
+        }
+        this.stats.drawCalls += parts.length;
+        this.stats.instances += list.length;
+        onProgress?.(++done, byId.size);
+      }),
+    );
+  }
+
+  /** Cull + LOD for this camera. shadowFocus keeps shadow casters near the player even off-screen. */
+  update(camera: Camera, shadowFocus: Vector3) {
+    camera.updateMatrixWorld();
+    this.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    this.frustum.setFromProjectionMatrix(this.pv);
+    const cam = camera.position;
+    const Q = this.quality;
+    const tmp = new Matrix4();
+    const pos = new Vector3();
+    const shadowR = Q.shadowHalf * 0.9;
+    for (const a of this.assets) {
+      const counts = a.levels.map(() => 0);
+      const limits: [number, number, number] =
+        a.category === 'tree' ? Q.tree : a.category === 'plant' ? Q.plant : a.category === 'prop' ? [Q.prop, Q.prop, Q.prop] : Q.building;
+      for (let i = 0; i < a.list.length; i++) {
+        const p = a.list[i]!;
+        pos.set(p.x, p.y + a.centreY * p.scale, p.z);
+        const d = pos.distanceTo(cam);
+        if (d > limits[2]) continue;
+        this.sphere.set(pos, a.radius);
+        const inView = this.frustum.intersectsSphere(this.sphere);
+        if (!inView) {
+          // off-screen: keep only shadow casters close to the player (their shadows are on screen)
+          const casts = a.category === 'tree' || a.category === 'building';
+          if (!casts || Math.hypot(p.x - shadowFocus.x, p.z - shadowFocus.z) > shadowR + a.radius) continue;
+        }
+        let level = d < limits[0] ? 0 : d < limits[1] ? 1 : 2;
+        level = Math.min(level, a.levels.length - 1);
+        const slot = counts[level]!++;
+        for (const inst of a.levels[level]!) {
+          tmp.multiplyMatrices(a.matrices[i]!, inst.userData.local as Matrix4);
+          inst.setMatrixAt(slot, tmp);
+          if (inst.instanceColor && a.list[i]!.tint) inst.setColorAt(slot, new Color().setRGB(...a.list[i]!.tint!));
+        }
       }
-      stats.instances += list.length;
-      onProgress?.(++done, byId.size);
-    }),
-  );
-  return { group, stats };
+      a.levels.forEach((lv, l) => {
+        for (const inst of lv) {
+          inst.count = counts[l]!;
+          inst.visible = counts[l]! > 0;
+          if (inst.count) {
+            inst.instanceMatrix.needsUpdate = true;
+            if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+          }
+        }
+      });
+    }
+  }
+
+  /** Triangles submitted per category and LOD in the last update (main pass). */
+  breakdown(): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const a of this.assets)
+      a.levels.forEach((lv, l) => {
+        for (const inst of lv) {
+          const g = inst.geometry;
+          const t = ((g.index ? g.index.count : g.attributes.position!.count) / 3) * inst.count;
+          const k = `${a.category}.lod${l}`;
+          out[k] = (out[k] ?? 0) + t;
+        }
+      });
+    return out;
+  }
+
+  /** Materials of every part (for the atmosphere: glow, sway, wet). */
+  root(): Object3D {
+    return this.group;
+  }
 }

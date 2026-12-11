@@ -195,7 +195,15 @@ export class Walker {
     this.speed = 1.2 + (seed % 5) * 0.06;
     avatar.play('walk_casual');
   }
+  /** Moves along the lane without animating (for pedestrians out of view). */
+  advance(dt: number) {
+    this.step(dt);
+  }
   update(dt: number) {
+    this.step(dt);
+    this.avatar.update(dt);
+  }
+  private step(dt: number) {
     if (this.pause > 0) {
       this.pause -= dt;
       if (this.pause <= 0) this.avatar.play('walk_casual');
@@ -218,6 +226,5 @@ export class Walker {
     const r = this.avatar.root;
     r.position.set(x, groundY(x, z), z);
     if (this.pause <= 0) r.rotation.y = Math.atan2(dx * this.dir, dz * this.dir);
-    this.avatar.update(dt);
   }
 }
