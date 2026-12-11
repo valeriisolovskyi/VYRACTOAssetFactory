@@ -25,9 +25,6 @@ jobs:
         working-directory: apps/district-demo
     steps:
       - uses: actions/checkout@v5
-      - name: Fetch PR 11 branch (licence policy must be byte-identical to it)
-        working-directory: .
-        run: git fetch --depth=1 origin claude/project-thread-ydn7dl:refs/remotes/origin/claude/project-thread-ydn7dl
       - uses: actions/setup-node@v5
         with:
           node-version: 22

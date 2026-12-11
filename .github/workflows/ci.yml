@@ -10,7 +10,6 @@ on:
   push:
     branches:
       - main
-      - claude/project-thread-7x4x4n
   workflow_dispatch:
 
 permissions:

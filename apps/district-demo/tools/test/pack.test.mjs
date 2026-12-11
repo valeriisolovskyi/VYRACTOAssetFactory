@@ -216,19 +216,19 @@ test('K11 public/models is git-ignored (packed GLBs can never be committed by ac
   }
 });
 
-test('K12 the licence policy is the exact shared module of PR #11 (no second copy of the rules)', async () => {
+test('K12 the licence policy is the one shared module tools/lib/license-policy.mjs (no second copy of the rules)', async () => {
   const mine = await readFile(join(APP, '..', '..', 'tools', 'lib', 'license-policy.mjs'));
   // pack.mjs must import that module, not carry its own matrix
   const src = await readFile(PACK, 'utf8');
   assert.match(src, /from '\.\.\/\.\.\/\.\.\/tools\/lib\/license-policy\.mjs'/);
   assert.doesNotMatch(src, /LicenseRef-Fab-Standard|MATRIX/);
-  // byte-identical to PR #11's file when that branch is available (CI fetches it; see workflow)
-  const ref = process.env.LICENSE_POLICY_REF ?? 'origin/claude/project-thread-ydn7dl';
+  // After consolidation there is exactly one copy in the repository (tools/lib/license-policy.mjs),
+  // so the old cross-branch byte comparison against the PR #11 branch is no longer needed. It can
+  // still be run against any ref on demand: LICENSE_POLICY_REF=<ref> node --test ...
+  const ref = process.env.LICENSE_POLICY_REF;
+  if (!ref) return;
   const g = spawnSync('git', ['show', `${ref}:tools/lib/license-policy.mjs`], { cwd: APP, encoding: 'buffer' });
-  if (g.status !== 0) {
-    if (process.env.CI) assert.fail(`cannot read ${ref}:tools/lib/license-policy.mjs (${g.stderr})`);
-    return; // local run without that branch fetched
-  }
+  assert.equal(g.status, 0, `cannot read ${ref}:tools/lib/license-policy.mjs (${g.stderr})`);
   assert.equal(sha(mine), sha(g.stdout), `tools/lib/license-policy.mjs differs from ${ref}: copy it, do not edit it here`);
 });
 

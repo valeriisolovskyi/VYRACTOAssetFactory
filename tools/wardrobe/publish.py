@@ -41,6 +41,6 @@ for d in sorted((ROOT / "assets").iterdir()):
                 "base_body": p.get("wardrobe", {}).get("base") if role == "body" else None,
                 "file": f"{r['id']}.glb"})
 note = ("LOD0 GLBs, " + ("meshopt + KTX2" if opt else "raw (PNG textures)") +
-        ". Contract: docs/WARDROBE.md on branch claude/project-thread-4xiu1v. Items with pose=true carry vyr_item.pose.")
+        ". Contract: docs/WARDROBE.md. Items with pose=true carry vyr_item.pose.")
 (out / "index.json").write_text(json.dumps({"note": note, "items": idx}, indent=1, ensure_ascii=False))
 print(f"{len(idx)} entries -> {out}")
