@@ -29,7 +29,11 @@ export const TEXTURE_POLICY = {
 };
 
 function decodePng(buf) {
-  const png = PNG.sync.read(Buffer.from(buf));
+  let b = Buffer.from(buf);
+  // Some third-party PNGs carry bytes after IEND, which pngjs rejects: cut at the end of IEND.
+  const iend = b.lastIndexOf(Buffer.from('IEND'));
+  if (iend > 0 && b.length > iend + 8) b = b.subarray(0, iend + 8);
+  const png = PNG.sync.read(b);
   return { width: png.width, height: png.height, data: new Uint8Array(png.data) };
 }
 

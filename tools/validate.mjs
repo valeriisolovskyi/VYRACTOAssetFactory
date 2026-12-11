@@ -8,6 +8,7 @@
 // textured), textures (power of two, max size), materials (alpha modes), scale and pivot
 // (base centre, metres, plausible size), LOD consistency, file size budget, licence metadata.
 import { readFile, writeFile, readdir, mkdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NodeIO } from '@gltf-transform/core';
@@ -281,7 +282,8 @@ export async function validateAsset(id, { root = ROOT } = {}) {
       add(lod, 'scale.footprint', footprint >= budget.footprint_m[0] && footprint <= budget.footprint_m[1], `footprint ${size[0].toFixed(2)} x ${size[2].toFixed(2)} m`);
       add(lod, 'budget.file_size', bytes.byteLength <= budget.max_bytes, `${(bytes.byteLength / 1048576).toFixed(2)} MiB (limit ${(budget.max_bytes / 1048576).toFixed(0)} MiB)`);
     }
-    lods.push({ lod, file: f, bytes: bytes.byteLength, triangles: tris, primitives: prims, materials: gltfRoot.listMaterials().map((m) => m.getName()),
+    // sha256 of the exact validated bytes: tools/package.mjs refuses to package anything else
+    lods.push({ lod, file: f, bytes: bytes.byteLength, sha256: createHash('sha256').update(bytes).digest('hex'), triangles: tris, primitives: prims, materials: gltfRoot.listMaterials().map((m) => m.getName()),
       textures: gltfRoot.listTextures().map((t) => ({ name: t.getName(), mime: t.getMimeType(), px: t.getMimeType() === 'image/ktx2' && t.getImage().byteLength >= 28 ? ktx2Size(t.getImage()) : null, bytes: t.getImage().byteLength })),
       bbox: { min: min.map((v) => +v.toFixed(3)), max: max.map((v) => +v.toFixed(3)) }, size_m: size.map((v) => +v.toFixed(3)), extensions: used });
   }

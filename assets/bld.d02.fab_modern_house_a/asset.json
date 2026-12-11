@@ -1,0 +1,79 @@
+{
+  "id": "bld.d02.fab_modern_house_a",
+  "name": "Modern house (Irada Gurbanova, CC-BY)",
+  "category": "building/residential",
+  "district": "D02",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "bld_d02_fab_modern_house_a",
+  "lods": [
+    0
+  ],
+  "params": {
+    "kind": "model",
+    "source_dir": "modern_house",
+    "model_glob": "scene.gltf",
+    "weld_m": 0.0005,
+    "drop_alpha_objects": true,
+    "decimate": {
+      "0": 0.1
+    },
+    "bake": {
+      "px": 4096,
+      "samples": 4
+    },
+    "drop_regex": "leaf|leaves|plant|tree|grass|bush|foliage|flower|palm|shrub|hedge|ivy|branch|reed|car_|vehicle|wheel|tire|tyre|BreakDisc|Chrome|Highlights|Grilles|GlassRed|GlassSmoked|Plate|Body_Paint|CarPaint",
+    "drop_small_m": 0.25
+  },
+  "budget_class": "hero_building",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "texture_max_px": 2048,
+  "normal_max_px": 1024,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/69578a18-100a-4d5d-aead-266c0568054c",
+    "title": "modern house",
+    "local_dir": "third_party/fab/modern_house",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "CC-BY-4.0",
+    "attribution": "This work is based on \"modern house\" (https://sketchfab.com/3d-models/modern-house-5dd761507e3548b19f186207cde65fbb) by qurbanova.irade, licensed under CC-BY-4.0",
+    "third_party": [
+      {
+        "id": "69578a18-100a-4d5d-aead-266c0568054c",
+        "name": "modern house",
+        "url": "https://www.fab.com/listings/69578a18-100a-4d5d-aead-266c0568054c",
+        "license": "CC-BY-4.0",
+        "tier": null,
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": ""
+  },
+  "description": "Three-storey modern residence with terraces; decimated and baked to one atlas.",
+  "preview": {
+    "shots": [
+      {
+        "name": "hero",
+        "loc": [
+          24,
+          -38,
+          12
+        ],
+        "target": [
+          0,
+          0,
+          8
+        ],
+        "lens": 32
+      }
+    ]
+  }
+}

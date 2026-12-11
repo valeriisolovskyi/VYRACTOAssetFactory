@@ -1,0 +1,68 @@
+{
+  "id": "env.backdrop.real_miami_a",
+  "name": "Miami downtown backdrop (Real Miami in 3D, CC-BY)",
+  "category": "environment/backdrop",
+  "district": "D02",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "env_backdrop_real_miami_a",
+  "lods": [
+    0
+  ],
+  "params": {
+    "kind": "model",
+    "source_dir": "real_miami",
+    "model_glob": "*.glb",
+    "material": "source"
+  },
+  "budget_class": "district_backdrop",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/e0c194fe-b636-4c9d-b481-14bded640409",
+    "title": "Real Miami in 3D - Game-Ready City District",
+    "local_dir": "third_party/fab/real_miami",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "CC-BY-4.0",
+    "attribution": "\"Real Miami in 3D\" by 3D SHOP (Fab), CC-BY 4.0",
+    "third_party": [
+      {
+        "id": "e0c194fe-b636-4c9d-b481-14bded640409",
+        "name": "Real Miami in 3D",
+        "url": "https://www.fab.com/listings/e0c194fe-b636-4c9d-b481-14bded640409",
+        "license": "CC-BY-4.0",
+        "notes": "Credit required. Low-poly photo-textured district: skyline/backdrop use, not street-level hero."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": ""
+  },
+  "description": "1.85 km low-poly downtown with photo facades; distant skyline / background district.",
+  "preview": {
+    "shots": [
+      {
+        "name": "hero",
+        "loc": [
+          700,
+          -900,
+          320
+        ],
+        "target": [
+          0,
+          0,
+          20
+        ],
+        "lens": 30
+      }
+    ]
+  }
+}

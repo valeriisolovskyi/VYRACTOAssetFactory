@@ -1,0 +1,70 @@
+{
+  "id": "mat.d02.ms_stucco_a",
+  "name": "Stucco Wall 2x2 m swatch (Megascans)",
+  "category": "material/facade",
+  "district": "D02",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "mat_d02_ms_stucco_a",
+  "lods": [
+    0
+  ],
+  "params": {
+    "kind": "model",
+    "source_dir": "stucco_wall_thqifbfg",
+    "model_glob": "*_tier_2.gltf",
+    "material": "source",
+    "rotate_x_deg": 90
+  },
+  "budget_class": "material_swatch",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/411c1e30-b8a8-4d22-9934-f6c612abc398",
+    "title": "Stucco Wall",
+    "local_dir": "third_party/fab/stucco_wall_thqifbfg",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "411c1e30-b8a8-4d22-9934-f6c612abc398",
+        "name": "Stucco Wall",
+        "url": "https://www.fab.com/listings/411c1e30-b8a8-4d22-9934-f6c612abc398",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": ""
+  },
+  "description": "Scanned light stucco render (2 x 2 m scan, 2K textures) as a vertical swatch; reuse its textures on facades.",
+  "preview": {
+    "shots": [
+      {
+        "name": "hero",
+        "loc": [
+          0.6,
+          -3.2,
+          1.2
+        ],
+        "target": [
+          0,
+          0,
+          1.0
+        ],
+        "lens": 40
+      }
+    ]
+  }
+}

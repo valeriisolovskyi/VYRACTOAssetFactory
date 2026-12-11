@@ -645,3 +645,70 @@ LIBRARY.update({
     "granite_base": granite_base,
     "window_atlas": window_atlas,
 })
+
+
+# ---------------------------------------------------------------- scanned surfaces (Fab / Megascans)
+
+FAB_DIR = Path(__file__).resolve().parent.parent / "third_party" / "fab"   # == factory.fab_paths.FAB_ROOT
+
+
+def scan(source_dir: str, name: str, n: int = 1024, size_m: float | None = None, color=(1.0, 1.0, 1.0),
+         weathering: float = 0.0, seed: int = 0, tile_to_m: float | None = None) -> TextureSet:
+    """Load a Megascans surface (glTF download: Textures/T_<id>_<res>_B|ORM|N.png) as a texture set.
+
+    The files are licensed third-party data in git-ignored third_party/fab/<source_dir>/ (docs/FAB.md);
+    only the recipe that names them is in the repository. `color` multiplies the scanned albedo
+    (to sit the scan in the district palette), `weathering` adds the same procedural streaks and dirt
+    the procedural sets use, `size_m` overrides the scan's physical size (default: from the JSON).
+    `tile_to_m` repeats the (tileable) scan so one texture covers that many metres: generators that
+    map a set at a fixed tile size (e.g. lime_render at 4 m) then keep the scan's real scale.
+    """
+    import json as _json
+    from factory import fab_paths
+    # same path-safety policy as the model importer: relative, no traversal, canonical, no symlink escapes
+    src = fab_paths.source_dir(source_dir, FAB_DIR)
+
+    def pick(suf):
+        found = fab_paths.source_glob(src, f"Textures/T_*_{suf}.png", FAB_DIR, "scan texture", recursive=False)
+        if not found:
+            raise fab_paths.FabSourceMissing("scan", source_dir, f"no Textures/T_*_{suf}.png in {src}",
+                                             "use the Megascans glTF download (Textures/T_<id>_<res>_B|ORM|N.png)")
+        return sorted(found, key=lambda p: -p.stat().st_size)[0]
+    reps = 1
+    def load(path, mode):
+        im = Image.open(path).convert(mode)
+        if reps > 1:
+            big = Image.new(mode, (im.size[0] * reps, im.size[1] * reps))
+            for i in range(reps):
+                for j in range(reps):
+                    big.paste(im, (i * im.size[0], j * im.size[1]))
+            im = big
+        if im.size != (n, n):
+            im = im.resize((n, n), Image.LANCZOS)
+        return np.asarray(im)
+    if size_m is None:
+        size_m = 2.0
+        for j in fab_paths.source_glob(src, "*.json", FAB_DIR, "scan metadata", recursive=False):
+            try:
+                meta = _json.loads(j.read_text())
+                sz = meta.get("meta", [])
+                for m in sz if isinstance(sz, list) else []:
+                    if m.get("key") == "scanArea":
+                        size_m = float(str(m["value"]).split("x")[0].strip().rstrip("m"))
+            except Exception:
+                pass
+    if tile_to_m:
+        reps = max(1, round(tile_to_m / size_m))
+        size_m = size_m * reps
+    base = load(pick("B"), "RGB").astype(np.float32) / 255.0
+    ormv = load(pick("ORM"), "RGB")
+    nrm = load(pick("N"), "RGB")
+    base = base * np.asarray(color, np.float32)
+    if weathering > 0:
+        rng = np.random.default_rng(seed)
+        rough = ormv[..., 1].astype(np.float32) / 255.0
+        base, rough = weather(base, rough, rng, amount=weathering, streaks=0.9, dirt_color=(0.62, 0.58, 0.52))
+        ormv = ormv.copy()
+        ormv[..., 1] = np.clip(rough * 255, 0, 255).astype(np.uint8)
+    return TextureSet(name, size_m, to_u8(base), ormv, nrm,
+                      {"scan": source_dir, "scan_source": fab_paths.source_identity(src, FAB_DIR), "color": list(color), "weathering": weathering, "license": "Fab Standard (Megascans), see docs/FAB.md"})

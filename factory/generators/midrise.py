@@ -25,8 +25,8 @@ def materials(tex: dict, p: dict) -> dict:
     M = bl.MatSpec
     shaft = p.get("shaft_material", "brick")
     return {
-        "shaft": M(f"vyr_{shaft}", tex=tex[shaft], tile_m=tex_tile(shaft, p), rough=0.86),
-        "stone": M("vyr_limestone_panel", tex=tex["limestone_panel"], tile_m=3.0, rough=0.72),
+        "shaft": M(f"vyr_{shaft}", tex=tex[shaft], tile_m=getattr(tex[shaft], "size_m", 0) or tex_tile(shaft, p), rough=0.86),
+        "stone": M("vyr_limestone_panel", tex=tex["limestone_panel"], tile_m=getattr(tex["limestone_panel"], "size_m", 0) or 3.0, rough=0.72),
         "granite": M("vyr_granite_base", tex=tex["granite_base"], tile_m=2.4, rough=0.45),
         "bronze": M("vyr_bronze_panel", tex=tex["bronze_panel"], tile_m=1.0, rough=0.4, metal=1.0),
         "window": M("vyr_window_glazing", tex=tex["window_atlas"], tile_m=1.0, rough=0.06),

@@ -1,0 +1,62 @@
+{
+  "id": "veg.plant.ms_river_saltbush_vdfn_varf",
+  "name": "River Saltbush variant F (Megascans)",
+  "category": "vegetation/plant",
+  "district": "D02",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "veg_plant_ms_river_saltbush_vdfn_varf",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "kind": "model",
+    "source_dir": "river_saltbush_vdfnehiia",
+    "model_glob": "standard/vdfnehiia_tier_2_nonUE.gltf",
+    "material": "source",
+    "select": {
+      "0": "^SM_vdfnehiia_VarF$",
+      "1": "^SM_vdfnehiia_VarF_LOD1$"
+    },
+    "decimate": {
+      "1": 0.639
+    }
+  },
+  "budget_class": "plant",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/94fc2283-ac2d-4e0a-b7ef-d7f1f4fd5694",
+    "title": "River Saltbush",
+    "local_dir": "third_party/fab/river_saltbush_vdfnehiia",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "94fc2283-ac2d-4e0a-b7ef-d7f1f4fd5694",
+        "name": "River Saltbush",
+        "url": "https://www.fab.com/listings/94fc2283-ac2d-4e0a-b7ef-d7f1f4fd5694",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": ""
+  },
+  "description": "Scanned River Saltbush, variant F.",
+  "tags": {
+    "biome": "coastal_subtropical"
+  }
+}

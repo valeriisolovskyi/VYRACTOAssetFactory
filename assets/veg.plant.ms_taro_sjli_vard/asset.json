@@ -1,0 +1,59 @@
+{
+  "id": "veg.plant.ms_taro_sjli_vard",
+  "name": "Taro variant D (Megascans)",
+  "category": "vegetation/plant",
+  "district": "D02",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "veg_plant_ms_taro_sjli_vard",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "kind": "model",
+    "source_dir": "taro_sjli7",
+    "model_glob": "standard/sjli7_tier_2_nonUE.gltf",
+    "material": "source",
+    "select": {
+      "0": "^SM_sjli7_VarD$",
+      "1": "^SM_sjli7_VarD_LOD1$"
+    }
+  },
+  "budget_class": "plant",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/77c77f1b-b3ee-4682-9579-91237914d15b",
+    "title": "Taro",
+    "local_dir": "third_party/fab/taro_sjli7",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "77c77f1b-b3ee-4682-9579-91237914d15b",
+        "name": "Taro",
+        "url": "https://www.fab.com/listings/77c77f1b-b3ee-4682-9579-91237914d15b",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": ""
+  },
+  "description": "Scanned Taro, variant D.",
+  "tags": {
+    "biome": "coastal_subtropical"
+  }
+}

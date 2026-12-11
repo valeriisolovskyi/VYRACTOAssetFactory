@@ -1,0 +1,51 @@
+# Path-safety, licence-policy and packaging gates for the Fab import work (PR #11) and everything
+# stacked on it. Runs the Node test suite (validator, package gate, licence policy) and the Python
+# unit tests with real bpy (fab_import path checks, kit geometry, provenance).
+# Kept separate from PR #9's ci.yml so both can coexist once #9 is integrated.
+name: factory-safety
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: factory-safety-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node:
+    name: Node tests (validator, package + licence gates)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Syntax of every factory JS module
+        run: git ls-files '*.mjs' '*.js' | grep -v '^apps/' | xargs -r -n1 node --check
+      - name: npm test
+        run: npm test
+
+  python:
+    name: Python tests (bpy, path safety, provenance)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Byte-compile every Python file
+        run: git ls-files '*.py' | xargs -r python -m py_compile
+      - name: Unit tests (REQUIRE_BPY=1 makes a missing bpy a failure, not a skip)
+        env:
+          REQUIRE_BPY: '1'
+        run: python -m unittest discover -s tests -v

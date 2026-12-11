@@ -1,0 +1,59 @@
+{
+  "id": "veg.plant.ms_rush_daffodil_wftg_varg",
+  "name": "Rush Daffodil variant G (Megascans)",
+  "category": "vegetation/plant",
+  "district": "NE",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "veg_plant_ms_rush_daffodil_wftg_varg",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "kind": "model",
+    "source_dir": "rush_daffodil_wftgfjaia",
+    "model_glob": "standard/wftgfjaia_tier_2_nonUE.gltf",
+    "material": "source",
+    "select": {
+      "0": "^SM_wftgfjaia_VarG$",
+      "1": "^SM_wftgfjaia_VarG_LOD1$"
+    }
+  },
+  "budget_class": "plant",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/dc7775d0-4839-4fbd-9357-806218064850",
+    "title": "Rush Daffodil",
+    "local_dir": "third_party/fab/rush_daffodil_wftgfjaia",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "dc7775d0-4839-4fbd-9357-806218064850",
+        "name": "Rush Daffodil",
+        "url": "https://www.fab.com/listings/dc7775d0-4839-4fbd-9357-806218064850",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": ""
+  },
+  "description": "Scanned Rush Daffodil, variant G.",
+  "tags": {
+    "biome": "temperate_northeast"
+  }
+}
