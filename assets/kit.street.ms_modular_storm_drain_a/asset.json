@@ -1,0 +1,62 @@
+{
+  "id": "kit.street.ms_modular_storm_drain_a",
+  "name": "Modular Storm Drain (A, Megascans kit)",
+  "category": "kit/street",
+  "district": "ALL",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "kit_street_ms_modular_storm_drain_a",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "kind": "kit",
+    "source_dir": "modular_storm_drain_xbttebtdw",
+    "model_glob": "*_tier_2.gltf",
+    "piece_pivot": "authored",
+    "gap_m": 0.5,
+    "decimate": {
+      "1": 0.25
+    }
+  },
+  "budget_class": "street_kit",
+  "pivot": "kit",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "lod_texture_max_px": {
+    "1": 256
+  },
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/0b484040-6b77-4a3a-919d-205aa1fb092d",
+    "title": "Modular Storm Drain",
+    "local_dir": "third_party/fab/modular_storm_drain_xbttebtdw",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "0b484040-6b77-4a3a-919d-205aa1fb092d",
+        "name": "Modular Storm Drain",
+        "url": "https://www.fab.com/listings/0b484040-6b77-4a3a-919d-205aa1fb092d",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": "Modular kit: one node per piece; node translation is preview layout only."
+  },
+  "description": "Megascans Modular Storm Drain: scanned modular pieces, snapping origin kept.",
+  "tags": {
+    "biome": "any_urban"
+  }
+}

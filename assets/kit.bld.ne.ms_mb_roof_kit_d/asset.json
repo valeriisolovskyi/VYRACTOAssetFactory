@@ -1,0 +1,65 @@
+{
+  "id": "kit.bld.ne.ms_mb_roof_kit_d",
+  "name": "Modular Building Roof Kit (D, Megascans kit)",
+  "category": "kit/building",
+  "district": "NE",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "kit_bld_ne_ms_mb_roof_kit_d",
+  "lods": [
+    0,
+    1,
+    2
+  ],
+  "params": {
+    "kind": "kit",
+    "source_dir": "modular_building_roof_kit_ulxqdfsdw",
+    "model_glob": "*_tier_2.gltf",
+    "piece_pivot": "authored",
+    "gap_m": 0.5,
+    "decimate": {
+      "1": 0.3,
+      "2": 0.08
+    }
+  },
+  "budget_class": "building_kit",
+  "pivot": "kit",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "lod_texture_max_px": {
+    "1": 512,
+    "2": 256
+  },
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/e86baabe-33f4-4534-ab25-89a14e8d5401",
+    "title": "Modular Building Roof Kit",
+    "local_dir": "third_party/fab/modular_building_roof_kit_ulxqdfsdw",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "e86baabe-33f4-4534-ab25-89a14e8d5401",
+        "name": "Modular Building Roof Kit",
+        "url": "https://www.fab.com/listings/e86baabe-33f4-4534-ab25-89a14e8d5401",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": "Modular kit: one node per piece; node translation is preview layout only."
+  },
+  "description": "Megascans Modular Building Roof Kit: scanned modular pieces, snapping origin kept.",
+  "tags": {
+    "biome": "temperate_northeast"
+  }
+}
