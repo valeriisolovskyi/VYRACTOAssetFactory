@@ -1,5 +1,11 @@
 // Assembles a body + per-body garment GLBs into one animated avatar (WARDROBE.md "Runtime").
-// Items are re-bound to the body's bones by name; hide masks are recomputed on every change.
+// Items are re-bound to the body's bones by name after a skeleton compatibility check (rig.ts);
+// rigid (non-skinned) meshes of an item follow the body bone they hang from. Hide masks are
+// recomputed on every change. apply()/setItem()/setBody() are transactional: everything new is
+// loaded and checked off-scene first, and only a fully successful change is swapped in; on failure
+// the staged objects are disposed and the previous avatar stays as it was. Each instance owns its
+// cloned materials and skeletons and disposes them when replaced; geometries and textures are
+// shared with the cached template and are only released by dispose().
 import {
   AnimationMixer,
   Quaternion,
@@ -17,6 +23,7 @@ import {
   type Bone,
   type BufferGeometry,
   Color,
+  Matrix4,
   SRGBColorSpace,
   type WebGLRenderer,
 } from 'three';
@@ -38,6 +45,19 @@ import {
   type WardrobeIndex,
 } from '../core/wardrobe';
 import { baseLuminance, patchMaterial, type AvatarUniforms } from './patch';
+import {
+  BodySurface,
+  FIT_LIMITS,
+  captureRig,
+  checkSkeleton,
+  collectResources,
+  disposeOwned,
+  measureFit,
+  parentBone,
+  type FitMesh,
+  type FitReport,
+  type Resources,
+} from './rig';
 
 interface ItemMeta {
   slot: Slot;
@@ -76,14 +96,50 @@ interface PartMesh {
 interface LoadedItem {
   entry: ItemEntry;
   meta: ItemMeta;
+  /** Holder group (skinned meshes and unattached rigid meshes); added under the body scene. */
   root: Object3D;
+  /** Rigid meshes that hang from a bone, re-parented to the body bone of the same name. */
+  attached: Array<{ bone: Bone; group: Group }>;
   parts: PartMesh[];
+  template: CachedTemplate;
+  fit: FitReport | null;
 }
 
-interface Template {
-  scene: Group;
+interface BodyState {
+  id: string;
+  scene: Object3D;
+  bones: Map<string, Bone>;
+  rest: Map<string, Matrix4>;
+  parts: PartMesh[];
+  template: CachedTemplate;
+  feet: FootRig[];
+  baseHeight: number;
+  surface: BodySurface;
+}
+
+export interface Template {
+  scene: Object3D;
   animations: AnimationClip[];
 }
+export interface CachedTemplate extends Template {
+  /** Resources of the cached template: shared by every instance, never disposed per instance. */
+  shared: Resources;
+}
+
+export type TemplateLoader = (url: string) => Promise<Template>;
+/** Template cache shareable between avatars (e.g. a crowd); its owner releases it. */
+export type TemplateCache = Map<string, Promise<CachedTemplate>>;
+
+export interface AvatarOptions {
+  /** Replaces the GLTF loader (tests, or one loader shared by many avatars). Gets the index URL as is. */
+  load?: TemplateLoader;
+  /** Shared template cache. Avatar.dispose() then leaves the templates to the cache's owner. */
+  cache?: TemplateCache;
+  /** 'enforce' (default): an item that fails the fit limits is refused; 'report': only recorded. */
+  fit?: 'enforce' | 'report';
+}
+
+const EMPTY: Resources = { geometries: new Set(), materials: new Set(), textures: new Set(), skeletons: new Set() };
 
 const SLOT_LAYER: Record<Slot, number> = { hair: 0, beard: 0, brows: 0, feet: 1, bottom: 2, top: 3, outer: 4, head: 5, eyes: 6, ears: 6, neck: 6, wrist: 6, bag: 7 };
 
@@ -108,32 +164,51 @@ const isHairName = (n: string) => /hair|brow|lash|beard|stubble/i.test(n);
 export class Avatar {
   readonly root = new Group();
   mixer: AnimationMixer | null = null;
-  private loader: GLTFLoader;
-  private cache = new Map<string, Promise<Template>>();
-  private body: { id: string; scene: Object3D; bones: Map<string, Bone>; parts: PartMesh[] } | null = null;
+  private loadTemplate: TemplateLoader;
+  private cache: TemplateCache;
+  private readonly ownsCache: boolean;
+  private body: BodyState | null = null;
   private items = new Map<Slot, LoadedItem>();
+  private queue: Promise<unknown> = Promise.resolve();
+  private readonly fitMode: 'enforce' | 'report';
   private glowSlot: Panel | null = null;
   private pinnedSlot: Panel | null = null;
   clips: AnimationClip[] = [];
 
   constructor(
-    renderer: WebGLRenderer,
+    renderer: WebGLRenderer | null,
     private readonly index: WardrobeIndex,
     private readonly baseUrl: string,
+    opts: AvatarOptions = {},
   ) {
-    const ktx2 = new KTX2Loader().setTranscoderPath(new URL('basis/', document.baseURI).href).detectSupport(renderer);
-    this.loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2);
+    this.fitMode = opts.fit ?? 'enforce';
+    this.cache = opts.cache ?? new Map();
+    this.ownsCache = !opts.cache;
+    if (opts.load) this.loadTemplate = opts.load;
+    else {
+      if (!renderer) throw new Error('Avatar: a renderer is needed for the GLTF loader');
+      const ktx2 = new KTX2Loader().setTranscoderPath(new URL('basis/', document.baseURI).href).detectSupport(renderer);
+      const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2);
+      this.loadTemplate = (url) => loader.loadAsync(this.baseUrl + url).then((g) => ({ scene: g.scene, animations: g.animations }));
+    }
     this.root.name = 'avatar';
   }
 
-  private load(url: string): Promise<Template> {
+  private load(url: string): Promise<CachedTemplate> {
     let p = this.cache.get(url);
     if (!p) {
-      p = this.loader.loadAsync(this.baseUrl + url).then((g) => ({ scene: g.scene, animations: g.animations }));
+      p = this.loadTemplate(url).then((t) => ({ ...t, shared: collectResources(t.scene) }));
       p.catch(() => this.cache.delete(url));
       this.cache.set(url, p);
     }
     return p;
+  }
+
+  /** Runs state changes one after another (a failed change does not block the next). */
+  private serial<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(fn, fn);
+    this.queue = run.catch(() => undefined);
+    return run;
   }
 
   /** Deep clone with own skeletons and own (patchable) materials. */
@@ -156,13 +231,13 @@ export class Avatar {
   }
 
   private collectParts(
-    root: Object3D,
+    roots: Object3D[],
     slot: Slot | 'body',
     tint: [number, number, number] | null,
     tintMode: 'multiply' | 'luminance' = 'luminance',
   ): PartMesh[] {
     const parts: PartMesh[] = [];
-    root.traverse((o) => {
+    for (const root of roots) root.traverse((o) => {
       const m = o as Mesh;
       if (!m.isMesh) return;
       const zones = zoneTableOf(m);
@@ -184,29 +259,64 @@ export class Avatar {
     return parts;
   }
 
-  async setBody(id: string): Promise<void> {
-    if (this.body?.id === id) return;
+  /** Loads and builds a body off-scene. Nothing visible changes until commitBody(). */
+  private async prepareBody(id: string): Promise<BodyState> {
     const entry = this.index.bodies.find((b) => b.id === id);
     if (!entry) throw new Error(`unknown body ${id}`);
-    const t = await this.load(entry.url);
-    for (const it of this.items.values()) it.root.removeFromParent();
+    const template = await this.load(entry.url);
+    const scene = this.instantiate(template);
+    try {
+      const rig = captureRig(scene);
+      const parts = this.collectParts([scene], 'body', null);
+      return {
+        id,
+        scene,
+        bones: rig.bones,
+        rest: rig.rest,
+        parts,
+        template,
+        feet: this.footRigs(scene, rig.bones),
+        baseHeight: new Box3().setFromObject(scene, true).max.y,
+        // Built now, while the scene is still unattached, so it is in the body scene's frame.
+        surface: new BodySurface(
+          parts.filter((p) => !p.isHair).map((p) => ({ mesh: p.mesh, zones: p.zones })),
+          rig.rest,
+        ),
+      };
+    } catch (e) {
+      disposeOwned([scene], template.shared);
+      throw e;
+    }
+  }
+
+  /** Swaps a prepared body in; the old body and every worn item are removed and disposed. */
+  private commitBody(next: BodyState) {
+    for (const it of this.items.values()) this.disposeItem(it);
     this.items.clear();
-    if (this.body) this.body.scene.removeFromParent();
-    const scene = this.instantiate(t);
-    const bones = new Map<string, Bone>();
-    scene.traverse((o) => {
-      if ((o as Bone).isBone) bones.set(o.name, o as Bone);
-    });
-    this.body = { id, scene, bones, parts: this.collectParts(scene, 'body', null) };
-    this.feet = this.footRigs(scene, bones);
-    this.baseHeight = new Box3().setFromObject(scene, true).max.y;
+    const old = this.body;
+    if (old) {
+      old.scene.removeFromParent();
+      disposeOwned([old.scene], old.template.shared);
+    }
+    this.body = next;
+    this.feet = next.feet;
+    this.baseHeight = next.baseHeight;
     this.heelApplied = 0;
-    this.root.add(scene);
+    this.root.add(next.scene);
     this.mixer?.stopAllAction();
-    this.mixer = new AnimationMixer(scene);
-    this.clips = t.animations;
+    this.mixer?.uncacheRoot(old?.scene ?? next.scene);
+    this.mixer = new AnimationMixer(next.scene);
+    this.clips = next.template.animations;
     this.action = null;
     this.play(this.currentClip);
+  }
+
+  setBody(id: string): Promise<void> {
+    return this.serial(async () => {
+      if (this.body?.id === id) return;
+      this.commitBody(await this.prepareBody(id));
+      this.refreshMasks();
+    });
   }
 
   private feet: FootRig[] = [];
@@ -318,28 +428,26 @@ export class Avatar {
     return !!this.body?.parts.some((p) => p.isHair);
   }
 
-  async setItem(slot: Slot, logical: string | null): Promise<void> {
-    const body = this.body;
-    if (!body) throw new Error('no body');
-    const old = this.items.get(slot);
-    if (logical === null) {
-      if (old) old.root.removeFromParent();
-      this.items.delete(slot);
-      this.refreshMasks();
-      return;
-    }
-    const entry = variantFor(this.index, logical, body.id);
-    if (!entry) throw new Error(`unknown item ${logical}`);
-    if (old && old.entry.id === entry.id) return;
-    const t = await this.load(entry.url);
-    if (this.body !== body) return; // body changed meanwhile
-    const inst = this.instantiate(t);
+  /**
+   * Loads, checks and binds an item for `body` off-scene. Throws (after disposing what it built)
+   * when the skeleton is incompatible or, in 'enforce' mode, when the garment does not fit.
+   */
+  private async prepareItem(body: BodyState, slot: Slot, entry: ItemEntry, fitMode = this.fitMode): Promise<LoadedItem> {
+    const template = await this.load(entry.url);
+    const inst = this.instantiate(template);
     const holder = new Group();
     holder.name = entry.id;
+    const attached: Array<{ bone: Bone; group: Group }> = [];
+    const fail = (msg: string): never => {
+      disposeOwned([inst, holder, ...attached.map((a) => a.group)], template.shared);
+      throw new Error(`${entry.id} on ${body.id}: ${msg}`);
+    };
     let meta: ItemMeta = { slot, layer: SLOT_LAYER[slot], hide: {} };
     const skinned: SkinnedMesh[] = [];
+    const rigid: Mesh[] = [];
     inst.traverse((o) => {
       if ((o as SkinnedMesh).isSkinnedMesh) skinned.push(o as SkinnedMesh);
+      else if ((o as Mesh).isMesh) rigid.push(o as Mesh);
       const v = o.userData?.vyr_item as Partial<ItemMeta> | undefined;
       if (v) {
         const pose =
@@ -358,25 +466,122 @@ export class Avatar {
         };
       }
     });
+    if (!skinned.length && !rigid.length) fail('no meshes');
+    inst.updateMatrixWorld(true);
+    // 1. Skeleton compatibility: names, parent bones, bind-pose proportions, skin attributes.
     for (const sm of skinned) {
-      const names = sm.skeleton.bones.map((b) => b.name);
-      const missing = names.filter((n) => !body.bones.has(n));
-      if (missing.length) throw new Error(`${entry.id}: bones missing on ${body.id}: ${missing.slice(0, 4).join(', ')}`);
-      // Same bone names on every body. An item made for another body keeps its own inverse bind
-      // matrices, so its rest pose is mapped onto this body's bones: a skeleton-driven re-fit.
+      const problems = checkSkeleton(sm, body);
+      if (problems.length)
+        fail(`skeleton incompatible (${problems.length}): ${problems.slice(0, 4).map((p) => p.detail).join('; ')}`);
+    }
+    inst.updateMatrixWorld(true);
+    const fitMeshes: FitMesh[] = [];
+    // 2. Rigid meshes hanging from a bone follow the body bone of that name (their offset to the
+    //    bone is kept); rigid meshes outside any bone stay in the holder with the item's root.
+    let keepInst = false;
+    for (const m of rigid) {
+      const ib = parentBone(m);
+      const bb = ib ? body.bones.get(ib.name) : undefined;
+      if (!ib || !bb) {
+        keepInst = true;
+        fitMeshes.push({ mesh: m });
+        continue;
+      }
+      const local = ib.matrixWorld.clone().invert().multiply(m.matrixWorld);
+      m.removeFromParent();
+      local.decompose(m.position, m.quaternion, m.scale);
+      m.updateMatrix();
+      const group = new Group();
+      group.name = `${entry.id}@${bb.name}`;
+      group.add(m);
+      attached.push({ bone: bb, group });
+      fitMeshes.push({ mesh: m, world: body.rest.get(bb.name)!.clone().multiply(local) });
+    }
+    // 3. Skinned meshes: re-bind to the body's bones. Same bone names and (checked) proportions on
+    //    every body; an item made for another body keeps its own inverse bind matrices, so its rest
+    //    pose is mapped onto this body's bones: a skeleton-driven re-fit.
+    for (const sm of skinned) {
       const bindMatrix = sm.bindMatrix.clone();
-      const skel = new Skeleton(names.map((n) => body.bones.get(n)!), sm.skeleton.boneInverses);
+      const skel = new Skeleton(sm.skeleton.bones.map((b) => body.bones.get(b.name)!), sm.skeleton.boneInverses);
       sm.removeFromParent();
       holder.add(sm);
       sm.bind(skel, bindMatrix);
+      fitMeshes.push({ mesh: sm });
     }
-    // Rigid meshes (no skin) stay as they are; rare for garments.
-    if (!skinned.length) holder.add(inst);
-    const parts = this.collectParts(holder, slot, entry.tint, entry.tintMode);
-    if (old) old.root.removeFromParent();
-    body.scene.add(holder);
-    this.items.set(slot, { entry, meta, root: holder, parts });
-    this.refreshMasks();
+    if (keepInst) holder.add(inst);
+    // 4. Fit against the body's rest surface.
+    let fit: FitReport | null = null;
+    try {
+      fit = measureFit(fitMeshes, body.rest, body.surface, FIT_LIMITS[slot], hiddenZoneKeys([meta.hide]));
+    } catch (e) {
+      fail(`fit check failed: ${(e as Error).message}`);
+    }
+    if (fit && fit.problems.length && fitMode === 'enforce') fail(`does not fit: ${fit.problems.join('; ')}`);
+    const parts = this.collectParts([holder, ...attached.map((a) => a.group)], slot, entry.tint, entry.tintMode);
+    return { entry, meta, root: holder, attached, parts, template, fit };
+  }
+
+  private attachItem(slot: Slot, it: LoadedItem) {
+    this.body!.scene.add(it.root);
+    for (const a of it.attached) a.bone.add(a.group);
+    this.items.set(slot, it);
+  }
+
+  /** Detaches an item and disposes what it owns (never the cached template's resources). */
+  private disposeItem(it: LoadedItem) {
+    it.root.removeFromParent();
+    for (const a of it.attached) a.group.removeFromParent();
+    disposeOwned([it.root, ...it.attached.map((a) => a.group)], it.template.shared);
+  }
+
+  private setItemVisible(it: LoadedItem, visible: boolean) {
+    it.root.visible = visible;
+    for (const a of it.attached) a.group.visible = visible;
+  }
+
+  setItem(slot: Slot, logical: string | null): Promise<void> {
+    return this.serial(async () => {
+      const body = this.body;
+      if (!body) throw new Error('no body');
+      const old = this.items.get(slot);
+      if (logical === null) {
+        if (old) this.disposeItem(old);
+        this.items.delete(slot);
+        this.refreshMasks();
+        return;
+      }
+      const entry = variantFor(this.index, logical, body.id);
+      if (!entry) throw new Error(`unknown item ${logical}`);
+      if (old && old.entry.id === entry.id) return;
+      const next = await this.prepareItem(body, slot, entry);
+      if (old) this.disposeItem(old);
+      this.attachItem(slot, next);
+      this.refreshMasks();
+    });
+  }
+
+  /** Fit report of the worn item in a slot (null when nothing is worn or no check ran). */
+  fitReport(slot: Slot): FitReport | null {
+    return this.items.get(slot)?.fit ?? null;
+  }
+
+  /**
+   * Checks one logical item against one body without changing the avatar (fit matrix tool).
+   * Resolves to the report; rejects with the reason when the item would be refused.
+   */
+  checkItem(bodyId: string, slot: Slot, logical: string, exactItemId?: string): Promise<{ item: string; fit: FitReport | null }> {
+    return this.serial(async () => {
+      const body = this.body?.id === bodyId ? this.body : await this.prepareBody(bodyId);
+      try {
+        const entry = exactItemId ? this.index.items.find((i) => i.id === exactItemId) : variantFor(this.index, logical, bodyId);
+        if (!entry) throw new Error(`unknown item ${exactItemId ?? logical}`);
+        const it = await this.prepareItem(body, slot, entry, 'report');
+        disposeOwned([it.root, ...it.attached.map((a) => a.group)], it.template.shared);
+        return { item: entry.id, fit: it.fit };
+      } finally {
+        if (body !== this.body) disposeOwned([body.scene], body.template.shared);
+      }
+    });
   }
 
   setColor(slot: Slot, hex: string | null): void {
@@ -408,21 +613,77 @@ export class Avatar {
     for (const p of this.partsOf(slot)) for (const u of p.uniforms) u.uInflate.value = SIZE_OFFSET[size];
   }
 
-  async apply(cfg: AvatarConfig): Promise<void> {
-    await this.setBody(cfg.body);
-    const slots = new Set<Slot>([...this.items.keys(), ...(Object.keys(cfg.outfit) as Slot[])]);
-    await Promise.all(
-      [...slots].map(async (slot) => {
+  /**
+   * Applies a whole config as one transaction: the body (if it changes) and every changed item are
+   * prepared off-scene; if any of them fails, everything staged is disposed, the avatar keeps its
+   * previous body, items, colours and sizes, and the error lists every failure.
+   */
+  apply(cfg: AvatarConfig): Promise<void> {
+    return this.serial(async () => {
+      const staged = this.body?.id === cfg.body ? null : await this.prepareBody(cfg.body);
+      const body = staged ?? this.body!;
+      const bodyHasHair = body.parts.some((p) => p.isHair);
+      const slots = new Set<Slot>([...this.items.keys(), ...(Object.keys(cfg.outfit) as Slot[])]);
+      const plan: Array<{ slot: Slot; entry: ItemEntry | null; keep: boolean }> = [];
+      const errors: string[] = [];
+      for (const slot of slots) {
         const c = cfg.outfit[slot];
-        if (slot === 'hair' && this.bodyHasHair && !this.index.items.some((i) => i.slot === 'hair')) return;
-        await this.setItem(slot, c ? c.item : null);
-      }),
-    );
-    for (const slot of [...Object.keys(cfg.outfit), 'hair'] as Slot[]) {
-      const c = cfg.outfit[slot];
-      if (slot === 'hair' && !c) continue;
-      this.setColor(slot, c?.color ?? null);
-      this.setSize(slot, c?.size ?? 'M');
+        if (slot === 'hair' && bodyHasHair && !this.index.items.some((i) => i.slot === 'hair')) continue;
+        if (!c) {
+          plan.push({ slot, entry: null, keep: false });
+          continue;
+        }
+        const entry = variantFor(this.index, c.item, body.id);
+        if (!entry) {
+          errors.push(`unknown item ${c.item}`);
+          continue;
+        }
+        plan.push({ slot, entry, keep: !staged && this.items.get(slot)?.entry.id === entry.id });
+      }
+      const made = new Map<Slot, LoadedItem>();
+      const results = await Promise.allSettled(
+        plan.filter((p) => p.entry && !p.keep).map(async (p) => made.set(p.slot, await this.prepareItem(body, p.slot, p.entry!))),
+      );
+      for (const r of results) if (r.status === 'rejected') errors.push((r.reason as Error)?.message ?? String(r.reason));
+      if (errors.length) {
+        for (const it of made.values()) disposeOwned([it.root, ...it.attached.map((a) => a.group)], it.template.shared);
+        if (staged) disposeOwned([staged.scene], staged.template.shared);
+        throw new Error(`avatar not changed: ${errors.join(' | ')}`);
+      }
+      // Commit: nothing below can fail on missing data.
+      if (staged) this.commitBody(staged);
+      for (const p of plan) {
+        if (p.keep) continue;
+        const old = this.items.get(p.slot);
+        if (old) this.disposeItem(old);
+        this.items.delete(p.slot);
+        const it = made.get(p.slot);
+        if (it) this.attachItem(p.slot, it);
+      }
+      this.refreshMasks();
+      for (const slot of [...Object.keys(cfg.outfit), 'hair'] as Slot[]) {
+        const c = cfg.outfit[slot];
+        if (slot === 'hair' && !c) continue;
+        this.setColor(slot, c?.color ?? null);
+        this.setSize(slot, c?.size ?? 'M');
+      }
+    });
+  }
+
+  /** Removes the avatar and releases everything, including the cached templates (unless shared). */
+  dispose() {
+    for (const it of this.items.values()) this.disposeItem(it);
+    this.items.clear();
+    if (this.body) {
+      this.body.scene.removeFromParent();
+      disposeOwned([this.body.scene], this.body.template.shared);
+      this.body = null;
+    }
+    this.mixer?.stopAllAction();
+    this.mixer = null;
+    if (this.ownsCache) {
+      for (const p of this.cache.values()) void p.then((t) => disposeOwned([t.scene], EMPTY), () => undefined);
+      this.cache.clear();
     }
   }
 
@@ -463,7 +724,7 @@ export class Avatar {
     const all = [...this.items.values()];
     // A cap or hat may declare hide_hair: the hair item is not drawn while it is worn.
     const hair = this.items.get('hair');
-    if (hair) hair.root.visible = !all.some((i) => i.meta.hideHair);
+    if (hair) this.setItemVisible(hair, !all.some((i) => i.meta.hideHair));
     const apply = (parts: PartMesh[], hidden: Set<string>) => {
       for (const p of parts) {
         if (!p.zones) continue;
@@ -480,7 +741,9 @@ export class Avatar {
   pickables(): Mesh[] {
     const out: Mesh[] = [];
     this.root.traverse((o) => {
-      if ((o as Mesh).isMesh && o.visible) out.push(o as Mesh);
+      if (!(o as Mesh).isMesh) return;
+      for (let p: Object3D | null = o; p; p = p.parent) if (!p.visible) return;
+      out.push(o as Mesh);
     });
     return out;
   }

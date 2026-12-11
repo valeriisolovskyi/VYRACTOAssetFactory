@@ -28,6 +28,7 @@ import {
   SLOT_LABELS,
   PANEL_LABELS,
   type Panel,
+  type Slot,
   changeBody,
   figureBody,
   clampHeight,
@@ -257,19 +258,25 @@ function open(slot: Panel | null) {
   hint.hidden = !!slot;
 }
 
+// A change either completes or leaves both the avatar (Avatar.apply/setItem are transactional)
+// and the config as they were, so the UI never shows a look the avatar does not wear.
 function mutate(fn: () => Promise<void>) {
-  busy = busy
-    .then(async () => {
-      status.textContent = 'загрузка…';
+  busy = busy.then(async () => {
+    const before = structuredClone(config);
+    status.textContent = 'загрузка…';
+    try {
       await fn();
       save();
-      renderPanel();
       status.textContent = '';
-    })
-    .catch((e: unknown) => {
+    } catch (e) {
       console.error(e);
+      config = before;
+      bodySel.value = baseOf(config.body);
+      syncAll();
       status.textContent = `Ошибка: ${(e as Error).message}`;
-    });
+    }
+    renderPanel();
+  });
   return busy;
 }
 
@@ -506,7 +513,9 @@ async function boot() {
   const res = await fetch(DATA_BASE + 'index.json', { cache: 'no-cache' });
   if (!res.ok) throw new Error(`index.json: HTTP ${res.status}`);
   index = parseIndex(await res.json());
-  avatar = new Avatar(renderer, index, DATA_BASE);
+  // ?fit=report: misfits are recorded, not refused (fit matrix tool, wardrobe calibration).
+  const fitMode = new URLSearchParams(location.search).get('fit') === 'report' ? 'report' : 'enforce';
+  avatar = new Avatar(renderer, index, DATA_BASE, { fit: fitMode });
   scene.add(avatar.root);
   bodySel.replaceChildren(
     ...index.bodies.filter((b) => b.figure === 'base').map((b) => {
@@ -539,6 +548,30 @@ async function boot() {
     stats: () => avatar.stats(),
     feetPose: (p: { angle_deg: number; lift: number } | null) => avatar.debugFeetPose(p),
     idle: () => busy,
+    fit: (slot: Slot) => avatar.fitReport(slot),
+    memory: () => ({ ...renderer.info.memory, programs: renderer.info.programs?.length ?? 0 }),
+    setItem: (slot: Slot, logical: string | null) => avatar.setItem(slot, logical),
+    apply: (c: AvatarConfig) => avatar.apply(c),
+    /** One exact item file on one body, bypassing variant selection (to test the checks). */
+    checkExact: (body: string, itemId: string) => {
+      const e = index.items.find((i) => i.id === itemId);
+      return e ? avatar.checkItem(body, e.slot, e.logical, itemId) : Promise.reject(new Error(`unknown ${itemId}`));
+    },
+    /** Every logical item on every body (incl. figure variants): rig + fit check, no scene change. */
+    fitMatrix: async (bodies?: string[]) => {
+      const rows: Array<{ body: string; logical: string; item: string | null; ok: boolean; fit: unknown; error?: string }> = [];
+      const logicals = new Map(index.items.map((i) => [i.logical, i.slot] as const));
+      for (const b of bodies ?? index.bodies.map((x) => x.id))
+        for (const [logical, slot] of logicals) {
+          try {
+            const r = await avatar.checkItem(b, slot, logical);
+            rows.push({ body: b, logical, item: r.item, ok: !r.fit?.problems.length, fit: r.fit });
+          } catch (e) {
+            rows.push({ body: b, logical, item: null, ok: false, fit: null, error: (e as Error).message });
+          }
+        }
+      return rows;
+    },
     project: (slot: Panel) => {
       const b = avatar.slotBox(slot);
       if (!b) return null;

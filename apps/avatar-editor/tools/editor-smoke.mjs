@@ -93,6 +93,29 @@ if (other) {
   const after = await page.evaluate(() => window.__editor.config().outfit.top?.item);
   check('swap top type', after === other, `${before} -> ${after}`);
 }
+// GPU memory stays flat while the same items are swapped back and forth (instances dispose what
+// they own; templates are cached), and a failing change leaves the avatar as it was.
+{
+  const items = await page.evaluate(() => window.__editor.stats().items);
+  const topNow = await page.evaluate(() => window.__editor.config().outfit.top.item);
+  const alt = opts.find((o) => o !== topNow);
+  const cycle = async () => {
+    for (let k = 0; k < 3; k++) {
+      await page.evaluate((x) => window.__editor.setItem('top', x), alt);
+      await page.waitForTimeout(150);
+      await page.evaluate((x) => window.__editor.setItem('top', x), topNow);
+      await page.waitForTimeout(150);
+    }
+    return page.evaluate(() => window.__editor.memory());
+  };
+  const m1 = await cycle();
+  const m2 = await cycle();
+  check('swaps do not grow GPU memory', m2.geometries <= m1.geometries && m2.textures <= m1.textures, `${JSON.stringify(m1)} -> ${JSON.stringify(m2)}`);
+  const cfgNow = await page.evaluate(() => window.__editor.config());
+  const err = await page.evaluate((c) => window.__editor.apply({ ...c, outfit: { ...c.outfit, top: { item: 'item.top.does_not_exist', color: null, size: 'M' } } }).then(() => null, (e) => e.message), cfgNow);
+  const after = await page.evaluate(() => window.__editor.stats().items);
+  check('failed change keeps the avatar', !!err && JSON.stringify(after) === JSON.stringify(items), err ?? 'no error');
+}
 await page.click('.org-swatch[data-color="#c0392b"]');
 await page.click('.org-size[data-size="XL"]');
 await page.evaluate(() => window.__editor.idle());
