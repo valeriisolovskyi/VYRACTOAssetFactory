@@ -12,6 +12,7 @@ import { readFile, writeFile, mkdir, copyFile, readdir, rm } from 'node:fs/promi
 import { createHash } from 'node:crypto';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { POLICY_ID, PINNED_VALIDATOR_VERSION } from './lib/validator-policy.mjs';
 import { readGlbJson, glbAnimations } from './lib/glb-info.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -19,13 +20,41 @@ const DIST = join(ROOT, 'dist', 'runtime');
 const readJson = async (p) => JSON.parse(await readFile(p, 'utf8'));
 const tryJson = async (p, d) => { try { return await readJson(p); } catch { return d; } };
 
+/**
+ * Release gate: a validation.json is trusted only if it passed with zero errors, was produced under
+ * the current KTX2 policy and pinned validator, covers exactly the recipe's LODs, and every LOD file on
+ * disk is byte-identical (sha256) to the one that was validated. Returns a list of problems.
+ */
+export async function releaseGateProblems(id, recipe, val, work) {
+  const p = [];
+  if (!val || typeof val !== 'object') return ['no validation report'];
+  if (val.asset_id !== id) p.push(`validation.json is for ${val.asset_id}, not ${id}`);
+  if (val.status !== 'pass' || val.errors !== 0) p.push(`validation ${val.status} with ${val.errors} error(s)`);
+  if (val.validator?.policy !== POLICY_ID || val.validator?.gltf_validator !== PINNED_VALIDATOR_VERSION) {
+    p.push(`validation.json predates the current validator policy (${JSON.stringify(val.validator ?? null)}); re-run tools/validate.mjs`);
+  }
+  const want = [...(recipe?.lods ?? [])].sort((a, b) => a - b).join(',');
+  const got = [...(val.lods ?? [])].map((l) => l.lod).sort((a, b) => a - b).join(',');
+  if (!want || want !== got) p.push(`validated LODs [${got}] do not match recipe LODs [${want}]`);
+  for (const l of val.lods ?? []) {
+    try {
+      const hash = createHash('sha256').update(await readFile(join(work, 'opt', l.file))).digest('hex');
+      if (hash !== l.sha256) p.push(`${l.file} changed since validation (sha256 ${hash.slice(0, 12)} != ${String(l.sha256).slice(0, 12)})`);
+    } catch (e) {
+      p.push(`${l.file}: ${e.code ?? e.message}`);
+    }
+  }
+  return p;
+}
+
 async function packageAsset(id) {
   const recipe = await readJson(join(ROOT, 'assets', id, 'asset.json'));
   const work = join(ROOT, 'work', id);
   const build = await readJson(join(work, 'build.json'));
   const opt = await readJson(join(work, 'optimize.json'));
   const val = await readJson(join(work, 'validation.json'));
-  if (val.status !== 'pass') throw new Error(`${id}: validation ${val.status}; not packaged`);
+  const gate = await releaseGateProblems(id, recipe, val, work);
+  if (gate.length) throw new Error(`${id}: not packaged: ${gate.join('; ')}`);
   const outDir = join(DIST, 'assets', id);
   await rm(outDir, { recursive: true, force: true });
   await mkdir(outDir, { recursive: true });
@@ -74,6 +103,7 @@ async function packageAsset(id) {
 
 async function main() {
   const ids = process.argv.slice(2);
+  if (ids.length === 0) throw new Error('usage: node tools/package.mjs <asset-id> [...] (no asset ids given: nothing packaged)');
   const catPath = join(DIST, 'catalog.json'), manPath = join(DIST, 'manifest.json');
   const cat = await tryJson(catPath, { assets: [] });
   const man = await tryJson(manPath, { assets: [] });
@@ -89,4 +119,4 @@ async function main() {
   await writeFile(catPath, JSON.stringify({ generatedAt: stamp, schema: 'vyracto.asset-catalog/0.1', assets: cat.assets }, null, 2) + '\n');
 }
 
-main().catch((e) => { console.error(e.message); process.exit(1); });
+if (process.argv[1] === fileURLToPath(import.meta.url)) main().catch((e) => { console.error(e.message); process.exit(1); });

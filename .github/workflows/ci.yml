@@ -1,0 +1,69 @@
+# Node-stage quality gate: validator, KTX2 policy, release gate and their regression suites.
+# Needs no Blender and no browser: fixtures are built with glTF-Transform in temporary folders, and
+# validator behaviour is pinned by captured real output in tools/test/validator-output/.
+# NOT covered here: Blender builds (factory/run.py), Cycles renders, browser-check.mjs (three.js /
+# WebGL rendering). Those need their own workflow.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - claude/project-thread-7x4x4n
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node:
+    name: Node validation and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies (lockfile)
+        run: npm ci
+
+      - name: Static checks (syntax of every JS module, Python byte-compile)
+        run: |
+          set -euo pipefail
+          git ls-files '*.mjs' '*.js' | grep -v '^apps/' | xargs -r -n1 node --check
+          git ls-files '*.py' | xargs -r python3 -m py_compile
+
+      - name: Pinned validator matches the lockfile
+        run: |
+          node -e "const v=require('gltf-validator/package.json').version; const p=require('./package.json').devDependencies['gltf-validator']; if (v!==p) { console.error('gltf-validator', v, '!=', p); process.exit(1) } console.log('gltf-validator', v)"
+
+      - name: npm test
+        run: |
+          set -o pipefail
+          mkdir -p test-results
+          npm test 2>&1 | tee test-results/npm-test.log
+
+      - name: Validator regression suites (TAP + JUnit)
+        if: always()
+        run: |
+          node --test --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=junit --test-reporter-destination=test-results/validator-junit.xml \
+            tools/test/ktx2-policy.test.mjs tools/test/validate-regressions.test.mjs \
+            tools/test/package-gate.test.mjs tools/test/art-review-policy.test.mjs tools/test/glb-ktx2-lib.test.mjs
+
+      - name: Upload test output
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results/
+          retention-days: 14
