@@ -502,7 +502,7 @@ def build_kit(params: dict, lod: int, name: str, work: Path):
                 continue
             orig, ext0 = o.data.copy(), _ext(o.data)
             # collapse can eat thin parts (railings, trims) and shrink the piece: back off if the
-            # piece's extent moves more than 5 % of its largest dimension (validator: lod.same_extent)
+            # piece's extent moves more than 15 % on any axis (validator lod.same_extent allows 20 %)
             for r in (ratio, min(1.0, ratio * 3), 1.0):
                 if r >= 1.0:
                     o.data = orig
@@ -513,7 +513,7 @@ def build_kit(params: dict, lod: int, name: str, work: Path):
                 mod.use_collapse_triangulate = True
                 bpy.context.view_layer.objects.active = o
                 bpy.ops.object.modifier_apply(modifier=mod.name)
-                if float(np.abs(_ext(o.data) - ext0).max()) <= 0.05 * float(ext0.max()):
+                if float((np.abs(_ext(o.data) - ext0) / np.maximum(ext0, 0.01)).max()) <= 0.15:   # per axis, like the validator
                     break
     for i, o in enumerate(meshes):
         if not params.get("keep_vertex_colors"):
