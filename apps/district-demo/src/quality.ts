@@ -23,8 +23,8 @@ export interface Quality {
 
 export const TIERS: Record<Tier, Quality> = {
   high: { tier: 'high', dpr: 1.5, shadowMap: 4096, shadowHalf: 48, npcs: 14, tree: [45, 110, 320], plant: [26, 55, 90], prop: 110, building: [90, 180, 360], lamps: 8, rainDrops: 7000 },
-  medium: { tier: 'medium', dpr: 1, shadowMap: 2048, shadowHalf: 36, npcs: 8, tree: [28, 75, 240], plant: [15, 32, 55], prop: 70, building: [60, 130, 300], lamps: 4, rainDrops: 3500 },
-  low: { tier: 'low', dpr: 0.75, shadowMap: 1024, shadowHalf: 26, npcs: 4, tree: [16, 50, 170], plant: [9, 20, 32], prop: 45, building: [40, 90, 240], lamps: 2, rainDrops: 1500 },
+  medium: { tier: 'medium', dpr: 1, shadowMap: 2048, shadowHalf: 36, npcs: 8, tree: [18, 60, 220], plant: [14, 30, 50], prop: 70, building: [60, 130, 300], lamps: 4, rainDrops: 3500 },
+  low: { tier: 'low', dpr: 0.75, shadowMap: 1024, shadowHalf: 26, npcs: 4, tree: [12, 40, 160], plant: [9, 20, 32], prop: 45, building: [40, 90, 240], lamps: 2, rainDrops: 1500 },
 };
 
 export const LOWER: Record<Tier, Tier | null> = { high: 'medium', medium: 'low', low: null };
