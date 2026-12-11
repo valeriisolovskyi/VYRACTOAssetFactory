@@ -22,6 +22,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const W = innerWidth, H = innerHeight;
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(W, H); renderer.setPixelRatio(1);
@@ -76,10 +77,27 @@ window.sheet = async (ids) => {
   renderer.render(scene, cam);
   return labels.map((l) => { const v = new THREE.Vector3(l.x, l.y, l.z).project(cam); return { ...l, sx: (v.x + 1) / 2 * W, sy: (1 - v.y) / 2 * H }; });
 };
-window.compose = async (L) => {
+window.compose = async (L0) => { let L = L0;
   const scene = stage(L.sun || [0.5, 0.7, 0.6], L.ground ?? '#8c877f', L.extent || 60);
+  // optimize: merge each building's pieces per material (few draw calls), instance repeated props/curbs
+  const opt = !!L.optimize, merged = new Map(), inst = new Map();
+  const toFloat = (geo, mat4) => {
+    const g = new THREE.BufferGeometry();
+    for (const n of ['position', 'normal', 'uv']) { const a = geo.getAttribute(n); if (!a) continue; const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) f[i * a.itemSize + c] = a.getComponent(i, c); g.setAttribute(n, new THREE.BufferAttribute(f, a.itemSize)); }
+    if (geo.index) g.setIndex(Array.from(geo.index.array)); else g.setIndex([...Array(g.getAttribute('position').count).keys()]);
+    if (!g.getAttribute('uv')) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * 2), 2));
+    g.applyMatrix4(mat4); return g;
+  };
   for (const p of L.place) {
     const k = await kit(p.kit); const src = k.pieces[p.piece ?? 0];
+    if (opt) {
+      if (!src) throw new Error('no piece ' + p.piece + ' in ' + p.kit);
+      const gm = new THREE.Matrix4().compose(new THREE.Vector3(...p.pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, THREE.MathUtils.degToRad(p.rotY || 0), 0)), new THREE.Vector3(...(p.scale || [1, 1, 1])));
+      const world = gm.multiply(src.userData.base);
+      if (p.g && p.g !== 'props' && p.g !== 'curb') { const key = p.g + '|' + src.material.uuid; if (!merged.has(key)) merged.set(key, { mat: src.material, geos: [] }); merged.get(key).geos.push(toFloat(src.geometry, world)); }
+      else { const key = p.kit + '#' + (p.piece ?? 0); if (!inst.has(key)) inst.set(key, { src, ms: [] }); inst.get(key).ms.push(world); }
+      continue;
+    }
     if (!src) throw new Error('no piece ' + p.piece + ' in ' + p.kit);
     const m = new THREE.Mesh(src.geometry, src.material); m.castShadow = m.receiveShadow = true;
     m.matrixAutoUpdate = false; m.matrix.copy(src.userData.base);
@@ -95,6 +113,14 @@ window.compose = async (L) => {
     const orm = t('ORM');
     return new THREE.MeshStandardMaterial({ map: t('B', true), normalMap: t('N'), roughnessMap: orm, aoMap: orm, metalness: 0, color: b.tint || '#ffffff' });
   };
+  for (const { mat, geos } of merged.values()) { const m = new THREE.Mesh(mergeGeometries(geos), mat); m.castShadow = m.receiveShadow = true; scene.add(m); }
+  for (const { src, ms } of inst.values()) { const m = new THREE.InstancedMesh(src.geometry, src.material, ms.length); ms.forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); scene.add(m); }
+  if (opt) {   // plain-colour boxes merged per colour
+    const byCol = new Map(), rest = [];
+    for (const b of L.boxes || []) { if (b.surf) { rest.push(b); continue; } const g = new THREE.BoxGeometry(...b.size); g.translate(...b.pos); const key = b.color + '|' + (b.rough ?? 0.9); if (!byCol.has(key)) byCol.set(key, []); byCol.get(key).push(g); }
+    for (const [key, gs] of byCol) { const [color, rough] = key.split('|'); const m = new THREE.Mesh(mergeGeometries(gs), new THREE.MeshStandardMaterial({ color, roughness: +rough })); m.castShadow = m.receiveShadow = true; scene.add(m); }
+    L = { ...L, boxes: rest };
+  }
   for (const b of L.boxes || []) { const m = new THREE.Mesh(new THREE.BoxGeometry(...b.size), b.surf ? surf(b) : new THREE.MeshStandardMaterial({ color: b.color, roughness: b.rough ?? 0.9 })); m.position.set(...b.pos); m.receiveShadow = m.castShadow = true; scene.add(m); }
   // purchasable slots (storefront sign/display/awning, ads): one mesh per slot, own material,
   // UV 0..1 over the whole face, named 'slot:<id>' so the engine can swap content at runtime
@@ -135,7 +161,15 @@ window.compose = async (L) => {
   await new Promise((r) => { THREE.DefaultLoadingManager.onLoad = r; setTimeout(r, 15000); });
   window.__scene = scene;
 };
-window.view = (v) => { const cam = new THREE.PerspectiveCamera(v.fov || 45, W / H, 0.1, 3000); cam.position.set(...v.pos); cam.lookAt(...v.target); renderer.render(window.__scene, cam); };
+window.view = (v) => { const cam = new THREE.PerspectiveCamera(v.fov || 45, W / H, 0.1, 3000); cam.position.set(...v.pos); cam.lookAt(...v.target); renderer.info.autoReset = false; renderer.info.reset(); renderer.render(window.__scene, cam);
+  const r = renderer.info.render; return { calls: r.calls, triangles: r.triangles }; };
+window.stats = () => {
+  const tex = new Set(), mats = new Set(); let meshes = 0, tris = 0;
+  window.__scene.traverse((o) => { if (!o.isMesh) return; meshes++; const n = o.geometry.index ? o.geometry.index.count / 3 : o.geometry.getAttribute('position').count / 3; tris += n * (o.isInstancedMesh ? o.count : 1); for (const m of [].concat(o.material)) { mats.add(m); for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) if (m[k]) tex.add(m[k]); } });
+  let bytes = 0;
+  for (const t of tex) { if (t.isCompressedTexture) { for (const mm of t.mipmaps || []) bytes += mm.data.byteLength; } else { const im = t.image || {}; bytes += (im.width || 0) * (im.height || 0) * 4 * 1.33; } }
+  return { meshes, materials: mats.size, textures: tex.size, texture_mb: +(bytes / 1048576).toFixed(1), scene_triangles: Math.round(tris) };
+};
 window.ready = true;
 </script></body></html>`;
 const server = createServer(async (req, res) => {
@@ -167,6 +201,7 @@ if (mode === 'sheet') {
   await page.setViewportSize({ width: L.width || 1600, height: L.height || 900 });
   await page.goto(`http://127.0.0.1:${port}/`); await page.waitForFunction(() => window.ready);
   await page.evaluate((L) => window.compose(L), L);
-  for (const v of L.views) { await page.evaluate((v) => window.view(v), v); const out = `${rest[0]}_${v.name}.png`; await mkdir(dirname(out), { recursive: true }); await page.screenshot({ path: out }); console.log('wrote', out); }
+  console.log('scene', JSON.stringify(await page.evaluate(() => window.stats())));
+  for (const v of L.views) { const st = await page.evaluate((v) => window.view(v), v); console.log('view', v.name, JSON.stringify(st)); const out = `${rest[0]}_${v.name}.png`; await mkdir(dirname(out), { recursive: true }); await page.screenshot({ path: out }); console.log('wrote', out); }
 }
 await browser.close(); server.close();

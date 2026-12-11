@@ -27,8 +27,8 @@ def building(ox,oz,rot,floors,bays,w,sep_w=0.5,depth=12,wall="#8f8479",shops=Tru
         x=0
         for b in bays:
             if sep is not None:
-                px,pz=tr(x,0,rot,ox,oz); place.append({"kit":P+kit,"piece":sep,"pos":[px,y,pz],"rotY":rot}); x+=sep_w
-            px,pz=tr(x,0,rot,ox,oz); place.append({"kit":P+kit,"piece":bmap[b],"pos":[px,y,pz],"rotY":rot})
+                px,pz=tr(x,0,rot,ox,oz); place.append({"kit":P+kit,"piece":sep,"pos":[px,y,pz],"rotY":rot,"g":"b%02d"%BID[0]}); x+=sep_w
+            px,pz=tr(x,0,rot,ox,oz); place.append({"kit":P+kit,"piece":bmap[b],"pos":[px,y,pz],"rotY":rot,"g":"b%02d"%BID[0]})
             a=ANCH.get("%s%s#%d"%(P,kit,bmap[b]),{}).get("storefront")
             if a and shops:
                 nshop+=1; sid="%s.%s.shop%d"%(STREET,bid,nshop); bg,fg=PALETTE[(BID[0]*3+nshop)%len(PALETTE)]
@@ -42,7 +42,7 @@ def building(ox,oz,rot,floors,bays,w,sep_w=0.5,depth=12,wall="#8f8479",shops=Tru
                         add_slot(sid+"."+kind,kind,[px2,y+cy_,pz2],rot,v["size"],{"bg":bg,"fg":fg,"title":t[0],"sub":t[1],"foot":t[2]})
             x+=w[b]
         if sep is not None:
-            px,pz=tr(x,0,rot,ox,oz); place.append({"kit":P+kit,"piece":sep,"pos":[px,y,pz],"rotY":rot}); x+=sep_w
+            px,pz=tr(x,0,rot,ox,oz); place.append({"kit":P+kit,"piece":sep,"pos":[px,y,pz],"rotY":rot,"g":"b%02d"%BID[0]}); x+=sep_w
         y+=h
     W=x; H=y-SW
     def box(cx,cz,sx,sy,sz,cy,color):
@@ -95,7 +95,7 @@ def shelter(x0,z0):
     ad("bus_panel","street",[x0-0.06,SW+1.35,z0],-90,[1.2,1.8])
 shelter(44,3.4)
 S='kit.street.ms_'
-def prop(k,x,z,rot=0,y=SW): place.append({"kit":S+k,"piece":0,"pos":[x,y,z],"rotY":rot})
+def prop(k,x,z,rot=0,y=SW): place.append({"kit":S+k,"piece":0,"pos":[x,y,z],"rotY":rot,"g":"props"})
 for side,zc,r in ((0,4.25,0),(1,15.75,180)):
     for i,xx in enumerate(range(4,int(north)-4,7)):
         xs=xx+(3 if side else 0)
@@ -115,15 +115,15 @@ CURB=sys.argv[3] if len(sys.argv)>3 else 'kit.street.ms_modular_curb_b'
 STEP=float(sys.argv[4]) if len(sys.argv)>4 else 6
 cx=L0-20
 while cx<north+20:
-    place.append({"kit":CURB,"piece":0,"pos":[cx,0,5.0],"rotY":0}); 
-    place.append({"kit":CURB,"piece":0,"pos":[cx+STEP,0,15.0],"rotY":180}); cx+=STEP
+    place.append({"kit":CURB,"piece":0,"pos":[cx,0,5.0],"rotY":0,"g":"curb"}); 
+    place.append({"kit":CURB,"piece":0,"pos":[cx+STEP,0,15.0],"rotY":180,"g":"curb"}); cx+=STEP
 views=[{"name":"bshops","pos":[25.5,1.7,8.5],"target":[30,2.4,0],"fov":60},{"name":"billboard","pos":[36,2.5,14],"target":[44,10,-2],"fov":60},{"name":"slots","pos":[33,2.0,8.5],"target":[46,3.2,1.5],"fov":62},{"name":"shops","pos":[8,1.8,9.5],"target":[14,2.6,0],"fov":62},{"name":"hero","pos":[20,1.75,4.6],"target":[60,6.5,9.5],"fov":58},
        {"name":"high","pos":[-10,14,10],"target":[45,4,10],"fov":50},
        {"name":"props","pos":[30.5,1.4,7.6],"target":[36,0.6,3.6],"fov":50},{"name":"ped","pos":[3,1.7,4.2],"target":[30,7,8],"fov":60},
        {"name":"road","pos":[-6,4.5,10],"target":[30,7,7],"fov":55},
        {"name":"brick","pos":[34,2.2,13],"target":[38,6,0],"fov":60},
        {"name":"curb","pos":[10,1.2,9],"target":[14,0,4],"fov":50}]
-L={"width":1920,"height":1080,"sun":[0.62,0.55,0.55],"ground":"#3d3c3b","extent":140,"place":place,"boxes":boxes,"views":views,"slots":slots}
+L={"width":1920,"height":1080,"sun":[0.62,0.55,0.55],"ground":"#3d3c3b","extent":140,"place":place,"boxes":boxes,"views":views,"slots":slots,"optimize":os.environ.get("KIT_OPT","1")=="1"}
 json.dump(L,open(sys.argv[1],'w'))
 # engine-facing slot manifest: what can be bought, where, at which size
 man={"version":1,"street":STREET,"slots":[{k:v for k,v in sl.items() if k!="content"} | {"aspect":round(sl["size"][0]/sl["size"][1],3),"group":sl["id"].rsplit(".",1)[0]} for sl in slots]}
