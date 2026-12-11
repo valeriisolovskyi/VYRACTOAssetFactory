@@ -121,16 +121,20 @@ export interface Template {
   scene: Object3D;
   animations: AnimationClip[];
 }
-interface CachedTemplate extends Template {
+export interface CachedTemplate extends Template {
   /** Resources of the cached template: shared by every instance, never disposed per instance. */
   shared: Resources;
 }
 
 export type TemplateLoader = (url: string) => Promise<Template>;
+/** Template cache shareable between avatars (e.g. a crowd); its owner releases it. */
+export type TemplateCache = Map<string, Promise<CachedTemplate>>;
 
 export interface AvatarOptions {
-  /** Replaces the GLTF loader (tests). */
+  /** Replaces the GLTF loader (tests, or one loader shared by many avatars). Gets the index URL as is. */
   load?: TemplateLoader;
+  /** Shared template cache. Avatar.dispose() then leaves the templates to the cache's owner. */
+  cache?: TemplateCache;
   /** 'enforce' (default): an item that fails the fit limits is refused; 'report': only recorded. */
   fit?: 'enforce' | 'report';
 }
@@ -161,7 +165,8 @@ export class Avatar {
   readonly root = new Group();
   mixer: AnimationMixer | null = null;
   private loadTemplate: TemplateLoader;
-  private cache = new Map<string, Promise<CachedTemplate>>();
+  private cache: TemplateCache;
+  private readonly ownsCache: boolean;
   private body: BodyState | null = null;
   private items = new Map<Slot, LoadedItem>();
   private queue: Promise<unknown> = Promise.resolve();
@@ -177,6 +182,8 @@ export class Avatar {
     opts: AvatarOptions = {},
   ) {
     this.fitMode = opts.fit ?? 'enforce';
+    this.cache = opts.cache ?? new Map();
+    this.ownsCache = !opts.cache;
     if (opts.load) this.loadTemplate = opts.load;
     else {
       if (!renderer) throw new Error('Avatar: a renderer is needed for the GLTF loader');
@@ -663,7 +670,7 @@ export class Avatar {
     });
   }
 
-  /** Removes the avatar and releases everything, including the cached templates. */
+  /** Removes the avatar and releases everything, including the cached templates (unless shared). */
   dispose() {
     for (const it of this.items.values()) this.disposeItem(it);
     this.items.clear();
@@ -674,8 +681,10 @@ export class Avatar {
     }
     this.mixer?.stopAllAction();
     this.mixer = null;
-    for (const p of this.cache.values()) void p.then((t) => disposeOwned([t.scene], EMPTY), () => undefined);
-    this.cache.clear();
+    if (this.ownsCache) {
+      for (const p of this.cache.values()) void p.then((t) => disposeOwned([t.scene], EMPTY), () => undefined);
+      this.cache.clear();
+    }
   }
 
   /**

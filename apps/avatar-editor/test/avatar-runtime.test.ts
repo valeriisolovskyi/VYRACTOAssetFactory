@@ -468,6 +468,27 @@ describe('disposal', () => {
     }
   });
 
+  it('a shared template cache is reused across avatars and left alone by dispose()', async () => {
+    const cache = new Map();
+    const tpl = templates();
+    let loads = 0;
+    const load = async (url: string) => (loads++, tpl[url]!());
+    const a = new Avatar(null, INDEX, '', { load, cache });
+    const b = new Avatar(null, INDEX, '', { load, cache });
+    await a.apply(cfg('body.man.a', { top: 'item.top.tee' }));
+    await b.apply(cfg('body.man.a', { top: 'item.top.tee' }));
+    expect(loads).toBe(2);
+    const spy = spyDispose();
+    try {
+      a.dispose();
+      await new Promise((r) => setTimeout(r, 0));
+      expect(cache.size).toBe(2);
+      for (const m of b.pickables()) expect(spy.disposed.has(m.geometry)).toBe(false);
+    } finally {
+      spy.restore();
+    }
+  });
+
   it('disposeOwned skips everything in the shared set', () => {
     const t = itemTemplate({ rigid: true });
     const shared = collectResources(t.scene);
