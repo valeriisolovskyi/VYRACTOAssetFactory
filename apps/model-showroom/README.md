@@ -147,6 +147,12 @@ test/           Vitest unit tests
   a contact shadow on each podium, and a fogged floor. Background, lighting preset, key,
   environment and exposure can be changed in the **Studio** panel, and both kinds of shadow can be
   turned off. Tone mapping is ACES Filmic with sRGB output, as in the engine.
+- **Sunny street lighting.** The `Sunny street (sky, low sun, AO)` lighting preset is shared by all
+  districts. It uses three's physical `Sky` (baked once into a PMREM environment) as the background
+  and image-based light, a late-afternoon sun (24° elevation) with soft shadow maps, warm sky/ground
+  bounce, distant aerial haze and GTAO ambient occlusion (toggle **AO (street)**). The key,
+  environment and exposure sliders still apply, scaled for an exterior balance. Review scripts can
+  switch it with `window.__showroom.studio({ lighting: 'street' })`.
 
 Keyboard: `F` resets the camera.
 

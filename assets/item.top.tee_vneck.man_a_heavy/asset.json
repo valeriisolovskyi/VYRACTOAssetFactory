@@ -1,0 +1,312 @@
+{
+  "id": "item.top.tee_vneck.man_a_heavy",
+  "name": "Tee, V-neck, short sleeve (fits body.man.a.heavy)",
+  "category": "character/avatar",
+  "district": "any",
+  "version": "0.0.1",
+  "generator": "avatar",
+  "seed": 297,
+  "file_stem": "item_top_tee_vneck_man_a_heavy",
+  "lods": [
+    0
+  ],
+  "params": {
+    "male": true,
+    "macro": {
+      "gender": 1.0,
+      "age": 0.4,
+      "muscle": 0.45,
+      "weight": 0.95,
+      "height": 0.55,
+      "race": {
+        "caucasian": 0.05,
+        "african": 0.9,
+        "asian": 0.05
+      }
+    },
+    "details": {
+      "nose/nose-scale-horiz-incr": 0.3,
+      "nose/nose-flaring-incr": 0.3,
+      "nose/nose-point-width-incr": 0.2,
+      "mouth/mouth-upperlip-volume-incr": 0.4,
+      "mouth/mouth-lowerlip-volume-incr": 0.5,
+      "chin/chin-width-incr": 0.35,
+      "chin/chin-prominent-incr": 0.2,
+      "head/head-square": 0.4,
+      "cheek/l-cheek-bones-incr": 0.35,
+      "cheek/r-cheek-bones-incr": 0.35,
+      "eyes/l-eye-bag-decr": 0.5,
+      "eyes/r-eye-bag-decr": 0.5,
+      "eyes/l-eye-scale-incr": 0.1,
+      "eyes/r-eye-scale-incr": 0.1,
+      "forehead/forehead-temple-decr": 0.2,
+      "neck/neck-scale-horiz-incr": 0.3
+    },
+    "skin": [
+      0.4,
+      0.26,
+      0.18
+    ],
+    "hair_color": [
+      0.05,
+      0.04,
+      0.035
+    ],
+    "stubble": 1.0,
+    "iris": [
+      0.2,
+      0.13,
+      0.08
+    ],
+    "outfit": {},
+    "texture_px": 1024,
+    "lod_tris": {
+      "0": 17500,
+      "1": 5500,
+      "2": 1800
+    },
+    "hair_cards": {
+      "shell": {
+        "thick": 0.003,
+        "smooth": 6,
+        "top_extra": 0.0,
+        "front": 0.058,
+        "back": -0.05,
+        "ear": 0.032,
+        "fade": 0.45,
+        "shell_color": [
+          0.14,
+          0.1,
+          0.075
+        ]
+      },
+      "cards": 1600,
+      "len_top": [
+        0.045,
+        0.07
+      ],
+      "len_side": [
+        0.01,
+        0.02
+      ],
+      "volume": 0.009,
+      "width": [
+        0.008,
+        0.014
+      ],
+      "segments": 9,
+      "sweep": [
+        0.0,
+        1.0,
+        0.35
+      ],
+      "sweep_mix": 0.95,
+      "fringe_floor": 0.06,
+      "whorl_back": 0.07,
+      "passes": [
+        {
+          "cards": 0,
+          "len_top": [
+            0.02,
+            0.03
+          ],
+          "len_side": [
+            0.01,
+            0.02
+          ],
+          "volume": 0.001,
+          "width": [
+            0.006,
+            0.01
+          ]
+        }
+      ],
+      "mode": "cards",
+      "thick_ratio": 0.3,
+      "ring": 8,
+      "roughness": 0.4,
+      "top_min": 0.08,
+      "on_shell": true
+    },
+    "brows": {
+      "tufts": 0
+    },
+    "brow_paint": 0.95,
+    "card_cutoff": 0.5,
+    "lip_strength": 0.75,
+    "anim_source": "ual",
+    "skin_noise": 0.35,
+    "blush_amount": 1.3,
+    "sclera": [
+      0.93,
+      0.91,
+      0.89
+    ],
+    "eye_rough": 0.05,
+    "cavity": 0.75,
+    "head_texture_px": 1024,
+    "head_uv": {
+      "mode": "mh"
+    },
+    "card_core": 0.25,
+    "clump_strands": 45,
+    "card_tint": 0.8,
+    "accessories": {},
+    "normal_strength": 2.4,
+    "role": "item",
+    "wardrobe": {
+      "label": "Тело A, полное",
+      "base": "body.man.a",
+      "figure": "heavy"
+    },
+    "ao_samples": 8,
+    "cloth_top": {
+      "region": {
+        "sleeve": 0.42,
+        "thick": 0.002,
+        "smooth": 24,
+        "fit": {
+          "upperarm": [
+            [
+              0,
+              0.0
+            ],
+            [
+              0.3,
+              0.055
+            ],
+            [
+              1,
+              0.06
+            ]
+          ]
+        },
+        "color": [
+          0.86,
+          0.86,
+          0.84
+        ],
+        "neck_depth": 0.075,
+        "neck_width": 0.02
+      },
+      "color": [
+        0.86,
+        0.86,
+        0.84
+      ],
+      "ease": 0.009,
+      "smooth": 30,
+      "hem_drop": 0.025,
+      "thickness": 0.0025,
+      "frames": 30,
+      "tile": 7.0,
+      "bending": 1.0,
+      "shrink": 0.0,
+      "edge_smooth": 30,
+      "collider_smooth": 14,
+      "tris": 1400
+    },
+    "item": {
+      "slot": "top",
+      "style": "tee_vneck",
+      "label": "Футболка с V-вырезом",
+      "source": "cloth_top",
+      "tris": null,
+      "fits": [
+        "body.man.a.heavy"
+      ],
+      "tint": {
+        "default": [
+          0.86,
+          0.86,
+          0.84
+        ],
+        "mode": "multiply",
+        "palette": [
+          [
+            1,
+            1,
+            1
+          ],
+          [
+            1.0,
+            0.55,
+            0.72
+          ],
+          [
+            0.2,
+            0.2,
+            0.22
+          ],
+          [
+            0.25,
+            0.33,
+            0.55
+          ],
+          [
+            0.62,
+            0.08,
+            0.07
+          ],
+          [
+            0.36,
+            0.45,
+            0.3
+          ],
+          [
+            0.95,
+            0.85,
+            0.6
+          ],
+          [
+            0.55,
+            0.55,
+            0.57
+          ]
+        ]
+      }
+    }
+  },
+  "budget_class": "character",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "source": {
+    "type": "procedural+cc0",
+    "origin": "factory/generators/human*.py (this repository) on the MakeHuman hm08 base mesh, targets and game_engine rig (MPFB2 data, CC0)"
+  },
+  "license": {
+    "spdx": "LicenseRef-VYRACTO-Proprietary",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "makehuman-mpfb2-data",
+        "name": "MakeHuman / MPFB2 data: base mesh hm08, shape targets, game_engine rig + weights, skin masks",
+        "license": "CC0-1.0",
+        "url": "https://github.com/makehumancommunity/mpfb2/tree/3dd4b202ab5c2f1ac47e391d89302e0258ca3803/src/mpfb/data",
+        "usage": "base topology/UVs, body shapes, skeleton and skin weights; clothes, hair, textures and animation are generated by this repository"
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": "item.top.tee_vneck.man_a_heavy",
+    "notes": "Skinned GLB, 53-bone game_engine skeleton (UE-style names), clips 'walk' (in place; move the root at extras.vyr_clips.walk.speed_mps) and 'idle'. Needs SkeletonUtils.clone + AnimationMixer per instance (or GPU skinning/instancing later). Not used by the City Engine yet."
+  },
+  "texture_max_px": 2048,
+  "normal_max_px": 1024,
+  "animations": {
+    "required": [
+      "walk",
+      "idle"
+    ],
+    "fps": 30,
+    "root_motion": "none: walk is in place, speed in extras"
+  },
+  "lod_texture_max_px": {
+    "1": 1024,
+    "2": 512
+  },
+  "showroom": false,
+  "wardrobe": {
+    "template": "man_m"
+  }
+}

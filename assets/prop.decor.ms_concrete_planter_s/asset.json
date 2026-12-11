@@ -1,0 +1,73 @@
+{
+  "id": "prop.decor.ms_concrete_planter_s",
+  "name": "Small concrete planter (Megascans)",
+  "category": "prop/decor",
+  "district": "D02",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "prop_decor_ms_concrete_planter_s",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "kind": "model",
+    "source_dir": "small_concrete_planter_vbonbggiw",
+    "model_glob": "*_tier_2.gltf",
+    "material": "source",
+    "decimate": {
+      "1": 0.3
+    }
+  },
+  "budget_class": "decor_prop",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "texture_max_px": 512,
+  "normal_max_px": 512,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/bed6f68c-0de1-46d7-a655-f4343c033cb5",
+    "title": "Small Concrete Planter",
+    "local_dir": "third_party/fab/small_concrete_planter_vbonbggiw",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "bed6f68c-0de1-46d7-a655-f4343c033cb5",
+        "name": "Small Concrete Planter",
+        "url": "https://www.fab.com/listings/bed6f68c-0de1-46d7-a655-f4343c033cb5",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": ""
+  },
+  "description": "Scanned 15 cm concrete planter (tabletop / sill scale).",
+  "preview": {
+    "shots": [
+      {
+        "name": "hero",
+        "loc": [
+          0.165,
+          -0.36,
+          0.11249999999999999
+        ],
+        "target": [
+          0,
+          0,
+          0.0675
+        ],
+        "lens": 40
+      }
+    ]
+  }
+}

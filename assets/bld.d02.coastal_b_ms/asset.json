@@ -1,0 +1,100 @@
+{
+  "id": "bld.d02.coastal_b_ms",
+  "name": "Coastal mixed-use building B (Megascans stucco)",
+  "category": "building/mixed-use",
+  "district": "D02",
+  "version": "0.1.0",
+  "generator": "building",
+  "seed": 19,
+  "file_stem": "bld_d02_coastal_b_ms",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "width_m": 16.0,
+    "depth_m": 13.0,
+    "ground_floor_m": 4.6,
+    "floor_m": 3.4,
+    "upper_floors": 3,
+    "cantilever_m": 0.0,
+    "bays": 3,
+    "penthouse_setback_m": 3.2,
+    "penthouse_m": 3.3,
+    "balconies": [
+      [
+        1
+      ],
+      [
+        0,
+        2
+      ],
+      [
+        1
+      ]
+    ]
+  },
+  "budget_class": "hero_building",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "source": {
+    "type": "procedural+scan",
+    "origin": "factory/generators/building.py (this repository) + Megascans surface stucco_wall_thqifbfg"
+  },
+  "license": {
+    "spdx": "LicenseRef-VYRACTO-Proprietary",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "stucco_wall_thqifbfg",
+        "name": "Quixel Megascans stucco (Fab)",
+        "url": "https://www.fab.com/sellers/Quixel%20Megascans",
+        "license": "LicenseRef-Fab-Standard",
+        "notes": "Scanned render texture; not redistributable standalone (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": "building.d02.coastal_b_ms",
+    "replaces": null,
+    "notes": "City Engine builds buildings in code today; loading a building GLB needs an engine integration task."
+  },
+  "texture_params": {
+    "canvas": {
+      "color": [
+        0.93,
+        0.9,
+        0.84
+      ],
+      "stripe": [
+        0.62,
+        0.3,
+        0.2
+      ]
+    },
+    "lime_render": {
+      "scan": "stucco_wall_thqifbfg",
+      "color": [
+        0.96,
+        0.94,
+        0.9
+      ],
+      "weathering": 0.35,
+      "n": 2048,
+      "tile_to_m": 4.0
+    },
+    "travertine": {
+      "seed": 22
+    }
+  },
+  "bake_ao": {
+    "px": [
+      2048,
+      1024
+    ],
+    "samples": 96,
+    "distance_m": 1.6
+  },
+  "texture_max_px": 2048,
+  "normal_max_px": 512
+}

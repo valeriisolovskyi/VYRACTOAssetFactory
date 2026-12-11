@@ -5,3 +5,7 @@ __pycache__/
 .venv/
 *.blend1
 dist/
+sources/*/
+
+# Licensed third-party sources (Fab/Megascans, MetaHuman): never commit, see docs/FAB.md
+third_party/

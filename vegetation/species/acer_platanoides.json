@@ -1,0 +1,272 @@
+{
+  "schema": "vyracto.vegetation.species/1",
+  "id": "acer_platanoides",
+  "version": "0.1.0",
+  "display_name": "Norway maple",
+  "botanical_name": "Acer platanoides",
+  "category": "deciduous_tree",
+  "tags": [
+    "street_tree",
+    "deciduous",
+    "northeast",
+    "boston",
+    "new_york"
+  ],
+  "districts": [
+    "temperate_northeast"
+  ],
+  "botany": {
+    "habit": "Dense, broad-rounded crown, often as wide as tall, on a short trunk; deep shade.",
+    "leaf": "Opposite, palmate with 5 sharply pointed lobes, 10-18 cm, dark green, glossy.",
+    "flowering": "Yellow-green corymbs in spring before leaves.",
+    "bark": "Dark grey with regular, shallow, intersecting ridges.",
+    "native_range": "Europe and western Asia; heavily planted on older Boston and New York streets (now invasive, still very present).",
+    "notes": "Street-tree form as planted in Boston / New York sidewalks: crown raised to ~2.5-3 m for pedestrians and vehicles, summer foliage."
+  },
+  "dimensions": {
+    "height_m": [
+      10,
+      20
+    ],
+    "crown_width_m": [
+      9,
+      16
+    ],
+    "trunk_diameter_m": [
+      0.3,
+      0.7
+    ]
+  },
+  "strategy": {
+    "type": "procedural",
+    "archetype": "branching",
+    "params": {
+      "trunk": {
+        "height_m": 3.4,
+        "radius_m": 0.24,
+        "leaders": 4,
+        "leader_length_m": 1.8,
+        "leader_spread_deg": 34,
+        "sinuosity": 0.05,
+        "flare": 0.6,
+        "lobes": 0.03,
+        "step_m": 0.22,
+        "clear_stem_m": 2.8
+      },
+      "crown": {
+        "lobe_shell": true,
+        "shape": "ellipsoid",
+        "centre_z": 8.6,
+        "radii": [
+          6.2,
+          6.2,
+          4.8
+        ],
+        "attractors": 3400,
+        "influence_m": 1.9,
+        "kill_m": 0.4,
+        "step_m": 0.24,
+        "tropism": [
+          0,
+          0,
+          0.03
+        ],
+        "shell_bias": 0.62,
+        "lobes": 2,
+        "iterations": 190
+      },
+      "pipe": {
+        "exponent": 2.3,
+        "tip_radius_m": 0.007,
+        "min_radius_m": 0.007
+      },
+      "foliage": {
+        "cards": 3100,
+        "card_m": 1.45,
+        "fold_deg": 24,
+        "tip_depth": 4,
+        "normal_bend": 0.7,
+        "tint_jitter": 0.06,
+        "ao_floor": 0.36,
+        "droop": 0.12
+      }
+    }
+  },
+  "materials": {
+    "bark": {
+      "style": "fissured",
+      "color": [
+        0.27,
+        0.26,
+        0.24
+      ],
+      "contrast": 1.0,
+      "lichen": 0.06,
+      "tile_m": [
+        0.6,
+        1.0
+      ]
+    },
+    "foliage": {
+      "rough": 0.86,
+      "atlas": {
+        "grid": [
+          2,
+          2
+        ],
+        "size": [
+          2048,
+          2048
+        ],
+        "roughness": [
+          0.6,
+          0.6
+        ],
+        "translucency_lift": 0.03,
+        "normal_strength": 1.8,
+        "palette": [
+          [
+            0.102,
+            0.187,
+            0.06
+          ],
+          [
+            0.128,
+            0.212,
+            0.068
+          ],
+          [
+            0.085,
+            0.162,
+            0.051
+          ],
+          [
+            0.145,
+            0.23,
+            0.076
+          ]
+        ],
+        "leaf_shape": "palmate5",
+        "leaf_len": 0.42,
+        "leaf_aspect": 0.6,
+        "leaves_per_sprite": [
+          13,
+          18
+        ],
+        "stem_color": [
+          0.3,
+          0.26,
+          0.2
+        ],
+        "cells": [
+          {
+            "painter": "twig",
+            "kind": "leaf"
+          },
+          {
+            "painter": "twig",
+            "kind": "leaf"
+          },
+          {
+            "painter": "twig",
+            "kind": "leaf"
+          },
+          {
+            "painter": "twig",
+            "kind": "leaf"
+          }
+        ],
+        "underside": [
+          [
+            0.24,
+            0.32,
+            0.16
+          ],
+          0.2
+        ]
+      }
+    }
+  },
+  "variation": {
+    "height_m": {
+      "dist": "normal",
+      "mean": 14.5,
+      "sd": 1.5
+    },
+    "crown_width_m": {
+      "dist": "normal",
+      "mean": 12.5,
+      "sd": 1.4
+    },
+    "yaw_deg": {
+      "dist": "uniform",
+      "min": 0,
+      "max": 360
+    },
+    "leaf_density": {
+      "dist": "uniform",
+      "min": 0.9,
+      "max": 1.1
+    },
+    "leaf_hue_shift": {
+      "dist": "normal",
+      "mean": 0,
+      "sd": 0.008,
+      "clamp": [
+        -0.02,
+        0.02
+      ]
+    },
+    "leaf_value": {
+      "dist": "uniform",
+      "min": 0.93,
+      "max": 1.07
+    },
+    "branch_density": {
+      "dist": "uniform",
+      "min": 0.9,
+      "max": 1.1
+    },
+    "crown_shape": {
+      "dist": "uniform",
+      "min": 0.92,
+      "max": 1.08
+    },
+    "trunk_lean_deg": {
+      "dist": "normal",
+      "mean": 0,
+      "sd": 1.5,
+      "clamp": [
+        -4,
+        4
+      ]
+    }
+  },
+  "lod_profile": "tree_street",
+  "budget_class": "veg_tree_large",
+  "texture_px": {
+    "foliage": 2048,
+    "bark": 512
+  },
+  "source": {
+    "type": "procedural",
+    "origin": "factory/vegetation (branching archetype) + procedural atlas, this repository",
+    "references": [
+      "Botanical descriptions (habit, leaf, flower) summarised in botany; no third-party images are shipped or traced."
+    ],
+    "license_requirements": "None: fully procedural."
+  },
+  "license": {
+    "spdx": "LicenseRef-VYRACTO-Proprietary",
+    "attribution": null,
+    "third_party": []
+  },
+  "variants": {
+    "count": 3,
+    "base_seed": 631
+  },
+  "engine": {
+    "suggested_id": "veg.norway_maple",
+    "notes": "Northeast street tree (Boston / New York districts). Instanced per sub-mesh: 2 draw calls (bark, foliage). LODs are separate files."
+  }
+}

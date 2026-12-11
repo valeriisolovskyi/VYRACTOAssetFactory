@@ -1,0 +1,26 @@
+{
+  "scenario": "ktx2_bytes_declared_png",
+  "validatorVersion": "2.0.0-dev.3.10",
+  "generated_by": "tools/test/capture-validator-output.mjs",
+  "issues": {
+    "numErrors": 0,
+    "numWarnings": 1,
+    "numInfos": 1,
+    "numHints": 0,
+    "messages": [
+      {
+        "code": "UNSUPPORTED_EXTENSION",
+        "message": "Cannot validate an extension as it is not supported by the validator: 'EXT_meshopt_compression'.",
+        "severity": 2,
+        "pointer": "/extensionsUsed/0"
+      },
+      {
+        "code": "IMAGE_UNRECOGNIZED_FORMAT",
+        "message": "Image format not recognized.",
+        "severity": 1,
+        "pointer": "/images/0"
+      }
+    ],
+    "truncated": false
+  }
+}

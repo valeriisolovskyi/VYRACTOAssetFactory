@@ -1,0 +1,63 @@
+{
+  "id": "kit.street.ms_metal_bollard_b",
+  "name": "Metal Bollard (B, Megascans kit)",
+  "category": "kit/street",
+  "district": "ALL",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "kit_street_ms_metal_bollard_b",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "kind": "kit",
+    "source_dir": "metal_bollard_uiyjbcega",
+    "model_glob": "*_tier_2.gltf",
+    "piece_pivot": "base_centre",
+    "gap_m": 0.5,
+    "texture_px": 1024,
+    "decimate": {
+      "1": 0.25
+    }
+  },
+  "budget_class": "street_kit",
+  "pivot": "kit",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "lod_texture_max_px": {
+    "1": 256
+  },
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/3454bf80-f8c9-4a12-8025-b7297b2e4738",
+    "title": "Metal Bollard",
+    "local_dir": "third_party/fab/metal_bollard_uiyjbcega",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "3454bf80-f8c9-4a12-8025-b7297b2e4738",
+        "name": "Metal Bollard",
+        "url": "https://www.fab.com/listings/3454bf80-f8c9-4a12-8025-b7297b2e4738",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": "Modular kit: one node per piece; node translation is preview layout only."
+  },
+  "description": "Megascans Metal Bollard: scanned modular pieces, each piece base-centred.",
+  "tags": {
+    "biome": "any_urban"
+  }
+}

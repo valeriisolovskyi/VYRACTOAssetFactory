@@ -1,0 +1,62 @@
+{
+  "id": "kit.street.ms_modular_stairs_and_handrail_kit_b",
+  "name": "Modular Stairs and Handrail Kit (B, Megascans kit)",
+  "category": "kit/street",
+  "district": "ALL",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "kit_street_ms_modular_stairs_and_handrail_kit_b",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "kind": "kit",
+    "source_dir": "modular_stairs_and_handrail_kit_wczwafvdw",
+    "model_glob": "*_tier_2.gltf",
+    "piece_pivot": "authored",
+    "gap_m": 0.5,
+    "decimate": {
+      "1": 0.25
+    }
+  },
+  "budget_class": "street_kit",
+  "pivot": "kit",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "lod_texture_max_px": {
+    "1": 256
+  },
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/8158c859-d251-449f-a3be-b36722af2875",
+    "title": "Modular Stairs and Handrail Kit",
+    "local_dir": "third_party/fab/modular_stairs_and_handrail_kit_wczwafvdw",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "8158c859-d251-449f-a3be-b36722af2875",
+        "name": "Modular Stairs and Handrail Kit",
+        "url": "https://www.fab.com/listings/8158c859-d251-449f-a3be-b36722af2875",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": "Modular kit: one node per piece; node translation is preview layout only."
+  },
+  "description": "Megascans Modular Stairs and Handrail Kit: scanned modular pieces, snapping origin kept.",
+  "tags": {
+    "biome": "any_urban"
+  }
+}

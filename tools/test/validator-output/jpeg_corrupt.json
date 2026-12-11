@@ -1,0 +1,26 @@
+{
+  "scenario": "jpeg_corrupt",
+  "validatorVersion": "2.0.0-dev.3.10",
+  "generated_by": "tools/test/capture-validator-output.mjs",
+  "issues": {
+    "numErrors": 1,
+    "numWarnings": 0,
+    "numInfos": 1,
+    "numHints": 0,
+    "messages": [
+      {
+        "code": "UNSUPPORTED_EXTENSION",
+        "message": "Cannot validate an extension as it is not supported by the validator: 'EXT_meshopt_compression'.",
+        "severity": 2,
+        "pointer": "/extensionsUsed/0"
+      },
+      {
+        "code": "IMAGE_UNEXPECTED_EOS",
+        "message": "Unexpected end of image stream.",
+        "severity": 0,
+        "pointer": "/images/0"
+      }
+    ],
+    "truncated": false
+  }
+}

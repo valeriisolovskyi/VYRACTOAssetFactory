@@ -1,0 +1,271 @@
+{
+  "schema": "vyracto.vegetation.species/1",
+  "id": "betula_papyrifera",
+  "version": "0.1.0",
+  "display_name": "Paper birch",
+  "botanical_name": "Betula papyrifera",
+  "category": "deciduous_tree",
+  "tags": [
+    "street_tree",
+    "deciduous",
+    "northeast",
+    "multi_stem"
+  ],
+  "districts": [
+    "temperate_northeast"
+  ],
+  "botany": {
+    "habit": "Often planted as a multi-stem clump; narrow oval open crown with fine drooping twigs.",
+    "leaf": "Ovate, doubly toothed, 5-10 cm, bright green.",
+    "flowering": "Catkins in spring.",
+    "bark": "Chalk-white, peeling in papery strips, dark horizontal lenticels, black patches at branch joints.",
+    "native_range": "Northern North America; New England yards, campuses, plazas.",
+    "notes": "Street / park form, crown raised where it is planted along sidewalks."
+  },
+  "dimensions": {
+    "height_m": [
+      9,
+      20
+    ],
+    "crown_width_m": [
+      5,
+      10
+    ],
+    "trunk_diameter_m": [
+      0.15,
+      0.4
+    ]
+  },
+  "strategy": {
+    "type": "procedural",
+    "archetype": "branching",
+    "params": {
+      "trunk": {
+        "sinuosity": 0.06,
+        "flare": 0.55,
+        "lobes": 0.02,
+        "step_m": 0.24,
+        "height_m": 6.0,
+        "radius_m": 0.14,
+        "stems": 3,
+        "stem_spread_deg": 9,
+        "stem_ring_m": 0.3,
+        "clear_stem_m": 2.2
+      },
+      "crown": {
+        "lobe_shell": true,
+        "attractors": 3000,
+        "influence_m": 1.8,
+        "kill_m": 0.4,
+        "step_m": 0.24,
+        "tropism": [
+          0,
+          0,
+          0.04
+        ],
+        "shell_bias": 0.65,
+        "lobes": 4,
+        "iterations": 200,
+        "shape": "ovate",
+        "centre_z": 9.0,
+        "radii": [
+          3.8,
+          3.8,
+          5.4
+        ]
+      },
+      "pipe": {
+        "exponent": 2.3,
+        "tip_radius_m": 0.007,
+        "min_radius_m": 0.007
+      },
+      "foliage": {
+        "cards": 2900,
+        "card_m": 1.05,
+        "fold_deg": 24,
+        "tip_depth": 4,
+        "normal_bend": 0.7,
+        "tint_jitter": 0.06,
+        "ao_floor": 0.36,
+        "droop": 0.35
+      }
+    }
+  },
+  "materials": {
+    "bark": {
+      "style": "birch",
+      "color": [
+        0.86,
+        0.85,
+        0.8
+      ],
+      "contrast": 1.0,
+      "lichen": 0.0,
+      "tile_m": [
+        0.5,
+        1.0
+      ]
+    },
+    "foliage": {
+      "rough": 0.86,
+      "atlas": {
+        "grid": [
+          2,
+          2
+        ],
+        "size": [
+          2048,
+          2048
+        ],
+        "roughness": [
+          0.6,
+          0.6
+        ],
+        "translucency_lift": 0.03,
+        "normal_strength": 1.8,
+        "palette": [
+          [
+            0.2,
+            0.33,
+            0.1
+          ],
+          [
+            0.24,
+            0.37,
+            0.12
+          ],
+          [
+            0.17,
+            0.29,
+            0.08
+          ],
+          [
+            0.27,
+            0.39,
+            0.14
+          ]
+        ],
+        "leaf_shape": "ovate",
+        "leaf_len": 0.2,
+        "leaf_aspect": 0.62,
+        "leaves_per_sprite": [
+          26,
+          34
+        ],
+        "stem_color": [
+          0.3,
+          0.2,
+          0.15
+        ],
+        "cells": [
+          {
+            "painter": "twig",
+            "kind": "leaf"
+          },
+          {
+            "painter": "twig",
+            "kind": "leaf"
+          },
+          {
+            "painter": "twig",
+            "kind": "leaf"
+          },
+          {
+            "painter": "twig",
+            "kind": "leaf"
+          }
+        ],
+        "underside": [
+          [
+            0.3,
+            0.4,
+            0.2
+          ],
+          0.12
+        ]
+      }
+    }
+  },
+  "variation": {
+    "height_m": {
+      "dist": "normal",
+      "mean": 14.0,
+      "sd": 1.8
+    },
+    "crown_width_m": {
+      "dist": "normal",
+      "mean": 7.0,
+      "sd": 1.0
+    },
+    "yaw_deg": {
+      "dist": "uniform",
+      "min": 0,
+      "max": 360
+    },
+    "leaf_density": {
+      "dist": "uniform",
+      "min": 0.9,
+      "max": 1.1
+    },
+    "leaf_hue_shift": {
+      "dist": "normal",
+      "mean": 0,
+      "sd": 0.008,
+      "clamp": [
+        -0.02,
+        0.02
+      ]
+    },
+    "leaf_value": {
+      "dist": "uniform",
+      "min": 0.93,
+      "max": 1.07
+    },
+    "branch_density": {
+      "dist": "uniform",
+      "min": 0.9,
+      "max": 1.1
+    },
+    "crown_shape": {
+      "dist": "uniform",
+      "min": 0.92,
+      "max": 1.08
+    },
+    "trunk_lean_deg": {
+      "dist": "normal",
+      "mean": 0,
+      "sd": 1.5,
+      "clamp": [
+        -4,
+        4
+      ]
+    }
+  },
+  "lod_profile": "tree_street",
+  "budget_class": "veg_tree_large",
+  "texture_px": {
+    "foliage": 2048,
+    "bark": 512
+  },
+  "source": {
+    "type": "procedural",
+    "origin": "factory/vegetation (branching archetype) + procedural atlas, this repository",
+    "references": [
+      "Botanical descriptions (habit, leaf, flower) summarised in botany; no third-party images are shipped or traced."
+    ],
+    "license_requirements": "None: fully procedural."
+  },
+  "license": {
+    "spdx": "LicenseRef-VYRACTO-Proprietary",
+    "attribution": null,
+    "third_party": []
+  },
+  "variants": {
+    "count": 3,
+    "base_seed": 761
+  },
+  "engine": {
+    "suggested_id": "veg.paper_birch",
+    "notes": "Boston / New York districts. Instanced per sub-mesh: 2 draw calls (bark, foliage). LODs are separate files."
+  }
+}

@@ -6,6 +6,12 @@ VYRACTO application; delivery happens through the runtime package described belo
 
 Status: **M1** (first working pipeline). Discovery: [docs/M0-DISCOVERY.md](docs/M0-DISCOVERY.md).
 
+## Vegetation Factory
+
+Data-driven vegetation production (species definitions, variation engine, procedural archetypes,
+source/hybrid strategies, LODs, vegetation QA, density bench): see [docs/VEGETATION.md](docs/VEGETATION.md).
+`python factory/veg.py run --batch demo --browser`.
+
 ## Pipeline
 
 ```
@@ -38,7 +44,7 @@ node tools/optimize.mjs bld.d02.coastal_a veg.tree.d02_broadleaf_a
 node tools/validate.mjs bld.d02.coastal_a veg.tree.d02_broadleaf_a      # exit 1 on errors
 node tools/package.mjs  bld.d02.coastal_a veg.tree.d02_broadleaf_a
 node tools/browser-check.mjs                                             # screenshots + report
-npm test                                                                 # Node-stage unit tests (no Blender needed)
+npm test                                                                 # Node-stage unit tests (no Blender needed); policy: docs/VALIDATION.md
 ```
 
 ## Conventions (from VYRACTO `docs/city/ASSET_PRODUCTION_GUIDE.md` and the City Engine code)
@@ -48,6 +54,11 @@ npm test                                                                 # Node-
 - Few materials per asset: the engine instances props per sub-mesh, so each material is a draw call.
 - LODs as separate files `<stem>_LOD<n>.glb`; the engine has no LOD switching yet.
 - Runtime files are content-hashed: `<stem>_LOD0.<sha256[:10]>.glb`.
+
+## Characters
+
+Casual street NPCs (rigged, walk/idle clips, LOD0-2) are described in [docs/NPC.md](docs/NPC.md).
+They need the CC0 MakeHuman data: `tools/third_party/fetch_mpfb.sh`.
 
 ## Model showroom
 

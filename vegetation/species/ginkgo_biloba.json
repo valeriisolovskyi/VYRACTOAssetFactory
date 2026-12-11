@@ -1,0 +1,260 @@
+{
+  "schema": "vyracto.vegetation.species/1",
+  "id": "ginkgo_biloba",
+  "version": "0.1.0",
+  "display_name": "Ginkgo",
+  "botanical_name": "Ginkgo biloba",
+  "category": "deciduous_tree",
+  "tags": [
+    "street_tree",
+    "deciduous",
+    "northeast",
+    "new_york"
+  ],
+  "districts": [
+    "temperate_northeast"
+  ],
+  "botany": {
+    "habit": "Upright, open and irregular, sparsely branched with short spur shoots; very common NYC street tree (male clones).",
+    "leaf": "Fan-shaped, 5-8 cm, often notched in the middle, fresh green, clustered on spurs.",
+    "flowering": "None visible (males on streets).",
+    "bark": "Grey-brown, rough, shallowly furrowed.",
+    "native_range": "China; one of the most planted street trees in New York.",
+    "notes": "Street / park form, crown raised where it is planted along sidewalks."
+  },
+  "dimensions": {
+    "height_m": [
+      10,
+      22
+    ],
+    "crown_width_m": [
+      5,
+      11
+    ],
+    "trunk_diameter_m": [
+      0.25,
+      0.6
+    ]
+  },
+  "strategy": {
+    "type": "procedural",
+    "archetype": "branching",
+    "params": {
+      "trunk": {
+        "sinuosity": 0.05,
+        "flare": 0.55,
+        "lobes": 0.02,
+        "step_m": 0.24,
+        "height_m": 7.0,
+        "radius_m": 0.22,
+        "clear_stem_m": 2.8
+      },
+      "crown": {
+        "lobe_shell": true,
+        "attractors": 2400,
+        "influence_m": 2.0,
+        "kill_m": 0.4,
+        "step_m": 0.24,
+        "tropism": [
+          0,
+          0,
+          0.04
+        ],
+        "shell_bias": 0.7,
+        "lobes": 5,
+        "iterations": 200,
+        "shape": "ovate",
+        "centre_z": 9.6,
+        "radii": [
+          4.2,
+          4.2,
+          6.0
+        ]
+      },
+      "pipe": {
+        "exponent": 2.3,
+        "tip_radius_m": 0.007,
+        "min_radius_m": 0.007
+      },
+      "foliage": {
+        "cards": 2600,
+        "card_m": 1.15,
+        "fold_deg": 24,
+        "tip_depth": 4,
+        "normal_bend": 0.7,
+        "tint_jitter": 0.06,
+        "ao_floor": 0.36,
+        "droop": 0.06
+      }
+    }
+  },
+  "materials": {
+    "bark": {
+      "style": "fissured",
+      "color": [
+        0.33,
+        0.3,
+        0.27
+      ],
+      "contrast": 1.0,
+      "lichen": 0.04,
+      "tile_m": [
+        0.6,
+        1.2
+      ]
+    },
+    "foliage": {
+      "rough": 0.86,
+      "atlas": {
+        "grid": [
+          2,
+          2
+        ],
+        "size": [
+          2048,
+          2048
+        ],
+        "roughness": [
+          0.6,
+          0.6
+        ],
+        "translucency_lift": 0.03,
+        "normal_strength": 1.8,
+        "palette": [
+          [
+            0.26,
+            0.38,
+            0.1
+          ],
+          [
+            0.3,
+            0.42,
+            0.12
+          ],
+          [
+            0.22,
+            0.34,
+            0.08
+          ],
+          [
+            0.33,
+            0.44,
+            0.14
+          ]
+        ],
+        "leaf_shape": "fan",
+        "leaf_len": 0.26,
+        "leaf_aspect": 0.9,
+        "leaves_per_sprite": [
+          14,
+          20
+        ],
+        "stem_color": [
+          0.32,
+          0.3,
+          0.22
+        ],
+        "cells": [
+          {
+            "painter": "twig",
+            "kind": "leaf"
+          },
+          {
+            "painter": "twig",
+            "kind": "leaf"
+          },
+          {
+            "painter": "twig",
+            "kind": "leaf"
+          },
+          {
+            "painter": "twig",
+            "kind": "leaf"
+          }
+        ]
+      }
+    }
+  },
+  "variation": {
+    "height_m": {
+      "dist": "normal",
+      "mean": 15.0,
+      "sd": 2.0
+    },
+    "crown_width_m": {
+      "dist": "normal",
+      "mean": 8.0,
+      "sd": 1.2
+    },
+    "yaw_deg": {
+      "dist": "uniform",
+      "min": 0,
+      "max": 360
+    },
+    "leaf_density": {
+      "dist": "uniform",
+      "min": 0.9,
+      "max": 1.1
+    },
+    "leaf_hue_shift": {
+      "dist": "normal",
+      "mean": 0,
+      "sd": 0.008,
+      "clamp": [
+        -0.02,
+        0.02
+      ]
+    },
+    "leaf_value": {
+      "dist": "uniform",
+      "min": 0.93,
+      "max": 1.07
+    },
+    "branch_density": {
+      "dist": "uniform",
+      "min": 0.9,
+      "max": 1.1
+    },
+    "crown_shape": {
+      "dist": "uniform",
+      "min": 0.92,
+      "max": 1.08
+    },
+    "trunk_lean_deg": {
+      "dist": "normal",
+      "mean": 0,
+      "sd": 1.5,
+      "clamp": [
+        -4,
+        4
+      ]
+    }
+  },
+  "lod_profile": "tree_street",
+  "budget_class": "veg_tree_large",
+  "texture_px": {
+    "foliage": 2048,
+    "bark": 512
+  },
+  "source": {
+    "type": "procedural",
+    "origin": "factory/vegetation (branching archetype) + procedural atlas, this repository",
+    "references": [
+      "Botanical descriptions (habit, leaf, flower) summarised in botany; no third-party images are shipped or traced."
+    ],
+    "license_requirements": "None: fully procedural."
+  },
+  "license": {
+    "spdx": "LicenseRef-VYRACTO-Proprietary",
+    "attribution": null,
+    "third_party": []
+  },
+  "variants": {
+    "count": 3,
+    "base_seed": 771
+  },
+  "engine": {
+    "suggested_id": "veg.ginkgo",
+    "notes": "Boston / New York districts. Instanced per sub-mesh: 2 draw calls (bark, foliage). LODs are separate files."
+  }
+}

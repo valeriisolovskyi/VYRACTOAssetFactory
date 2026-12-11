@@ -1,0 +1,94 @@
+{
+  "id": "bld.d02.coastal_a_ms",
+  "name": "Coastal mixed-use building A (Megascans stucco)",
+  "category": "building/mixed-use",
+  "district": "D02",
+  "version": "0.1.0",
+  "generator": "building",
+  "seed": 7,
+  "file_stem": "bld_d02_coastal_a_ms",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "width_m": 20.0,
+    "depth_m": 14.0,
+    "ground_floor_m": 4.6,
+    "floor_m": 3.4,
+    "upper_floors": 2,
+    "cantilever_m": 0.6,
+    "bays": 4,
+    "penthouse_setback_m": 2.6,
+    "penthouse_m": 3.3,
+    "balconies": [
+      [
+        0,
+        2
+      ],
+      [
+        1
+      ]
+    ]
+  },
+  "budget_class": "hero_building",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "source": {
+    "type": "procedural+scan",
+    "origin": "factory/generators/building.py (this repository) + Megascans surface stucco_facade_wfnhfaq"
+  },
+  "license": {
+    "spdx": "LicenseRef-VYRACTO-Proprietary",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "stucco_facade_wfnhfaq",
+        "name": "Quixel Megascans stucco (Fab)",
+        "url": "https://www.fab.com/sellers/Quixel%20Megascans",
+        "license": "LicenseRef-Fab-Standard",
+        "notes": "Scanned render texture; not redistributable standalone (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": "building.d02.coastal_a_ms",
+    "replaces": null,
+    "notes": "City Engine builds buildings in code today; loading a building GLB needs an engine integration task."
+  },
+  "texture_params": {
+    "canvas": {
+      "color": [
+        0.93,
+        0.9,
+        0.84
+      ],
+      "stripe": [
+        0.13,
+        0.34,
+        0.38
+      ]
+    },
+    "lime_render": {
+      "scan": "stucco_facade_wfnhfaq",
+      "color": [
+        0.97,
+        0.95,
+        0.91
+      ],
+      "weathering": 0.35,
+      "n": 2048,
+      "tile_to_m": 4.0
+    }
+  },
+  "bake_ao": {
+    "px": [
+      2048,
+      1024
+    ],
+    "samples": 96,
+    "distance_m": 1.6
+  },
+  "texture_max_px": 2048,
+  "normal_max_px": 512
+}

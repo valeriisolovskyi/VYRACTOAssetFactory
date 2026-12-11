@@ -1,0 +1,258 @@
+{
+  "schema": "vyracto.vegetation.species/1",
+  "id": "thuja_occidentalis",
+  "version": "0.1.0",
+  "display_name": "Arborvitae",
+  "botanical_name": "Thuja occidentalis",
+  "category": "evergreen_tree",
+  "tags": [
+    "conifer",
+    "evergreen",
+    "northeast",
+    "hedge",
+    "yard"
+  ],
+  "districts": [
+    "temperate_northeast"
+  ],
+  "botany": {
+    "habit": "Dense narrow pyramid to column, foliage to the ground; used as screens along yards and building fronts.",
+    "leaf": "Flattened sprays of tiny overlapping scale leaves, bright to mid green.",
+    "flowering": "None (small upright cones).",
+    "bark": "Reddish to grey-brown, fibrous, in long narrow strips.",
+    "native_range": "Northeastern North America.",
+    "notes": "Conifer: foliage carried low (park, yard and median planting rather than tight sidewalk pits)."
+  },
+  "dimensions": {
+    "height_m": [
+      4,
+      14
+    ],
+    "crown_width_m": [
+      1.5,
+      4.5
+    ],
+    "trunk_diameter_m": [
+      0.15,
+      0.4
+    ]
+  },
+  "strategy": {
+    "type": "procedural",
+    "archetype": "branching",
+    "params": {
+      "trunk": {
+        "sinuosity": 0.04,
+        "flare": 0.55,
+        "lobes": 0.02,
+        "step_m": 0.18,
+        "height_m": 7.0,
+        "radius_m": 0.15,
+        "clear_stem_m": 0.3
+      },
+      "crown": {
+        "lobe_shell": true,
+        "attractors": 2400,
+        "influence_m": 1.1,
+        "kill_m": 0.26,
+        "step_m": 0.18,
+        "tropism": [
+          0,
+          0,
+          0.04
+        ],
+        "shell_bias": 0.8,
+        "lobes": 2,
+        "iterations": 200,
+        "shape": "column",
+        "centre_z": 4.2,
+        "radii": [
+          1.5,
+          1.5,
+          4.0
+        ]
+      },
+      "pipe": {
+        "exponent": 2.3,
+        "tip_radius_m": 0.007,
+        "min_radius_m": 0.007
+      },
+      "foliage": {
+        "cards": 2800,
+        "card_m": 0.8,
+        "fold_deg": 24,
+        "tip_depth": 4,
+        "normal_bend": 0.7,
+        "tint_jitter": 0.06,
+        "ao_floor": 0.36,
+        "droop": 0.05,
+        "min_height_frac": 1.0,
+        "ground_clearance_m": 0.15
+      }
+    }
+  },
+  "materials": {
+    "bark": {
+      "style": "fibrous",
+      "color": [
+        0.42,
+        0.29,
+        0.21
+      ],
+      "contrast": 1.0,
+      "lichen": 0.0,
+      "tile_m": [
+        0.4,
+        1.0
+      ]
+    },
+    "foliage": {
+      "rough": 0.86,
+      "atlas": {
+        "grid": [
+          2,
+          2
+        ],
+        "size": [
+          2048,
+          2048
+        ],
+        "roughness": [
+          0.6,
+          0.6
+        ],
+        "translucency_lift": 0.03,
+        "normal_strength": 1.6,
+        "palette": [
+          [
+            0.13,
+            0.25,
+            0.07
+          ],
+          [
+            0.16,
+            0.28,
+            0.08
+          ],
+          [
+            0.11,
+            0.22,
+            0.06
+          ],
+          [
+            0.18,
+            0.3,
+            0.1
+          ]
+        ],
+        "cells": [
+          {
+            "painter": "scale_spray",
+            "kind": "leaf"
+          },
+          {
+            "painter": "scale_spray",
+            "kind": "leaf"
+          },
+          {
+            "painter": "scale_spray",
+            "kind": "leaf"
+          },
+          {
+            "painter": "scale_spray",
+            "kind": "leaf"
+          }
+        ],
+        "segment_width": 0.024,
+        "depth": 4,
+        "stem_color": [
+          0.4,
+          0.3,
+          0.2
+        ]
+      }
+    }
+  },
+  "variation": {
+    "height_m": {
+      "dist": "normal",
+      "mean": 8.0,
+      "sd": 1.2
+    },
+    "crown_width_m": {
+      "dist": "normal",
+      "mean": 2.8,
+      "sd": 0.4
+    },
+    "yaw_deg": {
+      "dist": "uniform",
+      "min": 0,
+      "max": 360
+    },
+    "leaf_density": {
+      "dist": "uniform",
+      "min": 0.9,
+      "max": 1.1
+    },
+    "leaf_hue_shift": {
+      "dist": "normal",
+      "mean": 0,
+      "sd": 0.008,
+      "clamp": [
+        -0.02,
+        0.02
+      ]
+    },
+    "leaf_value": {
+      "dist": "uniform",
+      "min": 0.93,
+      "max": 1.07
+    },
+    "branch_density": {
+      "dist": "uniform",
+      "min": 0.9,
+      "max": 1.1
+    },
+    "crown_shape": {
+      "dist": "uniform",
+      "min": 0.92,
+      "max": 1.08
+    },
+    "trunk_lean_deg": {
+      "dist": "normal",
+      "mean": 0,
+      "sd": 1.5,
+      "clamp": [
+        -4,
+        4
+      ]
+    }
+  },
+  "lod_profile": "tree_street",
+  "budget_class": "veg_tree_large",
+  "texture_px": {
+    "foliage": 2048,
+    "bark": 512
+  },
+  "source": {
+    "type": "procedural",
+    "origin": "factory/vegetation (branching archetype) + procedural atlas, this repository",
+    "references": [
+      "Botanical descriptions (habit, leaf, flower) summarised in botany; no third-party images are shipped or traced."
+    ],
+    "license_requirements": "None: fully procedural."
+  },
+  "license": {
+    "spdx": "LicenseRef-VYRACTO-Proprietary",
+    "attribution": null,
+    "third_party": []
+  },
+  "variants": {
+    "count": 3,
+    "base_seed": 741
+  },
+  "engine": {
+    "suggested_id": "veg.arborvitae",
+    "notes": "Boston / New York districts. Instanced per sub-mesh: 2 draw calls (bark, foliage). LODs are separate files."
+  }
+}

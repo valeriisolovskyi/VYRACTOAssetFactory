@@ -131,6 +131,20 @@ if (props.length > 1) {
   check('return to single presentation', true);
 }
 
+// 5b. Street lighting preset (sky background, low sun, AO composer) renders through the UI select
+{
+  await page.click('.tool:text("Studio")');
+  await page.selectOption('select[aria-label="Lighting"]', 'street');
+  const f0 = await page.evaluate(() => window.__showroom.frames());
+  await page.waitForTimeout(1500);
+  const f1 = await page.evaluate(() => window.__showroom.frames());
+  const calls = (await page.evaluate(() => window.__showroom.gpu())).calls;
+  await shot('04b-street-lighting');
+  check('street lighting preset renders', f1 > f0 && calls > 1, `${f1 - f0} frames, ${calls} draw calls per frame`);
+  await page.selectOption('select[aria-label="Lighting"]', 'neutral');
+  await page.click('.tool:text("Studio")');
+}
+
 // 6. Local animated GLB
 if (args['local-glb']) {
   await page.setInputFiles('input[type=file]', resolve(args['local-glb']));

@@ -1,0 +1,65 @@
+{
+  "id": "kit.bld.ne.ms_mb_ground_corner_kit_a",
+  "name": "Modular Building Ground Corner Kit (A, Megascans kit)",
+  "category": "kit/building",
+  "district": "NE",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "kit_bld_ne_ms_mb_ground_corner_kit_a",
+  "lods": [
+    0,
+    1,
+    2
+  ],
+  "params": {
+    "kind": "kit",
+    "source_dir": "modular_building_ground_corner_kit_vb3hca1dw",
+    "model_glob": "*_tier_2.gltf",
+    "piece_pivot": "authored",
+    "gap_m": 0.5,
+    "decimate": {
+      "1": 0.3,
+      "2": 0.08
+    }
+  },
+  "budget_class": "building_kit",
+  "pivot": "kit",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "lod_texture_max_px": {
+    "1": 512,
+    "2": 256
+  },
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/c3e37555-9480-499e-b14d-473202e8b558",
+    "title": "Modular Building Ground Corner Kit",
+    "local_dir": "third_party/fab/modular_building_ground_corner_kit_vb3hca1dw",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "c3e37555-9480-499e-b14d-473202e8b558",
+        "name": "Modular Building Ground Corner Kit",
+        "url": "https://www.fab.com/listings/c3e37555-9480-499e-b14d-473202e8b558",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": "Modular kit: one node per piece; node translation is preview layout only."
+  },
+  "description": "Megascans Modular Building Ground Corner Kit: scanned modular pieces, snapping origin kept.",
+  "tags": {
+    "biome": "temperate_northeast"
+  }
+}

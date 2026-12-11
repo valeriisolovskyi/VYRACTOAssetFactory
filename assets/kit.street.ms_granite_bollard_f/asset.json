@@ -1,0 +1,63 @@
+{
+  "id": "kit.street.ms_granite_bollard_f",
+  "name": "Granite Bollard (F, Megascans kit)",
+  "category": "kit/street",
+  "district": "ALL",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "kit_street_ms_granite_bollard_f",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "kind": "kit",
+    "source_dir": "granite_bollard_tj4mdhuhx",
+    "model_glob": "*_tier_2.gltf",
+    "piece_pivot": "base_centre",
+    "gap_m": 0.5,
+    "texture_px": 1024,
+    "decimate": {
+      "1": 0.25
+    }
+  },
+  "budget_class": "street_kit",
+  "pivot": "kit",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "lod_texture_max_px": {
+    "1": 256
+  },
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/5d9d6fad-6ab7-41e8-a4d5-96c26881dd90",
+    "title": "Granite Bollard",
+    "local_dir": "third_party/fab/granite_bollard_tj4mdhuhx",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "5d9d6fad-6ab7-41e8-a4d5-96c26881dd90",
+        "name": "Granite Bollard",
+        "url": "https://www.fab.com/listings/5d9d6fad-6ab7-41e8-a4d5-96c26881dd90",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": "Modular kit: one node per piece; node translation is preview layout only."
+  },
+  "description": "Megascans Granite Bollard: scanned modular pieces, each piece base-centred.",
+  "tags": {
+    "biome": "any_urban"
+  }
+}

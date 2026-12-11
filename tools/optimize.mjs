@@ -19,6 +19,7 @@ import { dedup, prune, weld, reorder, meshopt, listTextureSlots } from '@gltf-tr
 import { MeshoptEncoder } from 'meshoptimizer';
 import { encodeToKTX2 } from 'ktx2-encoder';
 import { PNG } from 'pngjs';
+import { loadRecipe } from './lib/recipe.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -29,7 +30,11 @@ export const TEXTURE_POLICY = {
 };
 
 function decodePng(buf) {
-  const png = PNG.sync.read(Buffer.from(buf));
+  let b = Buffer.from(buf);
+  // Some third-party PNGs carry bytes after IEND, which pngjs rejects: cut at the end of IEND.
+  const iend = b.lastIndexOf(Buffer.from('IEND'));
+  if (iend > 0 && b.length > iend + 8) b = b.subarray(0, iend + 8);
+  const png = PNG.sync.read(b);
   return { width: png.width, height: png.height, data: new Uint8Array(png.data) };
 }
 
@@ -62,7 +67,8 @@ export async function optimizeFile(src, dst, { maxTexturePx = 1024, maxNormalPx 
 
   // Material fixes the Blender exporter cannot express reliably.
   for (const m of doc.getRoot().listMaterials()) {
-    if (m.getAlphaMode() === 'MASK') m.setDoubleSided(true);
+    // vegetation foliage ships explicit back faces (extras.vyr_two_sided = 'duplicated'), see factory/vegetation/materials.py
+    if (m.getAlphaMode() === 'MASK' && m.getExtras()?.vyr_two_sided !== 'duplicated') m.setDoubleSided(true);
     report.materials.push({ name: m.getName(), alphaMode: m.getAlphaMode(), doubleSided: m.getDoubleSided() });
   }
 
@@ -110,13 +116,16 @@ async function main() {
   if (!ids.length) throw new Error('usage: node tools/optimize.mjs <asset-id> [...]');
   for (const id of ids) {
     const work = join(ROOT, 'work', id);
-    const recipe = JSON.parse(await readFile(join(ROOT, 'assets', id, 'asset.json'), 'utf8'));
+    const recipe = await loadRecipe(id);
     const files = (await readdir(work)).filter((f) => f.endsWith('.glb')).sort();
     const build = JSON.parse(await readFile(join(work, 'build.json'), 'utf8'));
     const reports = [];
     for (const f of files) {
       const t0 = performance.now();
-      const r = await optimizeFile(join(work, f), join(work, 'opt', f), { maxTexturePx: recipe.texture_max_px ?? 1024, maxNormalPx: recipe.normal_max_px ?? 1024,
+      const lod = Number(/_LOD(\d+)\.glb$/.exec(f)?.[1] ?? 0);
+      const lodPx = recipe.lod_texture_max_px?.[lod];   // far LODs can carry smaller textures (object {"1":..} for NPCs, array for vegetation); never above texture_max_px
+      const maxTex = Math.min(recipe.texture_max_px ?? 1024, lodPx ?? Infinity);
+      const r = await optimizeFile(join(work, f), join(work, 'opt', f), { maxTexturePx: maxTex, maxNormalPx: Math.min(recipe.normal_max_px ?? 1024, maxTex),
         aoPng: (() => { const l = Object.values(build.lods).find((x) => x.file.endsWith(f)); return l?.ao ? join(ROOT, l.ao) : null; })(),
         aoMaxPx: null });
       r.seconds = +((performance.now() - t0) / 1000).toFixed(1);

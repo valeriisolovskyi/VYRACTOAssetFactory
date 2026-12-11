@@ -79,9 +79,202 @@
         5,
         200
       ]
+    },
+    "character": {
+      "triangles": [
+        18000,
+        6000,
+        2000
+      ],
+      "max_bytes": 4194304,
+      "height_m": [
+        1.4,
+        2.1
+      ],
+      "footprint_m": [
+        0.3,
+        1.4
+      ],
+      "centre_tolerance_m": 0.18
+    },
+    "veg_tree_large": {
+      "triangles": [
+        30000,
+        9000,
+        2000
+      ],
+      "max_bytes": 3145728,
+      "height_m": [
+        3,
+        30
+      ],
+      "footprint_m": [
+        1,
+        25
+      ]
+    },
+    "veg_palm": {
+      "triangles": [
+        16000,
+        6000,
+        1600
+      ],
+      "max_bytes": 3145728,
+      "height_m": [
+        2,
+        30
+      ],
+      "footprint_m": [
+        1,
+        16
+      ]
+    },
+    "veg_shrub": {
+      "triangles": [
+        12000,
+        4000,
+        1000
+      ],
+      "max_bytes": 1572864,
+      "height_m": [
+        0.3,
+        5
+      ],
+      "footprint_m": [
+        0.3,
+        6
+      ]
+    },
+    "veg_perennial": {
+      "triangles": [
+        7000,
+        2400,
+        600
+      ],
+      "max_bytes": 1048576,
+      "height_m": [
+        0.1,
+        2.5
+      ],
+      "footprint_m": [
+        0.1,
+        3
+      ]
+    },
+    "veg_climber": {
+      "triangles": [
+        14000,
+        4500,
+        900
+      ],
+      "max_bytes": 2097152,
+      "height_m": [
+        0.5,
+        12
+      ],
+      "footprint_m": [
+        0.3,
+        12
+      ]
+    },
+    "plant": {
+      "triangles": [
+        12000,
+        3000,
+        600
+      ],
+      "max_bytes": 3145728,
+      "height_m": [
+        0.2,
+        4
+      ],
+      "footprint_m": [
+        0.2,
+        5
+      ]
+    },
+    "material_swatch": {
+      "triangles": [
+        2
+      ],
+      "max_bytes": 4194304,
+      "height_m": [
+        0.5,
+        4
+      ],
+      "footprint_m": [
+        0.5,
+        4
+      ]
+    },
+    "decor_prop": {
+      "triangles": [
+        4000,
+        1000,
+        200
+      ],
+      "max_bytes": 2097152,
+      "height_m": [
+        0.05,
+        1.5
+      ],
+      "footprint_m": [
+        0.05,
+        1.5
+      ]
+    },
+    "district_backdrop": {
+      "triangles": [
+        300000
+      ],
+      "max_bytes": 33554432,
+      "height_m": [
+        5,
+        300
+      ],
+      "footprint_m": [
+        100,
+        3000
+      ]
+    },
+    "building_kit": {
+      "triangles": [
+        200000,
+        60000,
+        16000
+      ],
+      "max_bytes": 16777216,
+      "height_m": [
+        0.02,
+        40
+      ],
+      "footprint_m": [
+        0.1,
+        300
+      ],
+      "_note": "Modular kit GLB (several pieces in a preview row). Limits apply to the whole kit; per piece see build info."
+    },
+    "street_kit": {
+      "triangles": [
+        120000,
+        30000
+      ],
+      "max_bytes": 12582912,
+      "height_m": [
+        0.01,
+        10
+      ],
+      "footprint_m": [
+        0.03,
+        200
+      ],
+      "_note": "Modular street kit (curbs, medians, sidewalk corners, props) laid out in a preview row."
     }
   },
   "max_texture_px": 2048,
   "pivot_tolerance_m": 0.05,
-  "lod_bbox_tolerance": 0.2
+  "lod_bbox_tolerance": 0.2,
+  "_character": "character: street NPC for crowds. Proposal by the factory (not in the VYRACTO guide yet): LOD0 <=18k tris for near NPCs, LOD1 <=6k mid, LOD2 <=2k far (built at 16k/5k/1.6k); 1 material, 1 texture set, 53 bones, <=4 influences.",
+  "_vegetation": "veg_* classes: proposals from the vegetation factory (2026-12-09), sized from measured demo assets and the density scene in docs/VEGETATION.md; pending CB-24 like the rest.",
+  "_kits": "building_kit / street_kit LOD1-2 limits added in the consolidation: the merged validator (PR #9) requires a defined budget for every LOD it validates (PR #15's validator passed LODs without one). Values follow the kit generator's decimation targets (buildings 30 % / 8 %, street 25 % of LOD0), applied to the LOD0 cap."
 }
