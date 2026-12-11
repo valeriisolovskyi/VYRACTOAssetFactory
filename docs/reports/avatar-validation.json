@@ -1,0 +1,174 @@
+{
+ "schema": "vyracto.avatar-validation-report/1",
+ "asset_id": "avatar.man.preset_a",
+ "note": "Technical validation only; art approval stays pending (separate human review). GLB not committed (work/ is git-ignored).",
+ "previous_build": {
+  "source": "laptop C:\\VYRACTOAssetFactory\\work, built 2026-12-10 12:20 UTC, before commit 2e8929b",
+  "validation_with_unified_validator": "fail",
+  "failed_rules": [
+   "runtime.extensions: KHR_materials_specular unsupported",
+   "budget.triangles: 54634 > 18000",
+   "materials.webgl_compat.avatar_man_preset_a_strands: KHR_materials_specular"
+  ],
+  "built_at": "2026-12-10T12:20:41Z",
+  "recipe_sha256": "8bd02e664d1a00d26d5f36ba8b756a6c828c02a4a8d225a453465f7e2c2d2635"
+ },
+ "rebuild": {
+  "command": "python3 factory/run.py build avatar.man.preset_a --no-preview && node tools/optimize.mjs avatar.man.preset_a && node tools/validate.mjs avatar.man.preset_a",
+  "built_at": "2026-12-11T16:02:43Z",
+  "recipe_sha256": "59a7ce29c3113e56fa504f3fd0bf3c6fdfcaa9529674215a932bf84df494fdf0",
+  "generator": "factory/generators/avatar.py",
+  "inputs": {
+   "mpfb2_data_commit": "3dd4b202ab5c2f1ac47e391d89302e0258ca3803",
+   "quaternius": "UAL1_Standard.glb + UAL2_Standard.glb (CC0, project files avatars/third_party)"
+  }
+ },
+ "resolution": "No code, recipe, budget or validator change in this commit. Commit 2e8929b (2026-12-10 14:51 UTC, merged into this branch from the avatar branch) changed the avatar generator and recipes to the 18k character budget (face-weighted body decimation, tee/hair/accessory budgets) and stopped setting Specular IOR Level. The failing laptop GLB was built at 2026-12-10 12:20 UTC from the older recipe (different recipe_sha256). A rebuild from this branch passes.",
+ "validation": {
+  "status": "pass",
+  "errors": 0,
+  "warnings": 1,
+  "validator": {
+   "gltf_validator": "2.0.0-dev.3.10",
+   "policy": "ktx2-compat-notices/v1",
+   "pinned_gltf_validator": "2.0.0-dev.3.10"
+  },
+  "validated_at": "2026-12-11T16:03:50.647Z",
+  "failed_rules": [],
+  "warning_rules": [
+   "gltf_validator.warnings"
+  ]
+ },
+ "output": {
+  "file": "avatar_man_preset_a_LOD0.glb",
+  "bytes": 3193136,
+  "sha256": "b5203f889953d3d41f178ea653252eb435026b1b35f918718c92fb7b8a3da62e",
+  "triangles": 14279,
+  "triangle_limit": 18000,
+  "primitives": 6,
+  "size_m": [
+   1.154,
+   1.811,
+   0.487
+  ],
+  "extensions_used": [
+   "EXT_meshopt_compression",
+   "KHR_mesh_quantization",
+   "KHR_texture_basisu",
+   "KHR_texture_transform"
+  ],
+  "materials": [
+   "avatar_man_preset_a_chain",
+   "avatar_man_preset_a_earrings",
+   "avatar_man_preset_a_strands",
+   "avatar_man_preset_a.001",
+   "avatar_man_preset_a_head.001",
+   "avatar_man_preset_a_tee"
+  ]
+ },
+ "checks": {
+  "budget": [
+   {
+    "check": "budget.triangles",
+    "status": "pass",
+    "detail": "14279 triangles (limit 18000), 6 primitives (draw calls per instance)"
+   },
+   {
+    "check": "budget.draw_calls",
+    "status": "pass",
+    "detail": "6 primitives"
+   },
+   {
+    "check": "budget.file_size",
+    "status": "pass",
+    "detail": "3.05 MiB (limit 4 MiB)"
+   }
+  ],
+  "skin": [
+   {
+    "check": "skin.joints",
+    "status": "pass",
+    "detail": "5 skin(s), 53 joints (limit 64 for GPU skinning uniforms)"
+   },
+   {
+    "check": "skin.influences.avatar_man_preset_a_acc_chain",
+    "status": "pass",
+    "detail": "JOINTS_0/WEIGHTS_0 only (<= 4 influences)"
+   },
+   {
+    "check": "skin.influences.avatar_man_preset_a_acc_earrings",
+    "status": "pass",
+    "detail": "JOINTS_0/WEIGHTS_0 only (<= 4 influences)"
+   },
+   {
+    "check": "skin.influences.avatar_man_preset_a_lashes",
+    "status": "pass",
+    "detail": "JOINTS_0/WEIGHTS_0 only (<= 4 influences)"
+   },
+   {
+    "check": "skin.influences.avatar_man_preset_a_LOD0",
+    "status": "pass",
+    "detail": "JOINTS_0/WEIGHTS_0 only (<= 4 influences)"
+   },
+   {
+    "check": "skin.influences.avatar_man_preset_a_LOD0",
+    "status": "pass",
+    "detail": "JOINTS_0/WEIGHTS_0 only (<= 4 influences)"
+   },
+   {
+    "check": "skin.influences.top_cloth",
+    "status": "pass",
+    "detail": "JOINTS_0/WEIGHTS_0 only (<= 4 influences)"
+   }
+  ],
+  "animation": [
+   {
+    "check": "animation.clips",
+    "status": "pass",
+    "detail": "clips: dance, fold_arms, idle, idle_game, phone, run, sit, talk, walk, walk_casual; required: walk, idle"
+   }
+  ],
+  "runtime": [
+   {
+    "check": "runtime.extensions",
+    "status": "pass",
+    "detail": "used: EXT_meshopt_compression, KHR_mesh_quantization, KHR_texture_basisu, KHR_texture_transform"
+   },
+   {
+    "check": "runtime.meshopt",
+    "status": "pass",
+    "detail": "EXT_meshopt_compression present (geometry must be Meshopt-compressed, ADR-0024)"
+   }
+  ],
+  "pivot": [
+   {
+    "check": "pivot.base_at_y0",
+    "status": "pass",
+    "detail": "min y = 0.000 m"
+   },
+   {
+    "check": "pivot.centred_xz",
+    "status": "pass",
+    "detail": "bbox centre x=-0.00, z=0.13 m (tolerance 0.18 m)"
+   }
+  ],
+  "textures": [
+   {
+    "check": "textures.ktx2_decode",
+    "status": "pass",
+    "detail": "9 KTX2 image(s) fully transcoded with the runtime Basis transcoder: images[0] \"avatar_man_preset_a_strands\" ETC1S 1024x1024, 11 level(s); images[1] \"avatar_man_preset_a_normal\" UASTC 1024x1024, 11 level(s); images[2] \"avatar_man_preset_a_orm\" ETC1S 2048x2048, 12 level(s); images[3] \"avatar_man_preset_a_base\" ETC1S 2048x2048, 12 level(s); images[4] \"avatar_man_preset_a_head_normal\" UASTC 1024x1024, 11 level(s); images[5] \"avatar_man_preset_a_head_orm\" ETC1S 2048x2048, 12 level(s); images[6] \"avatar_man_preset_a_head_base\" ETC1S 2048x2048, 12 level(s); images[7] \"knit_normal\" UASTC 512x512, 10 level(s); images[8] \"knit_base\" ETC1S 512x512, 10 level(s)"
+   }
+  ]
+ },
+ "compatibility": {
+  "skeleton": "53 joints, identical joint-name set to the previous laptop build and to every wardrobe item GLB checked (item.top.* sample); 5 skins, <=4 influences per vertex",
+  "material_zones": "same 6 materials as the previous build (chain, earrings, strands, body .001, head .001, tee); KHR_materials_specular removed from strands only",
+  "meshes": "same 5 meshes (acc_chain, acc_earrings, lashes, body LOD0, top_cloth)",
+  "animation_clips": "same 10 clips: dance, fold_arms, idle, idle_game, phone, run, sit, talk, walk, walk_casual",
+  "wardrobe_fit": "the editor dresses the factory bodies (body.*), not presets; fit matrix 774/774 item x body pass with the real wardrobe (529 GLBs)"
+ },
+ "browser": {
+  "three_js_browser_check": "pass (headless Chromium, SwiftShader WebGL2, three.js 0.187, KTX2 -> BC7)"
+ },
+ "budget_change_proposed": false
+}
