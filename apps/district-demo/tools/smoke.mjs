@@ -11,7 +11,8 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const root = resolve(process.argv[2] ?? 'dist/..');
-const npcs = Number(process.argv[process.argv.indexOf('--npcs') + 1] || 4);
+const ni = process.argv.indexOf('--npcs');
+const npcs = ni > 0 ? Number(process.argv[ni + 1]) : 4;
 const outDir = resolve('smoke-out');
 await mkdir(outDir, { recursive: true });
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.png': 'image/png' };
