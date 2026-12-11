@@ -34,7 +34,7 @@ export function gpuName(gl: WebGLRenderingContext | WebGL2RenderingContext): str
   const ext = gl.getExtension('WEBGL_debug_renderer_info');
   const raw = ext ? (gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) as string) : (gl.getParameter(gl.RENDERER) as string);
   // "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Laptop GPU (0x...) Direct3D11 vs_5_0 ps_5_0, D3D11)" -> the model
-  const m = raw.match(/ANGLE \([^,]+, ([^(,]+?)(?: \(0x[0-9a-f]+\))?(?: Direct3D|,|\))/i);
+  const m = raw.match(/ANGLE \([^,]+, (.+?)(?: \(0x[0-9a-f]+\))?(?: Direct3D| OpenGL| Metal| Vulkan|,)/i);
   return (m?.[1] ?? raw).trim();
 }
 

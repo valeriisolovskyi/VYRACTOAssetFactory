@@ -42,7 +42,19 @@ const kit = KITS[districtId];
 
 // --- renderer / scene ------------------------------------------------------------------------
 const app = document.getElementById('app')!;
-const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('capture') });
+// GPU probe on a throwaway context: the tier decides MSAA, which is fixed when the renderer is created.
+const GPU = (() => {
+  const gl = document.createElement('canvas').getContext('webgl2');
+  if (!gl) return 'unknown';
+  const name = gpuName(gl);
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return name;
+})();
+const qParam = params.get('quality');
+const autoQuality = !qParam || qParam === 'auto';
+let tier: Tier = !autoQuality && qParam in TIERS ? (qParam as Tier) : probeTier(GPU);
+// MSAA costs a lot of fill rate on integrated GPUs: off on the low tier (and if auto later drops to low)
+const renderer = new WebGLRenderer({ antialias: tier !== 'low', powerPreference: 'high-performance', preserveDrawingBuffer: params.has('capture') });
 renderer.outputColorSpace = SRGBColorSpace;
 renderer.toneMapping = ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.55;
@@ -64,10 +76,6 @@ resize();
 const atmo = new Atmosphere(renderer, scene, kit.fog, kit.fogColor);
 
 // --- quality tier: GPU probe, ?quality= override, automatic downgrade on low frame rate ---------
-const GPU = gpuName(renderer.getContext());
-const qParam = params.get('quality');
-const autoQuality = !qParam || qParam === 'auto';
-let tier: Tier = !autoQuality && qParam in TIERS ? (qParam as Tier) : probeTier(GPU);
 const npcParam = params.get('npcs');
 const field = new InstanceField();
 let onTier: (() => void) | null = null;

@@ -148,6 +148,7 @@ export class Atmosphere {
 
     for (let i = 0; i < LAMP_LIGHTS; i++) {
       const l = new PointLight(0xffd29a, 0, 26, 2);
+      l.visible = false;
       this.lampLights.push(l);
       scene.add(l);
     }
@@ -341,8 +342,11 @@ export class Atmosphere {
     if (this.lampT > 0.5) {
       this.lampT = 0;
       const near = this.night > 0.01 ? [...this.lampHeads].sort((p, q) => p.distanceToSquared(focus) - q.distanceToSquared(focus)).slice(0, this.maxLamps) : [];
+      // Unused lights are removed from shading entirely (visible=false): every visible point light
+      // costs every lit pixel, even at intensity 0. Toggling recompiles shaders once at dusk / dawn.
       this.lampLights.forEach((l, i) => {
         const p = near[i];
+        l.visible = !!p;
         l.intensity = p ? 55 * this.night : 0;
         if (p) l.position.copy(p);
       });
