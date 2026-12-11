@@ -33,9 +33,10 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 from factory import bl
+from factory import fab_paths
 
 ROOT = Path(__file__).resolve().parents[2]
-FAB = ROOT / "third_party" / "fab"
+FAB = fab_paths.FAB_ROOT   # all access goes through factory/fab_paths.py (path-safety policy)
 log = logging.getLogger("factory")
 
 # Megascans map name suffixes, most specific first.
@@ -52,15 +53,20 @@ IMG_EXT = (".png", ".jpg", ".jpeg", ".exr", ".tga", ".tif", ".tiff")
 
 
 def source_dir(params: dict) -> Path:
-    d = FAB / params["source_dir"]
-    if not d.exists():
-        raise SystemExit(f"Fab source missing: {d} (download it from Fab, see docs/FAB.md)")
-    return d
+    """Canonical source directory; rejects unsafe or missing paths (factory/fab_paths.py)."""
+    return fab_paths.source_dir(params.get("source_dir"), FAB)
+
+
+def _rel(p: Path) -> str:
+    try:
+        return p.relative_to(FAB.resolve()).as_posix()
+    except (ValueError, OSError):
+        return p.name
 
 
 def find_maps(src: Path) -> dict[str, Path]:
     """Pick the largest-resolution file per map type (Megascans names: <id>_<res>_<Map>.<ext>)."""
-    files = [p for p in src.rglob("*") if p.suffix.lower() in IMG_EXT]
+    files = [p for p in fab_paths.source_files(src, FAB) if p.suffix.lower() in IMG_EXT]
     found: dict[str, Path] = {}
     for key, names in MAPS.items():
         cands = []
@@ -135,12 +141,12 @@ def prepare_textures(maps: dict[str, Path], out: Path, stem: str, max_px: int, f
         p = out / f"{stem}_normal.png"
         n.save(p, optimize=True)
         res["normal"] = p
-    res["files"] = {k: str(v.relative_to(FAB)) if v.is_relative_to(FAB) else v.name for k, v in maps.items()}
+    res["files"] = {k: _rel(v) for k, v in maps.items()}
     return res
 
 
 def _import_model(src: Path, glob: str) -> list:
-    files = sorted(src.rglob(glob))
+    files = fab_paths.source_glob(src, glob, FAB)
     if not files:
         raise SystemExit(f"no {glob} in {src}")
     f = files[0]
@@ -151,7 +157,7 @@ def _import_model(src: Path, glob: str) -> list:
         bpy.ops.import_scene.fbx(filepath=str(f))
     else:
         raise SystemExit(f"unsupported model file {f.name}")
-    log.info("imported %s", f.relative_to(FAB))
+    log.info("imported %s", _rel(f))
     return [o for o in bpy.data.objects if o not in before]
 
 
@@ -363,7 +369,7 @@ def build_model(params: dict, lod: int, name: str, work: Path):
         for i, slot in enumerate(obj.data.materials):
             for rx, spec in params["materials"].items():
                 if slot and re.search(rx, slot.name, re.I):
-                    maps = {k: src / v for k, v in spec.items() if k in MAPS}
+                    maps = {k: fab_paths.source_file(src, v, FAB, f"materials map {k}") for k, v in spec.items() if k in MAPS}
                     tag = re.sub(r"\W+", "_", rx).strip("_").lower()
                     tx = prepare_textures(maps, work / "textures", f"{name.rsplit('_LOD', 1)[0]}_{tag}", params.get("texture_px", 2048), spec.get("normal_flip_green", False))
                     alpha = spec.get("alpha_clip", tx.get("alpha", False))

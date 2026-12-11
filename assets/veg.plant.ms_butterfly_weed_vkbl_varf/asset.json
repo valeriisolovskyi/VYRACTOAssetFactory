@@ -1,0 +1,59 @@
+{
+  "id": "veg.plant.ms_butterfly_weed_vkbl_varf",
+  "name": "Butterfly Weed variant F (Megascans)",
+  "category": "vegetation/plant",
+  "district": "NE",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "veg_plant_ms_butterfly_weed_vkbl_varf",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "kind": "model",
+    "source_dir": "butterfly_weed_vkblbcdia",
+    "model_glob": "standard/vkblbcdia_tier_2_nonUE.gltf",
+    "material": "source",
+    "select": {
+      "0": "^SM_vkblbcdia_VarF$",
+      "1": "^SM_vkblbcdia_VarF_LOD1$"
+    }
+  },
+  "budget_class": "plant",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/6dc11c52-68eb-4da2-8f0e-cf1ceed0ff2e",
+    "title": "Butterfly Weed",
+    "local_dir": "third_party/fab/butterfly_weed_vkblbcdia",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "6dc11c52-68eb-4da2-8f0e-cf1ceed0ff2e",
+        "name": "Butterfly Weed",
+        "url": "https://www.fab.com/listings/6dc11c52-68eb-4da2-8f0e-cf1ceed0ff2e",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": ""
+  },
+  "description": "Scanned Butterfly Weed, variant F.",
+  "tags": {
+    "biome": "temperate_northeast"
+  }
+}

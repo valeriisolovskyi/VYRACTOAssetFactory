@@ -27,6 +27,15 @@ products (no UGC or level-editor reuse of these assets), combining with GPL / CC
 - Every recipe records the Fab listing URL, listing id and licence in `source` and
   `license.third_party`.
 
+## Enforcement in code (2026-12-11)
+
+- Paths: every `source_dir`, `model_glob`, `materials` map path and `texture_params.*.scan` goes
+  through `factory/fab_paths.py`: relative only, no absolute / Windows drive / UNC paths, no `..`,
+  canonical path must stay inside the canonical `third_party/fab` root, symlinks anywhere inside a
+  source must resolve inside that root, missing sources are errors. Tests: `tests/test_fab_paths.py`.
+- Licences: `docs/LICENSE-POLICY.md` (Fab Standard only in the `internal` package target; unknown or
+  incomplete licence metadata fails closed; CC-BY credits carried into the package).
+
 ## Import
 
 Generator `fab_import` (factory/generators/fab_import.py):

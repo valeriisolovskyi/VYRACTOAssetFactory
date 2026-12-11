@@ -11,13 +11,19 @@
 // decoder failure stops packaging and names the asset, file and image. Art approval is separate and
 // stays `pending`.
 //
-//   node tools/package.mjs <asset-id> [...]
+// Licence gate (tools/lib/license-policy.mjs, docs/LICENSE-POLICY.md): every asset is checked against
+// the package target before anything is written. Unknown or incomplete licence metadata fails closed;
+// Fab Standard content is allowed only in --target internal; CC-BY credits go to ATTRIBUTION.md.
+// A dist folder holds one target only (recorded in catalog.json); mixing targets is an error.
+//
+//   node tools/package.mjs [--target game|internal|public] <asset-id> [...]     (default target: game)
 import { readFile, writeFile, mkdir, copyFile, readdir, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readGlbJson, glbAnimations } from './lib/glb-info.mjs';
 import { decodeImages } from './validate.mjs';
+import { licenseGate, attributionText, LICENSE_POLICY_ID, TARGETS } from './lib/license-policy.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist', 'runtime');
@@ -49,8 +55,10 @@ export async function decodeGate(id, file, bytes) {
   return ktx.length;
 }
 
-export async function packageAsset(id, { root = ROOT, dist = DIST } = {}) {
+export async function packageAsset(id, { root = ROOT, dist = DIST, target = 'game' } = {}) {
   const recipe = await readJson(join(root, 'assets', id, 'asset.json'));
+  // licence first: a restricted or unknown-licence asset must not even be read into the package
+  const licence = licenseGate({ ...recipe, id }, target);
   const work = join(root, 'work', id);
   const build = await readJson(join(work, 'build.json'));
   const opt = await readJson(join(work, 'optimize.json'));
@@ -93,6 +101,7 @@ export async function packageAsset(id, { root = ROOT, dist = DIST } = {}) {
     id, name: recipe.name, category: recipe.category, district: recipe.district, version: recipe.version,
     ...(recipe.description ? { description: recipe.description } : {}),
     source: recipe.source, license: recipe.license, attribution: recipe.license?.attribution ?? null,
+    license_policy: { policy: LICENSE_POLICY_ID, target, decision: licence.decision, attribution: licence.attribution, restricted: licence.restricted },
     generator: { file: build.generator, seed: build.seed, params: build.params, recipe_sha256: build.recipe_sha256, tools: build.tools, built_at: build.built_at },
     units: 'metres', up_axis: '+Y', front: recipe.front, pivot: recipe.pivot,
     dimensions_m: { width_x: lod0.size_m[0], height_y: lod0.size_m[1], depth_z: lod0.size_m[2] },
@@ -108,16 +117,30 @@ export async function packageAsset(id, { root = ROOT, dist = DIST } = {}) {
     id: l.lod === 0 ? id : `${id}.lod${l.lod}`, kind: 'glb', url: l.url, bytes: l.bytes, temporary: false,
     version: recipe.version, lod: l.lod, ...(l.lod === 0 && recipe.engine?.suggested_id ? { suggestedEngineId: recipe.engine.suggested_id } : {}),
   }));
-  return { catalog, manifest };
+  return { catalog, manifest, licence };
+}
+
+export function parseArgs(argv) {
+  const ids = [];
+  let target = 'game';
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--target') target = argv[++i];
+    else if (argv[i].startsWith('--target=')) target = argv[i].slice(9);
+    else ids.push(argv[i]);
+  }
+  if (!(target in TARGETS)) throw new GateError(`unknown --target ${JSON.stringify(target)}; use one of ${Object.keys(TARGETS).join(', ')}`);
+  return { ids, target };
 }
 
 async function main() {
-  const ids = process.argv.slice(2);
+  const { ids, target } = parseArgs(process.argv.slice(2));
   const catPath = join(DIST, 'catalog.json'), manPath = join(DIST, 'manifest.json');
   const cat = await tryJson(catPath, { assets: [] });
   const man = await tryJson(manPath, { assets: [] });
+  const existing = cat.license_target ?? (cat.assets.length ? 'unrecorded' : target);
+  if (existing !== target) throw new GateError(`${DIST} already holds a "${existing}" package; refusing to add "${target}" assets to it (delete dist/runtime or use the same --target)`);
   for (const id of ids) {
-    const { catalog, manifest } = await packageAsset(id);
+    const { catalog, manifest, licence } = await packageAsset(id, { target });
     cat.assets = cat.assets.filter((a) => a.id !== id).concat(catalog).sort((a, b) => a.id.localeCompare(b.id));
     man.assets = man.assets.filter((a) => a.id !== id && !a.id.startsWith(`${id}.lod`)).concat(manifest).sort((a, b) => a.id.localeCompare(b.id));
     console.log(`${id}: packaged ${manifest.length} file(s), LOD0 ${(catalog.lods[0].bytes / 1e6).toFixed(2)} MB, ${catalog.triangles} triangles`);
@@ -125,7 +148,9 @@ async function main() {
   const stamp = new Date().toISOString();
   await mkdir(DIST, { recursive: true });
   await writeFile(manPath, JSON.stringify({ generatedAt: stamp, note: 'VYRACTO Asset Factory runtime package. Entry shape matches apps/city/src/assets/assetManager.ts ManifestEntry; extra fields are informational.', assets: man.assets }, null, 2) + '\n');
-  await writeFile(catPath, JSON.stringify({ generatedAt: stamp, schema: 'vyracto.asset-catalog/0.1', assets: cat.assets }, null, 2) + '\n');
+  await writeFile(catPath, JSON.stringify({ generatedAt: stamp, schema: 'vyracto.asset-catalog/0.1', license_target: target, license_policy: LICENSE_POLICY_ID, assets: cat.assets }, null, 2) + '\n');
+  const all = cat.assets.map((a) => a.license_policy && { id: a.id, attribution: a.license_policy.attribution ?? [], restricted: !!a.license_policy.restricted, components: (a.license?.third_party ?? []).map((t) => ({ class: t.license === 'LicenseRef-Fab-Standard' ? 'restricted' : 'other', url: t.url })) }).filter(Boolean);
+  await writeFile(join(DIST, 'ATTRIBUTION.md'), attributionText(all, { title: `Third-party asset attribution (target: ${target})` }));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

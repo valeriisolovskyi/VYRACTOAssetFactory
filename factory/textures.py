@@ -649,7 +649,7 @@ LIBRARY.update({
 
 # ---------------------------------------------------------------- scanned surfaces (Fab / Megascans)
 
-FAB_DIR = Path(__file__).resolve().parent.parent / "third_party" / "fab"
+FAB_DIR = Path(__file__).resolve().parent.parent / "third_party" / "fab"   # == factory.fab_paths.FAB_ROOT
 
 
 def scan(source_dir: str, name: str, n: int = 1024, size_m: float | None = None, color=(1.0, 1.0, 1.0),
@@ -664,11 +664,16 @@ def scan(source_dir: str, name: str, n: int = 1024, size_m: float | None = None,
     map a set at a fixed tile size (e.g. lime_render at 4 m) then keep the scan's real scale.
     """
     import json as _json
-    src = FAB_DIR / source_dir
-    if not src.exists():
-        raise SystemExit(f"Fab source missing: {src} (download it, see docs/FAB.md)")
-    tex = src / "Textures"
-    pick = lambda suf: sorted(tex.glob(f"T_*_{suf}.png"), key=lambda p: -p.stat().st_size)[0]
+    from factory import fab_paths
+    # same path-safety policy as the model importer: relative, no traversal, canonical, no symlink escapes
+    src = fab_paths.source_dir(source_dir, FAB_DIR)
+
+    def pick(suf):
+        found = fab_paths.source_glob(src, f"Textures/T_*_{suf}.png", FAB_DIR, "scan texture", recursive=False)
+        if not found:
+            raise fab_paths.FabSourceMissing("scan", source_dir, f"no Textures/T_*_{suf}.png in {src}",
+                                             "use the Megascans glTF download (Textures/T_<id>_<res>_B|ORM|N.png)")
+        return sorted(found, key=lambda p: -p.stat().st_size)[0]
     reps = 1
     def load(path, mode):
         im = Image.open(path).convert(mode)
@@ -683,7 +688,7 @@ def scan(source_dir: str, name: str, n: int = 1024, size_m: float | None = None,
         return np.asarray(im)
     if size_m is None:
         size_m = 2.0
-        for j in src.glob("*.json"):
+        for j in fab_paths.source_glob(src, "*.json", FAB_DIR, "scan metadata", recursive=False):
             try:
                 meta = _json.loads(j.read_text())
                 sz = meta.get("meta", [])

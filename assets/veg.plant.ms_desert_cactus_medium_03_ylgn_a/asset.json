@@ -1,0 +1,62 @@
+{
+  "id": "veg.plant.ms_desert_cactus_medium_03_ylgn_a",
+  "name": "Desert Cactus Medium 03 variant _ (Megascans)",
+  "category": "vegetation/plant",
+  "district": "D02",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "veg_plant_ms_desert_cactus_medium_03_ylgn_a",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "kind": "model",
+    "source_dir": "desert_american_plant_cactus_medium_03_ylgnagqbw",
+    "model_glob": "SM_ylgnagqbw_tier_2.gltf",
+    "material": "source",
+    "select": {
+      "0": "^ylgnagqbw_LOD2_TIER2_000$",
+      "1": "^ylgnagqbw_LOD2_TIER2_000$"
+    },
+    "decimate": {
+      "1": 0.466
+    }
+  },
+  "budget_class": "plant",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/0091b5e0-9acc-4c47-8aff-1275feeb245f",
+    "title": "Desert Cactus Medium 03",
+    "local_dir": "third_party/fab/desert_american_plant_cactus_medium_03_ylgnagqbw",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "0091b5e0-9acc-4c47-8aff-1275feeb245f",
+        "name": "Desert Cactus Medium 03",
+        "url": "https://www.fab.com/listings/0091b5e0-9acc-4c47-8aff-1275feeb245f",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": ""
+  },
+  "description": "Scanned Desert Cactus Medium 03, variant _.",
+  "tags": {
+    "biome": "coastal_subtropical"
+  }
+}

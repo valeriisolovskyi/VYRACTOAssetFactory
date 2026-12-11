@@ -1,0 +1,59 @@
+{
+  "id": "veg.plant.ms_cape_weed_tjmh_vare",
+  "name": "Cape Weed variant E (Megascans)",
+  "category": "vegetation/plant",
+  "district": "D02",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "veg_plant_ms_cape_weed_tjmh_vare",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "kind": "model",
+    "source_dir": "cape_weed_tjmhfcyia",
+    "model_glob": "standard/tjmhfcyia_tier_2_nonUE.gltf",
+    "material": "source",
+    "select": {
+      "0": "^SM_tjmhfcyia_VarE$",
+      "1": "^SM_tjmhfcyia_VarE_LOD1$"
+    }
+  },
+  "budget_class": "plant",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/bb43df2d-4d92-4a59-96e6-6cf44f8110e3",
+    "title": "Cape Weed",
+    "local_dir": "third_party/fab/cape_weed_tjmhfcyia",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "bb43df2d-4d92-4a59-96e6-6cf44f8110e3",
+        "name": "Cape Weed",
+        "url": "https://www.fab.com/listings/bb43df2d-4d92-4a59-96e6-6cf44f8110e3",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": ""
+  },
+  "description": "Scanned Cape Weed, variant E.",
+  "tags": {
+    "biome": "coastal_subtropical"
+  }
+}
