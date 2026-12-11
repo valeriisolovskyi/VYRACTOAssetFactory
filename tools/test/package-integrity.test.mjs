@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { cp, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { validateAsset } from '../validate.mjs';
@@ -170,4 +170,44 @@ test('R9 licence gate still applies inside a release: Fab Standard for target ga
     await writeFile(p, JSON.stringify({ ...r, license: { spdx: 'LicenseRef-Fab-Standard', third_party: [{ id: 'l', url: 'https://www.fab.com/listings/l', license: 'LicenseRef-Fab-Standard' }] } }));
     await assert.rejects(publishRelease(['prop.test.a', 'prop.test.b'], { root, dist, target: 'game' }), /licence policy blocked/);
     assert.deepEqual(await readdir(out), []);
+  }));
+
+// ---- previous-release recovery: only a genuinely missing catalog/manifest starts an empty release ----
+async function damaged(fn, expect) {
+  await withFactory(['prop.test.a', 'prop.test.b'], async ({ root, dist, out }) => {
+    await publishRelease(['prop.test.a'], { root, dist });
+    await fn(dist);
+    const before = await tree(dist).catch(() => null);
+    await assert.rejects(publishRelease(['prop.test.b'], { root, dist }), (e) => e instanceof GateError && expect.test(e.message), String(expect));
+    assert.deepEqual(await tree(dist).catch(() => null), before, 'previous release byte-for-byte unchanged');
+    assert.deepEqual(await readdir(out), ['runtime'], 'staging cleaned up');
+    assert.ok((await stat(join(dist, 'assets', 'prop.test.a'))).isDirectory(), 'existing asset not removed as an orphan');
+  });
+}
+
+test('R10 malformed catalog.json refuses publication (not treated as empty)', () =>
+  damaged((d) => writeFile(join(d, 'catalog.json'), '{"assets": [ {"id": "prop.test.a"'), /catalog .* malformed JSON/));
+
+test('R11 malformed manifest.json refuses publication', () =>
+  damaged((d) => writeFile(join(d, 'manifest.json'), 'not json'), /manifest .* malformed JSON/));
+
+test('R12 catalog with the wrong shape refuses publication', () =>
+  damaged((d) => writeFile(join(d, 'catalog.json'), JSON.stringify({ assets: 'x' })), /no "assets" list/));
+
+test('R13 catalog missing while manifest and asset folders exist refuses publication', () =>
+  damaged((d) => rm(join(d, 'catalog.json')), /manifest\.json but no catalog\.json/));
+
+test('R14 catalog and manifest both missing but asset folders present refuses publication', () =>
+  damaged(async (d) => { await rm(join(d, 'catalog.json')); await rm(join(d, 'manifest.json')); }, /asset folders .* but no catalog\.json/));
+
+test('R15 unreadable catalog (I/O error, here EISDIR) refuses publication', () =>
+  damaged(async (d) => { await rm(join(d, 'catalog.json')); await mkdir(join(d, 'catalog.json')); }, /cannot read existing catalog .*EISDIR/));
+
+test('R16 genuinely missing catalog and manifest (new release folder) starts an empty release', () =>
+  withFactory(['prop.test.a'], async ({ root, dist, out }) => {
+    await mkdir(dist, { recursive: true });
+    await publishRelease(['prop.test.a'], { root, dist });
+    const cat = JSON.parse(await readFile(join(dist, 'catalog.json'), 'utf8'));
+    assert.deepEqual(cat.assets.map((a) => a.id), ['prop.test.a']);
+    assert.deepEqual(await readdir(out), ['runtime']);
   }));

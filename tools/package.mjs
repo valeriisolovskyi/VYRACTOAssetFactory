@@ -37,7 +37,47 @@ import { licenseGate, attributionText, LICENSE_POLICY_ID, TARGETS } from './lib/
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist', 'runtime');
 const readJson = async (p) => JSON.parse(await readFile(p, 'utf8'));
-const tryJson = async (p, d) => { try { return await readJson(p); } catch { return d; } };
+
+/**
+ * Read one file of an existing release. Only a file that genuinely does not exist (ENOENT) is
+ * `null`; malformed JSON, a wrong shape, permission or any other I/O error refuses publication, so a
+ * damaged catalog can never be mistaken for an empty one (which would drop every asset as an orphan).
+ */
+export async function readReleaseFile(path, label) {
+  let text;
+  try {
+    text = await readFile(path, 'utf8');
+  } catch (e) {
+    if (e?.code === 'ENOENT') return null;
+    throw new GateError(`cannot read existing ${label} ${path} (${e?.code ?? e?.message}); refusing to publish over it`);
+  }
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch (e) {
+    throw new GateError(`existing ${label} ${path} is malformed JSON (${e.message}); refusing to publish over it. Fix or remove the release folder deliberately`);
+  }
+  if (!data || typeof data !== 'object' || !Array.isArray(data.assets)) throw new GateError(`existing ${label} ${path} has no "assets" list; refusing to publish over it`);
+  return data;
+}
+
+/** The previous release's catalog + manifest, or empty ones for a genuinely new release folder. */
+export async function readRelease(dir) {
+  const cat = await readReleaseFile(join(dir, 'catalog.json'), 'catalog');
+  const man = await readReleaseFile(join(dir, 'manifest.json'), 'manifest');
+  let assetDirs = [];
+  try {
+    assetDirs = await readdir(join(dir, 'assets'));
+  } catch (e) {
+    if (e?.code !== 'ENOENT') throw new GateError(`cannot list ${join(dir, 'assets')} (${e?.code ?? e?.message}); refusing to publish`);
+  }
+  if (!cat && !man) {
+    if (assetDirs.length) throw new GateError(`${dir} has asset folders (${assetDirs.slice(0, 5).join(', ')}${assetDirs.length > 5 ? ', ...' : ''}) but no catalog.json / manifest.json; refusing to treat it as empty`);
+    return { cat: { assets: [] }, man: { assets: [] } };
+  }
+  if (!cat || !man) throw new GateError(`${dir} has ${cat ? 'catalog.json but no manifest.json' : 'manifest.json but no catalog.json'}; inconsistent release, refusing to publish`);
+  return { cat, man };
+}
 
 export class GateError extends Error {}
 
@@ -196,8 +236,7 @@ export async function publishRelease(ids, { root = ROOT, dist = DIST, target = '
     if (hadDist) await cp(dist, stage, { recursive: true, errorOnExist: true, force: false });
     else await mkdir(stage, { recursive: true });
     const catPath = join(stage, 'catalog.json'), manPath = join(stage, 'manifest.json');
-    const cat = await tryJson(catPath, { assets: [] });
-    const man = await tryJson(manPath, { assets: [] });
+    const { cat, man } = await readRelease(stage);
     const existing = cat.license_target ?? (cat.assets.length ? 'unrecorded' : target);
     if (existing !== target) throw new GateError(`${dist} already holds a "${existing}" package; refusing to add "${target}" assets to it (delete it or use the same --target)`);
     for (const id of ids) {

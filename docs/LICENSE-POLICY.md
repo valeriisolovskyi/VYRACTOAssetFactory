@@ -39,8 +39,14 @@ decides. A procedural building with a Megascans scan texture baked in is therefo
    to the package.
 5. A dist folder holds one target only (`catalog.json` `license_target`); adding assets of another
    target to it is an error.
-6. The district demo packer (`apps/district-demo/tools/pack.mjs`) applies the same module and refuses
-   to build anything but `--target internal` while restricted assets are in the demo.
+6. The district demo (PR #14) packs with `apps/district-demo/tools/pack.sh`, which delegates every
+   decision to `apps/district-demo/tools/pack.mjs`; that script imports this same module (a test
+   checks the file is byte-identical to this branch's copy), requires an explicit `--target`
+   (`internal` for the private demo, `public` rejects Fab Standard, `game` is refused), and checks
+   every asset that `src/kits.ts` uses (list in `apps/district-demo/demo-assets.json`).
+7. Summary of the enforceable rule: Fab Standard -> `internal` only; `game` blocked pending Q1;
+   `public` rejected. Tests: `tools/test/license-policy.test.mjs` (matrix), package-integrity /
+   package-gate tests (packaging), `apps/district-demo/tools/test/pack.test.mjs` (demo).
 
 ## Unresolved questions (the affected path is blocked until decided)
 

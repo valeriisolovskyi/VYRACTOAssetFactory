@@ -22,8 +22,11 @@ products (no UGC or level-editor reuse of these assets), combining with GPL / CC
 - Sources go to `third_party/fab/<source_dir>/` on the build machine. `third_party/` is
   git-ignored. Never commit Fab files.
 - Built GLBs from these recipes are derived content. `work/` and `dist/` are git-ignored; do not
-  copy these GLBs into any public place (repo, showroom demo bundle, public artifact). They go only
-  into the VYRACTO game build.
+  copy these GLBs into any public place (repo, showroom demo bundle, public artifact). Enforced
+  package targets (docs/LICENSE-POLICY.md, tools/lib/license-policy.mjs): `internal` only (the
+  owner's own machine / private project folder). `game` (the VYRACTO game build) is **blocked**
+  until open question Q1 is decided; `public` is always rejected. Nothing here grants legal
+  permission; the code only refuses.
 - Every recipe records the Fab listing URL, listing id and licence in `source` and
   `license.third_party`.
 
