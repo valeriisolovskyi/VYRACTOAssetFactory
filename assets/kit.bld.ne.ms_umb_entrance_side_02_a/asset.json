@@ -1,0 +1,65 @@
+{
+  "id": "kit.bld.ne.ms_umb_entrance_side_02_a",
+  "name": "Urban Modular Building Entrance Side 02 (A, Megascans kit)",
+  "category": "kit/building",
+  "district": "NE",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "kit_bld_ne_ms_umb_entrance_side_02_a",
+  "lods": [
+    0,
+    1,
+    2
+  ],
+  "params": {
+    "kind": "kit",
+    "source_dir": "urban_modular_building_entrance_side_02_xgnncaxdw",
+    "model_glob": "*_tier_2.gltf",
+    "piece_pivot": "authored",
+    "gap_m": 0.5,
+    "decimate": {
+      "1": 0.3,
+      "2": 0.08
+    }
+  },
+  "budget_class": "building_kit",
+  "pivot": "kit",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "lod_texture_max_px": {
+    "1": 512,
+    "2": 256
+  },
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/fd9820a4-d9da-49fc-8412-e42e7fe66c95",
+    "title": "Urban Modular Building Entrance Side 02",
+    "local_dir": "third_party/fab/urban_modular_building_entrance_side_02_xgnncaxdw",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "fd9820a4-d9da-49fc-8412-e42e7fe66c95",
+        "name": "Urban Modular Building Entrance Side 02",
+        "url": "https://www.fab.com/listings/fd9820a4-d9da-49fc-8412-e42e7fe66c95",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": "Modular kit: one node per piece; node translation is preview layout only."
+  },
+  "description": "Megascans Urban Modular Building Entrance Side 02: scanned modular pieces, snapping origin kept.",
+  "tags": {
+    "biome": "temperate_northeast"
+  }
+}

@@ -1,0 +1,65 @@
+{
+  "id": "kit.bld.ne.ms_mb_roof_window_a",
+  "name": "Modular Building Roof Window (A, Megascans kit)",
+  "category": "kit/building",
+  "district": "NE",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "kit_bld_ne_ms_mb_roof_window_a",
+  "lods": [
+    0,
+    1,
+    2
+  ],
+  "params": {
+    "kind": "kit",
+    "source_dir": "modular_building_roof_window_vlooca1dw",
+    "model_glob": "*_tier_2.gltf",
+    "piece_pivot": "authored",
+    "gap_m": 0.5,
+    "decimate": {
+      "1": 0.3,
+      "2": 0.08
+    }
+  },
+  "budget_class": "building_kit",
+  "pivot": "kit",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "lod_texture_max_px": {
+    "1": 512,
+    "2": 256
+  },
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/b6597c6c-5cab-485c-b25e-c7c2d6da3d20",
+    "title": "Modular Building Roof Window",
+    "local_dir": "third_party/fab/modular_building_roof_window_vlooca1dw",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "b6597c6c-5cab-485c-b25e-c7c2d6da3d20",
+        "name": "Modular Building Roof Window",
+        "url": "https://www.fab.com/listings/b6597c6c-5cab-485c-b25e-c7c2d6da3d20",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": "Modular kit: one node per piece; node translation is preview layout only."
+  },
+  "description": "Megascans Modular Building Roof Window: scanned modular pieces, snapping origin kept.",
+  "tags": {
+    "biome": "temperate_northeast"
+  }
+}

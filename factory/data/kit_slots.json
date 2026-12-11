@@ -1,0 +1,33 @@
+{
+  "_doc": "Purchasable slot anchors on Megascans kit pieces. Coordinates are in the piece's own frame (three.js axes, metres): x along the facade from the piece's snapping origin, y up from its base, z out of the facade (street side). See docs/SLOTS.md.",
+  "version": 1,
+  "pieces": {
+    "kit.bld.ne.ms_mb_ground_floor_kit_a#0": {
+      "storefront": {
+        "sign":    { "center": [2.5, 3.55, 0.12], "size": [3.6, 0.6] },
+        "display": { "center": [3.25, 1.65, -0.35], "size": [1.8, 1.8] },
+        "awning":  { "x": [0.7, 4.3], "y": 3.2, "depth": 1.1, "drop": 0.45 }
+      }
+    },
+    "kit.bld.ne.ms_mb_door_and_window_a#0": {
+      "storefront": {
+        "sign":    { "center": [2.5, 3.55, 0.12], "size": [3.6, 0.6] },
+        "display": { "center": [3.25, 1.65, -0.35], "size": [1.8, 1.8] },
+        "awning":  { "x": [0.7, 4.3], "y": 3.2, "depth": 1.1, "drop": 0.45 }
+      }
+    },
+    "kit.bld.ne.ms_mb_ground_floor_kit_b#1": {
+      "storefront": {
+        "sign":    { "center": [1.5, 3.22, 0.1], "size": [2.4, 0.4] },
+        "display": { "center": [1.5, 1.75, -0.3], "size": [1.8, 1.8] },
+        "awning":  { "x": [0.3, 2.7], "y": 2.95, "depth": 1.0, "drop": 0.4 }
+      }
+    },
+    "kit.bld.ne.ms_mb_ground_floor_kit_b#0": {
+      "storefront": {
+        "sign":    { "center": [1.0, 3.22, 0.1], "size": [1.5, 0.25] },
+        "display": { "center": [1.0, 1.75, -0.3], "size": [1.2, 1.5] }
+      }
+    }
+  }
+}

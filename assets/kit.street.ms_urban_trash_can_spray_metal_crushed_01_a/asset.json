@@ -1,0 +1,63 @@
+{
+  "id": "kit.street.ms_urban_trash_can_spray_metal_crushed_01_a",
+  "name": "Urban Trash Can Spray Metal Crushed 01 (A, Megascans kit)",
+  "category": "kit/street",
+  "district": "ALL",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "kit_street_ms_urban_trash_can_spray_metal_crushed_01_a",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "kind": "kit",
+    "source_dir": "urban_trash_can_spray_metal_crushed_01_xlumahw",
+    "model_glob": "*_tier_2.gltf",
+    "piece_pivot": "base_centre",
+    "gap_m": 0.5,
+    "texture_px": 1024,
+    "decimate": {
+      "1": 0.25
+    }
+  },
+  "budget_class": "street_kit",
+  "pivot": "kit",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "lod_texture_max_px": {
+    "1": 256
+  },
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/dec46fad-628f-4c0c-ab49-191bfed39a1a",
+    "title": "Urban Trash Can Spray Metal Crushed 01",
+    "local_dir": "third_party/fab/urban_trash_can_spray_metal_crushed_01_xlumahw",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "dec46fad-628f-4c0c-ab49-191bfed39a1a",
+        "name": "Urban Trash Can Spray Metal Crushed 01",
+        "url": "https://www.fab.com/listings/dec46fad-628f-4c0c-ab49-191bfed39a1a",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": "Modular kit: one node per piece; node translation is preview layout only."
+  },
+  "description": "Megascans Urban Trash Can Spray Metal Crushed 01: scanned modular pieces, each piece base-centred.",
+  "tags": {
+    "biome": "any_urban"
+  }
+}

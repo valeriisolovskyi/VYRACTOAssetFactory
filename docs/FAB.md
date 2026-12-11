@@ -104,3 +104,44 @@ Both pass validate + three.js browser-check (LOD0 3.2 / 3.9 MB vs 3.0 MB procedu
 Verdict: the stucco scan adds a subtle real trowel texture; the visible gain is small because render
 walls are a small share of these facades. Bigger wins expected from scanned stone base, travertine and
 paving (not downloaded yet). Scan sources stay in git-ignored `third_party/`.
+
+## Megascans modular building and street kits (2026-12-11)
+
+Val asked for all free Megascans modular buildings and street pieces for the Boston/New York
+districts ("Бери все"). 263 listings, all free under the Fab Standard License (professional tier),
+were added to Val's Fab library and downloaded as glTF `*_ue_mid.zip` (2K textures).
+
+- ~83 building kits: "Modular Building ..." and "Urban Modular Building ..." (scanned classical
+  plaster and brick, Gothenburg): ground/1st..5th floors, foundations, pillars, trims, gables,
+  roofs, doors, windows, corners.
+- ~180 street items: curbs, medians, sidewalk corners, drains, manholes, hydrants, parking meters
+  and blocks, bollards, signs, delineators, cones, electrical boxes, trash cans, benches, stairs,
+  iron fences, planters.
+- Not taken (UE-only or not glTF): Downtown West, PurePolygons Modular Building Set, UNIBLOCKS,
+  City Street Props.
+
+Recipes are generated: `python3 tools/fab_kits.py factory/data/megascans_kits_manifest.json`
+writes `assets/kit.bld.ne.ms_<slug>_<x>` (budget `building_kit`) and
+`assets/kit.street.ms_<slug>_<x>` (budget `street_kit`). Unzip each zip to
+`third_party/fab/<zip name without _ue_mid.zip>/`, then build/optimize/validate as usual.
+
+`fab_import` `kind: "kit"`:
+
+- one glTF node per kit piece, named `<stem>_pNN`; node extras `kit_piece` and
+  `kit_layout_offset_m`;
+- `piece_pivot: "authored"` keeps the Megascans snapping origin (walls, floors, curbs: pieces
+  snap edge to edge with no gap); `"base_centre"` for loose props;
+- pieces are laid out in a row along X with `gap_m` for previews only. To place a piece, subtract
+  `kit_layout_offset_m` from its node translation (after meshopt quantization the node matrix
+  also carries the dequantization scale, so use the node's world matrix minus the offset);
+- validator: `pivot: "kit"` makes `pivot.base_at_y0` a warning.
+
+Kit families share the first letters of the Megascans id (for example all `vb3h*` kits form one
+five-storey plaster building). Floor kits use 2/3/4/5 m bays plus 0.5 m pilaster pieces and
+2.5-4 m storey heights. Windows have no interiors: put a dark volume behind the facade.
+
+`tools/kit-demo.mjs` renders kits in three.js (same loaders as browser-check):
+`sheet <out.png> <ids...>` and `compose <layout.json> <out-prefix>` (place pieces, boxes,
+optional Megascans surfaces from `third_party/fab_surfaces/<name>/` tiled on boxes, views).
+Surfaces used in the demo street: Asphalt Road (fc52e5d3), Concrete Sidewalk (c6ceb7d9),
+Concrete Pavement (95544273), same licence.

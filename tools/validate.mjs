@@ -270,7 +270,8 @@ export async function validateAsset(id, { root = ROOT } = {}) {
     }
     const size = [max[0] - min[0], max[1] - min[1], max[2] - min[2]];
     const tol = BUDGETS.pivot_tolerance_m;
-    add(lod, 'pivot.base_at_y0', Math.abs(min[1]) <= tol, `min y = ${min[1].toFixed(3)} m`);
+    // modular kits keep the source's snapping origin: a piece may reach below grade (foundation)
+    add(lod, 'pivot.base_at_y0', Math.abs(min[1]) <= tol, `min y = ${min[1].toFixed(3)} m`, recipe.pivot === 'kit' ? 'warning' : undefined);
     const cx = (min[0] + max[0]) / 2, cz = (min[2] + max[2]) / 2;
     const footprint = Math.max(size[0], size[2]);
     // characters: pivot is between the ankles; the A-pose bind pose holds the hands forward,

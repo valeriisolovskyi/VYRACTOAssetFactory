@@ -1,0 +1,65 @@
+{
+  "id": "kit.bld.ne.ms_umb_window_l_01_a",
+  "name": "Urban Modular Building Window L 01 (A, Megascans kit)",
+  "category": "kit/building",
+  "district": "NE",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "kit_bld_ne_ms_umb_window_l_01_a",
+  "lods": [
+    0,
+    1,
+    2
+  ],
+  "params": {
+    "kind": "kit",
+    "source_dir": "urban_modular_building_window_l_01_xgnncegdw",
+    "model_glob": "*_tier_2.gltf",
+    "piece_pivot": "authored",
+    "gap_m": 0.5,
+    "decimate": {
+      "1": 0.3,
+      "2": 0.08
+    }
+  },
+  "budget_class": "building_kit",
+  "pivot": "kit",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "lod_texture_max_px": {
+    "1": 512,
+    "2": 256
+  },
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/5763b316-0edf-44cd-8187-5b4beb7ca215",
+    "title": "Urban Modular Building Window L 01",
+    "local_dir": "third_party/fab/urban_modular_building_window_l_01_xgnncegdw",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "5763b316-0edf-44cd-8187-5b4beb7ca215",
+        "name": "Urban Modular Building Window L 01",
+        "url": "https://www.fab.com/listings/5763b316-0edf-44cd-8187-5b4beb7ca215",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": "Modular kit: one node per piece; node translation is preview layout only."
+  },
+  "description": "Megascans Urban Modular Building Window L 01: scanned modular pieces, snapping origin kept.",
+  "tags": {
+    "biome": "temperate_northeast"
+  }
+}

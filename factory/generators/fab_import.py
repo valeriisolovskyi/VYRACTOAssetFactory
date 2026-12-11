@@ -424,6 +424,122 @@ def build_surface(params: dict, name: str, work: Path):
     return [obj], {"maps": tx["files"], "tile_m": s}
 
 
+def _inch_fix(src: Path, meshes) -> float:
+    """Some Megascans glTF exports (e.g. the granite curbs) store inches under the 0.01 root scale,
+    so they come in 2.54x too small. Compare the largest piece extent with the listing metadata
+    (<id>.json meta length/width/height) and scale up by 2.54 only when that is the mismatch."""
+    import json
+    dims = []
+    for j in fab_paths.source_glob(src, "*.json", FAB, "kit metadata", recursive=False):
+        try:
+            meta = json.loads(j.read_text()).get("meta", [])
+        except Exception:
+            continue
+        for m in meta if isinstance(meta, list) else []:
+            if m.get("key") in ("length", "width", "height"):
+                mt = re.match(r"([\d.]+)\s*m", str(m.get("value", "")))
+                if mt:
+                    dims.append(float(mt.group(1)))
+    if not dims:
+        return 1.0
+    ext = 0.0
+    for o in meshes:
+        co = np.empty(len(o.data.vertices) * 3)
+        o.data.vertices.foreach_get("co", co)
+        co = co.reshape(-1, 3)
+        ext = max(ext, float((co.max(0) - co.min(0)).max()))
+    if ext <= 0:
+        return 1.0
+    ratio = max(dims) / ext
+    if 2.3 < ratio < 2.8:
+        for o in meshes:
+            o.data.transform(Matrix.Scale(2.54, 4))
+        return 2.54
+    return 1.0
+
+
+def build_kit(params: dict, lod: int, name: str, work: Path):
+    """Modular kit (Megascans building / street kits): every source mesh stays a separate piece
+    (one glTF node + mesh per piece, named <stem>_pNN). piece_pivot "authored" keeps the kit's
+    own snapping origin (grid corner, metres); "base_centre" re-seats each piece like a prop.
+    Pieces are laid out in a row along +X with `gap_m` between them so the GLB can be inspected;
+    the engine takes each node's mesh and places it itself (node translation = preview layout only)."""
+    src = source_dir(params)
+    objs = _import_model(src, params.get("model_glob", "*.gltf"))
+    meshes = sorted([o for o in objs if o.type == "MESH"], key=lambda o: o.name)
+    sel = params.get("select_all")
+    if sel:
+        meshes = [o for o in meshes if re.search(sel, o.name, re.I)]
+    for o in [o for o in bpy.data.objects if o.type == "MESH" and o not in meshes]:
+        bpy.data.objects.remove(o)
+    pivot = params.get("piece_pivot", "authored")
+    gap = params.get("gap_m", 0.5)
+    pieces, info_pieces, x = [], [], 0.0
+    # bake every transform into the mesh data, then detach from the import hierarchy
+    for o in meshes:
+        mw = o.matrix_world.copy()
+        o.parent = None
+        o.data = o.data.copy()
+        o.data.transform(mw)
+        o.matrix_world = Matrix.Identity(4)
+    for o in [o for o in bpy.data.objects if o.type != "MESH"]:
+        bpy.data.objects.remove(o)
+    unit_fix = _inch_fix(src, meshes) if params.get("unit_check", True) else 1.0
+    ratio = (params.get("decimate") or {}).get(str(lod))
+    if ratio and ratio < 1.0:   # far LODs: collapse-decimate every piece, snapping origin unchanged
+        def _ext(me):
+            # extent of the vertices of non-degenerate faces (weld/prune drop collapsed slivers later)
+            co = np.empty(len(me.vertices) * 3)
+            me.vertices.foreach_get("co", co)
+            co = co.reshape(-1, 3)
+            area = np.empty(len(me.polygons))
+            me.polygons.foreach_get("area", area)
+            used = sorted({v for p, a in zip(me.polygons, area) if a > 1e-6 for v in p.vertices})
+            co = co[used] if used else co
+            return co.max(0) - co.min(0)
+        for o in meshes:
+            if len(o.data.polygons) < 24:
+                continue
+            orig, ext0 = o.data.copy(), _ext(o.data)
+            # collapse can eat thin parts (railings, trims) and shrink the piece: back off if the
+            # piece's extent moves more than 15 % on any axis (validator lod.same_extent allows 20 %)
+            for r in (ratio, min(1.0, ratio * 3), 1.0):
+                if r >= 1.0:
+                    o.data = orig
+                    break
+                o.data = orig.copy()
+                mod = o.modifiers.new("decimate", "DECIMATE")
+                mod.ratio = r
+                mod.use_collapse_triangulate = True
+                bpy.context.view_layer.objects.active = o
+                bpy.ops.object.modifier_apply(modifier=mod.name)
+                if float((np.abs(_ext(o.data) - ext0) / np.maximum(ext0, 0.01)).max()) <= 0.15:   # per axis, like the validator
+                    break
+    for i, o in enumerate(meshes):
+        if not params.get("keep_vertex_colors"):
+            for ca in list(o.data.color_attributes):
+                o.data.color_attributes.remove(ca)
+        if pivot == "base_centre":
+            _base_centre(o)
+        co = np.empty(len(o.data.vertices) * 3)
+        o.data.vertices.foreach_get("co", co)
+        co = co.reshape(-1, 3)
+        lo, hi = co.min(0), co.max(0)
+        o.location = Vector((x - lo[0], 0, 0))
+        # glTF node extras: the preview offset to subtract to get the piece at its snapping origin
+        o["kit_piece"] = i
+        o["kit_layout_offset_m"] = [round(float(x - lo[0]), 4), 0.0, 0.0]
+        info_layout = round(float(x - lo[0]), 4)
+        x += (hi[0] - lo[0]) + gap
+        o.name = o.data.name = f"{name}_p{i:02d}"
+        info_pieces.append({"node": o.name, "source": None, "size_m": [round(float(v), 3) for v in (hi - lo)],
+                            "min_m": [round(float(v), 3) for v in lo], "layout_offset_x_m": info_layout})
+        pieces.append(o)
+    _images_to_png(work / "textures" / "src", params.get("texture_px", 2048))
+    _plain_pbr()
+    return pieces, {"kit": True, "piece_pivot": pivot, "unit_fix": unit_fix, "decimate": ratio, "pieces": info_pieces}
+
+
 def _provenance(params: dict) -> dict:
     """What was actually read: canonical source folder (+ model file), recorded in build.json info."""
     src = source_dir(params)
@@ -438,6 +554,9 @@ def _provenance(params: dict) -> dict:
 def build(params: dict, tex: dict, lod: int, seed: int):
     work = Path(params["_work"])
     prov = _provenance(params)
+    if params.get("kind") == "kit":
+        objs, info = build_kit(params, lod, params["name"], work)
+        return objs, {**info, "fab_source": prov}
     if params.get("kind") == "surface":
         objs, info = build_surface(params, params["name"], work)
     else:
