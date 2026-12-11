@@ -96,6 +96,42 @@ window.compose = async (L) => {
     return new THREE.MeshStandardMaterial({ map: t('B', true), normalMap: t('N'), roughnessMap: orm, aoMap: orm, metalness: 0, color: b.tint || '#ffffff' });
   };
   for (const b of L.boxes || []) { const m = new THREE.Mesh(new THREE.BoxGeometry(...b.size), b.surf ? surf(b) : new THREE.MeshStandardMaterial({ color: b.color, roughness: b.rough ?? 0.9 })); m.position.set(...b.pos); m.receiveShadow = m.castShadow = true; scene.add(m); }
+  // purchasable slots (storefront sign/display/awning, ads): one mesh per slot, own material,
+  // UV 0..1 over the whole face, named 'slot:<id>' so the engine can swap content at runtime
+  const card = (s) => {
+    const c = s.content || {}, px = 512, ar = s.size[0] / s.size[1];
+    const cw = ar >= 1 ? px * Math.min(ar, 8) : px, ch = ar >= 1 ? px : px / ar;
+    const cv = document.createElement('canvas'); cv.width = Math.round(cw); cv.height = Math.round(ch);
+    const g = cv.getContext('2d'); g.fillStyle = c.bg || '#1d3557'; g.fillRect(0, 0, cv.width, cv.height);
+    if (s.type === 'awning') { g.fillStyle = c.fg || '#f1faee'; const n = Math.max(6, Math.round(s.size[0] / 0.35)); for (let i = 0; i < n; i += 2) g.fillRect(i * cv.width / n, 0, cv.width / n, cv.height); }
+    else {
+      const m = Math.min(cv.width, cv.height) * 0.06; g.strokeStyle = c.fg || '#f1faee'; g.lineWidth = m * 0.4; g.strokeRect(m, m, cv.width - 2 * m, cv.height - 2 * m);
+      g.fillStyle = c.fg || '#f1faee'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const lines = [c.title || s.type.toUpperCase(), c.sub || '', c.foot || ''].filter(Boolean);
+      const fs = Math.min(cv.height / (lines.length + 1.2), cv.width / (Math.max(...lines.map((l) => l.length)) * 0.62));
+      lines.forEach((l, i) => { g.font = (i === 0 ? 'bold ' : '') + Math.round(fs * (i === 0 ? 1 : 0.62)) + 'px sans-serif'; g.fillText(l, cv.width / 2, cv.height / 2 + (i - (lines.length - 1) / 2) * fs * 1.05); });
+    }
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  };
+  const slotMeshes = [];
+  for (const s of L.slots || []) {
+    const grp = new THREE.Group(); grp.position.set(...s.pos); grp.rotation.y = THREE.MathUtils.degToRad(s.rotY || 0);
+    const tex = card(s), glow = ['display', 'screen', 'bus_panel'].includes(s.type);
+    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, side: s.type === 'awning' ? THREE.DoubleSide : THREE.FrontSide, emissive: glow ? 0xffffff : 0x000000, emissiveMap: glow ? tex : null, emissiveIntensity: glow ? (s.type === 'screen' ? 1.0 : 0.55) : 0 });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(s.size[0], s.size[1]), mat);
+    m.name = 'slot:' + s.id; m.userData.slot = { id: s.id, type: s.type, size_m: s.size, aspect: +(s.size[0] / s.size[1]).toFixed(3) };
+    m.castShadow = s.type === 'awning' || s.type === 'sign'; m.receiveShadow = true;
+    if (s.type === 'awning') { const dp = s.depth || 1, dr = s.drop || 0.4; m.geometry = new THREE.PlaneGeometry(s.size[0], Math.hypot(dp, dr)); m.rotation.x = -Math.atan2(dp, dr); m.position.set(0, -dr / 2, dp / 2); }
+    grp.add(m);
+    if (s.type === 'screen' || s.type === 'billboard' && s.double) { const back = m.clone(); back.rotation.y = Math.PI; back.position.z = -0.08; back.name = m.name + ':back'; grp.add(back); }
+    const frame = (w, h, d, x, y, z, col) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: col || '#24262a', roughness: 0.6, metalness: 0.3 })); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; grp.add(b); };
+    if (s.type === 'sign' || s.type === 'poster') frame(s.size[0] + 0.08, s.size[1] + 0.08, 0.06, 0, 0, -0.035);
+    if (s.type === 'billboard') { frame(s.size[0] + 0.3, s.size[1] + 0.3, 0.25, 0, 0, -0.14); for (const x of [-s.size[0] / 3, s.size[0] / 3]) frame(0.25, s.post || 3, 0.25, x, -s.size[1] / 2 - (s.post || 3) / 2, -0.3, '#3a3c40'); }
+    if (s.type === 'screen') frame(s.size[0] + 0.12, s.size[1] + 0.12, 0.05, 0, 0, -0.04);
+    if (s.type === 'bus_panel') { frame(s.size[0] + 0.16, s.size[1] + 0.5, 0.12, 0, 0.1, -0.07, '#2b2e33'); }
+    scene.add(grp); slotMeshes.push(m.userData.slot);
+  }
+  window.__slots = slotMeshes;
   await new Promise((r) => { THREE.DefaultLoadingManager.onLoad = r; setTimeout(r, 15000); });
   window.__scene = scene;
 };
