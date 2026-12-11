@@ -76,10 +76,13 @@ node --experimental-strip-types tools/test-lod-select.ts # LOD selection + telem
 node --experimental-strip-types tools/test-bench.ts      # bench statistics
 node --experimental-strip-types tools/test-sun-weather.ts
 node tools/test-errors.mjs dist                          # controlled failures in the built demo
+node tools/make-fixture-wardrobe.mjs /tmp/w && node tools/test-avatar.mjs dist /tmp/w   # avatar integration
+(cd ../avatar-editor && npm test)                        # avatar runtime (PR #13) regression tests
 ```
 CI (`.github/workflows/district-demo.yml`) runs all of these plus typecheck and build on stand-in
-assets from `tools/make-fixture-assets.mjs` (the real assets are Fab-licensed and never leave Val's
-machine). The browser smoke with real assets (`tools/smoke.mjs`) runs locally only.
+assets from `tools/make-fixture-assets.mjs` and a stand-in wardrobe from
+`tools/make-fixture-wardrobe.mjs` (tube shapes on a small rig: they test assembly, re-binding, fit
+checks and animation, not looks). The real assets are Fab-licensed and never leave Val's machine. The browser smoke with real assets (`tools/smoke.mjs`) runs locally only.
 
 ## Telemetry
 `window.__district.stats()`: `calls` / `rendered_triangles` are three.js `renderer.info` for the last

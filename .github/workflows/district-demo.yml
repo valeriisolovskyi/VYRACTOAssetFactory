@@ -41,6 +41,11 @@ jobs:
           npm --prefix ../avatar-editor ci
       - name: Typecheck
         run: npx tsc --noEmit
+      - name: Avatar runtime tests (PR #13 rig/fit checks, transactional apply, disposal, runtime smoke)
+        working-directory: apps/avatar-editor
+        run: |
+          npm run typecheck
+          npm test
       - name: Packer tests (required/optional, validator + licence + source gates, staging, shared policy)
         run: node --test tools/test/pack.test.mjs
       - name: LOD telemetry, bench and sun/weather unit tests
@@ -61,3 +66,7 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Controlled failures (missing / corrupt / unpacked assets, no WebGL) + valid boot
         run: node tools/test-errors.mjs dist
+      - name: Avatar integration smoke (fixture wardrobe; player + pedestrians, rigid accessory, animation)
+        run: |
+          node tools/make-fixture-wardrobe.mjs "$RUNNER_TEMP/wardrobe"
+          node tools/test-avatar.mjs dist "$RUNNER_TEMP/wardrobe"

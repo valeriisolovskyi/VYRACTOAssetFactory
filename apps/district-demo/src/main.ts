@@ -13,7 +13,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { Avatar } from '../../avatar-editor/src/runtime/Avatar';
+import { Avatar, type TemplateCache } from '../../avatar-editor/src/runtime/Avatar';
 import {
   PALETTES,
   defaultConfig,
@@ -240,15 +240,14 @@ async function findWardrobe(): Promise<{ base: string; index: WardrobeIndex } | 
   return null;
 }
 
+// One loader (one KTX2 worker pool) and one template cache for every avatar (AvatarOptions).
+const avatarCache: TemplateCache = new Map();
 function makeAvatar(index: WardrobeIndex, base: string): Avatar {
-  const a = new Avatar(renderer, index, base);
-  // Share one loader (one KTX2 worker pool) and one template cache across every avatar.
-  const shared = a as unknown as { loader: GLTFLoader; cache: Map<string, unknown> };
-  shared.loader = loader;
-  shared.cache = avatarCache;
-  return a;
+  return new Avatar(renderer, index, base, {
+    load: (url) => loader.loadAsync(base + url).then((g) => ({ scene: g.scene, animations: g.animations })),
+    cache: avatarCache,
+  });
 }
-const avatarCache = new Map<string, unknown>();
 
 async function dress(a: Avatar, index: WardrobeIndex, cfg: AvatarConfig) {
   await a.apply(cfg);
@@ -303,6 +302,7 @@ interface DistrictApi {
   breakdown?: () => Record<string, number>;
   sky?: (hours: number | null, weather?: string) => unknown;
   npc?: (i: number) => [number, number, number, number] | null;
+  avatar?: () => Record<string, unknown> | null;
   /** Capture mode (?capture): advance n frames of dt seconds and render the last one. */
   frame?: (n: number, dt?: number) => void;
   /** Benchmark: fixed camera route for `seconds` of real frames; resolves with the bench report (README "Benchmark"). */
@@ -515,6 +515,24 @@ async function boot() {
     if (weather) wxMode = wxSel.value = weather;
     refreshSky();
     return { sun: atmo.sunPos, weather: atmo.weather };
+  };
+  api.avatar = () => {
+    if (!player) return null;
+    const a = player.avatar;
+    const bones: number[] = [];
+    a.root.updateMatrixWorld(true);
+    a.root.traverse((o) => {
+      if ((o as { isBone?: boolean }).isBone) bones.push(...o.matrixWorld.elements.slice(0, 3).map((v) => Math.round(v * 1e4) / 1e4));
+    });
+    const slots = ['hair', 'top', 'bottom', 'feet', 'eyes'] as const;
+    return {
+      ...a.stats(),
+      clip: a.currentClip,
+      clips: a.clips.map((c) => c.name),
+      fit: Object.fromEntries(slots.map((s) => [s, a.fitReport(s)?.problems ?? null])),
+      pose: bones.join(','),
+      npcs: walkers.map((w) => w.avatar.stats().items.length),
+    };
   };
   api.npc = (i) => {
     const w = walkers[i];
