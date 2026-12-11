@@ -10,13 +10,19 @@ module, which fails closed:
   3. backslashes, "~", NUL and control characters are rejected (write paths with "/");
   4. ".", ".." and empty segments are rejected anywhere in the path;
   5. the canonical (symlink-resolved) path is computed before anything is read;
-  6. the canonical path must stay inside the canonical third_party/fab root;
-  7. symlinks anywhere inside the source directory must also resolve inside that root
-     (nested escapes are found by walking the tree, without following directory links);
+  6. the canonical path must stay inside the canonical third_party/fab root, and must equal the
+     lexical path: no directory between the root and the source may be a symlink (an alias would let
+     one listing's recipe read another listing's files and record the wrong source);
+  7. source isolation: symlinks anywhere inside a source directory must resolve inside THAT source
+     directory (not just inside the root), so no listing can pull files from a sibling listing
+     (nested links are found by walking the tree, without following directory links); every file a
+     glob or a map path returns is checked the same way;
   8. a missing root, a missing source or a source of the wrong type is an error, not a skip.
 
 Errors are FabPathError (a SystemExit, like the factory's other build errors, so a bad recipe stops
 the build with a readable message and cannot be swallowed by a broad `except Exception`).
+The storage root itself (third_party/fab) may be a symlink, e.g. to a data disk: it is canonicalised
+once and everything is checked against that canonical root.
 This module has no Blender dependency so it can be unit-tested anywhere (tests/test_fab_paths.py).
 """
 from __future__ import annotations
@@ -104,21 +110,37 @@ def _inside(path: Path, root_c: Path, what: str, value) -> Path:
     return real
 
 
+def _inside_source(path: Path, src_c: Path, root_c: Path, what: str, value) -> Path:
+    real = _inside(path, root_c, what, value)
+    if real != src_c and not real.is_relative_to(src_c):
+        raise FabPathError(what, value, f"resolves into another source ({real.relative_to(root_c).as_posix()}), outside its own source {src_c.relative_to(root_c).as_posix()}",
+                           "each Fab listing must be self-contained: copy the files instead of linking them")
+    return real
+
+
 def check_tree(src: Path, root_c: Path, what: str = "source_dir", value=None) -> None:
-    """Rule 7: every symlink below src must resolve inside root_c. Directory links are not followed."""
+    """Rule 7: every symlink below src must resolve inside src itself. Directory links are not followed."""
+    src_c = src.resolve(strict=True)
     for p in src.rglob("*"):
         if p.is_symlink():
             nested = p.relative_to(src).as_posix()
-            _inside(p, root_c, what, f"{value}: nested link {nested}" if value is not None else nested)
+            if not p.exists():   # dangling link or loop: fail closed instead of guessing
+                raise FabPathError(what, f"{value}: nested link {nested}", "dangling or looping symlink",
+                                   "remove the link or replace it with the real file")
+            _inside_source(p, src_c, root_c, what, f"{value}: nested link {nested}" if value is not None else nested)
 
 
 def source_dir(value, root: Path = FAB_ROOT) -> Path:
     """Canonical directory of a Fab source (rules 1-8). Raises FabPathError / FabSourceMissing."""
     rel = validate_relative(value, "source_dir")
     root_c = _canonical_root(root)
-    real = _inside(root_c / rel, root_c, "source_dir", value)
+    lexical = root_c / rel
+    real = _inside(lexical, root_c, "source_dir", value)
     if real == root_c:
         raise FabPathError("source_dir", value, "points at the third_party/fab root itself")
+    if real.exists() and real != lexical:
+        raise FabPathError("source_dir", value, f"goes through a symlink (resolves to {real.relative_to(root_c).as_posix()})",
+                           "use the real folder name; aliases break source isolation and provenance")
     if not real.exists():
         raise FabSourceMissing("source_dir", value, f"not found at {real}",
                                "download it from Fab into that folder (docs/FAB.md) or fix params.source_dir")
@@ -133,9 +155,7 @@ def source_file(src: Path, value, root: Path = FAB_ROOT, what: str = "map file")
     rel = validate_relative(value, what)
     root_c = _canonical_root(root)
     src_c = _inside(Path(src), root_c, "source_dir", str(src))
-    real = _inside(src_c / rel, root_c, what, value)
-    if not real.is_relative_to(src_c):
-        raise FabPathError(what, value, f"leaves its source directory {src_c.name}")
+    real = _inside_source(src_c / rel, src_c, root_c, what, value)
     if not real.exists():
         raise FabSourceMissing(what, value, f"not found at {real}", "fix the file name in the recipe")
     if not real.is_file():
@@ -151,10 +171,15 @@ def source_glob(src: Path, pattern, root: Path = FAB_ROOT, what: str = "model_gl
     src_c = _inside(Path(src), root_c, "source_dir", str(src))
     out = []
     for p in sorted(src_c.rglob(pattern) if recursive else src_c.glob(pattern)):
-        real = _inside(p, root_c, what, f"{pattern} -> {p.relative_to(src_c).as_posix()}")
+        real = _inside_source(p, src_c, root_c, what, f"{pattern} -> {p.relative_to(src_c).as_posix()}")
         if real.is_file():
             out.append(real)
     return out
+
+
+def source_identity(src: Path, root: Path = FAB_ROOT) -> str:
+    """Provenance: the canonical source folder relative to the canonical root (what was really read)."""
+    return Path(src).resolve(strict=True).relative_to(_canonical_root(root)).as_posix()
 
 
 def source_files(src: Path, root: Path = FAB_ROOT) -> list[Path]:

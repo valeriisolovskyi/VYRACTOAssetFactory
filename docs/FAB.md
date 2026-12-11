@@ -31,8 +31,14 @@ products (no UGC or level-editor reuse of these assets), combining with GPL / CC
 
 - Paths: every `source_dir`, `model_glob`, `materials` map path and `texture_params.*.scan` goes
   through `factory/fab_paths.py`: relative only, no absolute / Windows drive / UNC paths, no `..`,
-  canonical path must stay inside the canonical `third_party/fab` root, symlinks anywhere inside a
-  source must resolve inside that root, missing sources are errors. Tests: `tests/test_fab_paths.py`.
+  canonical path must stay inside the canonical `third_party/fab` root and equal the lexical path (no
+  aliased folders), symlinks anywhere inside a source must resolve inside that same source (no
+  borrowing files from a sibling listing; dangling links and loops fail), missing sources are errors.
+  The root itself may be a symlink (data disk). build.json records the real source read
+  (`info.lodN_info.fab_source`, texture `scan_source`). Tests: `tests/test_fab_paths.py`.
+- Packaging: `tools/package.mjs` verifies the sha256 of every LOD against `validation.json` (plain
+  `*_LOD<n>.glb` names inside `work/<id>/opt` only), and publishes a release atomically from a staging
+  folder; a failure leaves the previous release unchanged. Tests: `tools/test/package-integrity.test.mjs`.
 - Licences: `docs/LICENSE-POLICY.md` (Fab Standard only in the `internal` package target; unknown or
   incomplete licence metadata fails closed; CC-BY credits carried into the package).
 

@@ -711,4 +711,4 @@ def scan(source_dir: str, name: str, n: int = 1024, size_m: float | None = None,
         ormv = ormv.copy()
         ormv[..., 1] = np.clip(rough * 255, 0, 255).astype(np.uint8)
     return TextureSet(name, size_m, to_u8(base), ormv, nrm,
-                      {"scan": source_dir, "color": list(color), "weathering": weathering, "license": "Fab Standard (Megascans), see docs/FAB.md"})
+                      {"scan": source_dir, "scan_source": fab_paths.source_identity(src, FAB_DIR), "color": list(color), "weathering": weathering, "license": "Fab Standard (Megascans), see docs/FAB.md"})
