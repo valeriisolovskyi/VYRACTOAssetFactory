@@ -55,7 +55,7 @@
     ]
   },
   "engine": {
-    "suggested_id": "building.d02.coastal_b",
+    "suggested_id": "building.d02.coastal_b_ms",
     "replaces": null,
     "notes": "City Engine builds buildings in code today; loading a building GLB needs an engine integration task."
   },

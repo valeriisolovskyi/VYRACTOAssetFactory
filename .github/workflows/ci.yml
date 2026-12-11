@@ -57,7 +57,12 @@ jobs:
           node --test --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=junit --test-reporter-destination=test-results/validator-junit.xml \
             tools/test/ktx2-policy.test.mjs tools/test/validate-regressions.test.mjs \
-            tools/test/package-gate.test.mjs tools/test/art-review-policy.test.mjs tools/test/glb-ktx2-lib.test.mjs
+            tools/test/package-gate.test.mjs tools/test/art-review-policy.test.mjs tools/test/glb-ktx2-lib.test.mjs \
+            tools/test/validate-regressions-pr8.test.mjs tools/test/package-gate-decode.test.mjs \
+            tools/test/package-integrity.test.mjs tools/test/license-policy.test.mjs
+
+      - name: Repository audit (recipes, budgets, duplicate ids, licence gate, kits, tracked files, imports)
+        run: node tools/audit-repo.mjs --json test-results/audit.json
 
       - name: Upload test output
         if: failure()

@@ -330,7 +330,7 @@
     ]
   },
   "engine": {
-    "suggested_id": "npc.man.casual_a",
+    "suggested_id": "avatar.man.concept_a",
     "notes": "Skinned GLB, 53-bone game_engine skeleton (UE-style names), clips 'walk' (in place; move the root at extras.vyr_clips.walk.speed_mps) and 'idle'. Needs SkeletonUtils.clone + AnimationMixer per instance (or GPU skinning/instancing later). Not used by the City Engine yet."
   },
   "texture_max_px": 2048,
