@@ -1,0 +1,55 @@
+{
+  "id": "kit.bld.ne.ms_mb_corner_a",
+  "name": "Modular Building Corner (A, Megascans kit)",
+  "category": "kit/building",
+  "district": "NE",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "kit_bld_ne_ms_mb_corner_a",
+  "lods": [
+    0
+  ],
+  "params": {
+    "kind": "kit",
+    "source_dir": "modular_building_corner_uhbpbj0dw",
+    "model_glob": "*_tier_2.gltf",
+    "piece_pivot": "authored",
+    "gap_m": 0.5
+  },
+  "budget_class": "building_kit",
+  "pivot": "kit",
+  "front": "+Z",
+  "texture_max_px": 2048,
+  "normal_max_px": 2048,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/086e4508-ffb8-42df-8906-bb7e55c92564",
+    "title": "Modular Building Corner",
+    "local_dir": "third_party/fab/modular_building_corner_uhbpbj0dw",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "086e4508-ffb8-42df-8906-bb7e55c92564",
+        "name": "Modular Building Corner",
+        "url": "https://www.fab.com/listings/086e4508-ffb8-42df-8906-bb7e55c92564",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": "Modular kit: one node per piece; node translation is preview layout only."
+  },
+  "description": "Megascans Modular Building Corner: scanned modular pieces, snapping origin kept.",
+  "tags": {
+    "biome": "temperate_northeast"
+  }
+}

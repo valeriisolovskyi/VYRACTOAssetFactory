@@ -1,0 +1,55 @@
+{
+  "id": "kit.street.ms_modular_curb_g",
+  "name": "Modular Curb (G, Megascans kit)",
+  "category": "kit/street",
+  "district": "ALL",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "kit_street_ms_modular_curb_g",
+  "lods": [
+    0
+  ],
+  "params": {
+    "kind": "kit",
+    "source_dir": "modular_curb_vcjmecpdw",
+    "model_glob": "*_tier_2.gltf",
+    "piece_pivot": "authored",
+    "gap_m": 0.5
+  },
+  "budget_class": "street_kit",
+  "pivot": "kit",
+  "front": "+Z",
+  "texture_max_px": 2048,
+  "normal_max_px": 2048,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/99ab0f72-0a38-4dfb-8a40-f99b77ad694f",
+    "title": "Modular Curb",
+    "local_dir": "third_party/fab/modular_curb_vcjmecpdw",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "99ab0f72-0a38-4dfb-8a40-f99b77ad694f",
+        "name": "Modular Curb",
+        "url": "https://www.fab.com/listings/99ab0f72-0a38-4dfb-8a40-f99b77ad694f",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": "Modular kit: one node per piece; node translation is preview layout only."
+  },
+  "description": "Megascans Modular Curb: scanned modular pieces, snapping origin kept.",
+  "tags": {
+    "biome": "any_urban"
+  }
+}

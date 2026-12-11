@@ -1,0 +1,136 @@
+// Modular kit viewer / composer in three.js (same loader set-up as browser-check.mjs).
+//   node tools/kit-demo.mjs sheet <out.png> <asset-id ...>          one row per kit, pieces labelled
+//   node tools/kit-demo.mjs compose <layout.json> <out-prefix>        place kit pieces, render views
+// layout.json: { "views":[{"name","pos":[x,y,z],"target":[x,y,z],"fov"}], "sun":[x,y,z],
+//                "place":[{"kit":"<asset-id>","piece":0,"pos":[x,y,z],"rotY":deg,"scale":[sx,sy,sz]}],
+//                "ground":"#8c877f" }
+// A kit GLB holds one node per piece (<stem>_LOD0_pNN); node translation is preview layout only,
+// so composing uses each piece's mesh at the identity transform (the kit's snapping origin).
+import { createServer } from 'node:http';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { join, dirname, extname, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const { chromium } = createRequire(import.meta.url)('playwright');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.glb': 'model/gltf-binary', '.png': 'image/png' };
+const PAGE = `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script></head>
+<body><script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { Sky } from 'three/addons/objects/Sky.js';
+const W = innerWidth, H = innerHeight;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1);
+renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const ktx2 = new KTX2Loader().setTranscoderPath('/node_modules/three/examples/jsm/libs/basis/').detectSupport(renderer);
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2);
+const cache = {};
+async function kit(id) {
+  if (!cache[id]) cache[id] = Promise.all([loader.loadAsync('/glb/' + id), fetch('/build/' + id).then((r) => r.json())]).then(([g, b]) => {
+    const ps = []; g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (o.isMesh) ps.push(o); }); ps.sort((a, b) => a.name.localeCompare(b.name));
+    const info = b.info.lod0_info.pieces; let x = 0;
+    ps.forEach((p, i) => {   // preview offset (layout_offset_x_m, or recomputed from sizes for older builds)
+      const pi = info[i]; const off = pi.layout_offset_x_m ?? (x - pi.min_m[0]); x += pi.size_m[0] + 0.5;
+      p.userData.base = p.matrixWorld.clone().premultiply(new THREE.Matrix4().makeTranslation(-off, 0, 0));
+    });
+    return { scene: g.scene, pieces: ps };
+  });
+  return cache[id];
+}
+function stage(sunDir, ground, extent) {
+  const scene = new THREE.Scene();
+  const sky = new Sky(); sky.scale.setScalar(4000);
+  const u = sky.material.uniforms; u.turbidity.value = 3; u.rayleigh.value = 1.4; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.8;
+  const sun = new THREE.Vector3(...sunDir).normalize(); u.sunPosition.value.copy(sun); scene.add(sky);
+  const pm = new THREE.PMREMGenerator(renderer); const env = new THREE.Scene(); env.add(sky.clone());
+  scene.environment = pm.fromScene(env, 0.02).texture; scene.environmentIntensity = 0.3;
+  scene.add(new THREE.HemisphereLight(0xdfe9ff, 0x8a7a66, 0.2));
+  const key = new THREE.DirectionalLight(0xfff1dc, 1.5); key.position.copy(sun).multiplyScalar(120); key.castShadow = true;
+  key.shadow.mapSize.set(4096, 4096); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.05;
+  const s = key.shadow.camera; s.left = s.bottom = -extent; s.right = s.top = extent; s.far = 400; s.updateProjectionMatrix();
+  scene.add(key, key.target);
+  if (ground) { const g = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ color: ground, roughness: 0.95 })); g.rotation.x = -Math.PI / 2; g.position.y = -0.002; g.receiveShadow = true; scene.add(g); }
+  return scene;
+}
+window.sheet = async (ids) => {
+  const scene = stage([0.4, 0.8, 1.0], '#6f6a62', 120);
+  let z = 0; const labels = []; let maxX = 0;
+  for (const id of ids) {
+    const k = await kit(id); const g = k.scene.clone(true);
+    g.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
+    const box = new THREE.Box3().setFromObject(g); const sz = box.getSize(new THREE.Vector3());
+    g.position.set(-box.min.x, 0, z - box.max.z); scene.add(g);
+    maxX = Math.max(maxX, sz.x);
+    k.pieces.forEach((p, i) => { const b = new THREE.Box3().setFromObject(p); labels.push({ id, i, x: (b.min.x + b.max.x) / 2 - box.min.x, y: b.max.y + 0.3, z: z - box.max.z + (b.min.z + b.max.z) / 2 }); });
+    z -= sz.z + 2.5;
+  }
+  const cam = new THREE.PerspectiveCamera(30, W / H, 0.1, 2000);
+  const cx = maxX / 2, d = Math.max(maxX * 1.1, -z * 2.2);
+  cam.position.set(cx, d * 0.35, d * 0.85 + 3); cam.lookAt(cx, 1.2, z / 2 - 1);
+  renderer.render(scene, cam);
+  return labels.map((l) => { const v = new THREE.Vector3(l.x, l.y, l.z).project(cam); return { ...l, sx: (v.x + 1) / 2 * W, sy: (1 - v.y) / 2 * H }; });
+};
+window.compose = async (L) => {
+  const scene = stage(L.sun || [0.5, 0.7, 0.6], L.ground ?? '#8c877f', L.extent || 60);
+  for (const p of L.place) {
+    const k = await kit(p.kit); const src = k.pieces[p.piece ?? 0];
+    if (!src) throw new Error('no piece ' + p.piece + ' in ' + p.kit);
+    const m = new THREE.Mesh(src.geometry, src.material); m.castShadow = m.receiveShadow = true;
+    m.matrixAutoUpdate = false; m.matrix.copy(src.userData.base);
+    const g = new THREE.Group(); g.add(m);
+    g.position.set(...p.pos); g.rotation.y = THREE.MathUtils.degToRad(p.rotY || 0); if (p.scale) g.scale.set(...p.scale);
+    scene.add(g);
+  }
+  const tl = new THREE.TextureLoader();
+  const surf = (b) => {
+    // Megascans surface (B/N/ORM PNGs) tiled by world size on the box top face
+    const code = b.surf.split('_').pop(), rep = [b.size[0] / (b.tile || 2), b.size[2] / (b.tile || 2)];
+    const t = (n, srgb) => { const x = tl.load('/surf/' + b.surf + '/T_' + code + '_2K_' + n + '.png'); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.repeat.set(...rep); x.anisotropy = 8; if (srgb) x.colorSpace = THREE.SRGBColorSpace; return x; };
+    const orm = t('ORM');
+    return new THREE.MeshStandardMaterial({ map: t('B', true), normalMap: t('N'), roughnessMap: orm, aoMap: orm, metalness: 0, color: b.tint || '#ffffff' });
+  };
+  for (const b of L.boxes || []) { const m = new THREE.Mesh(new THREE.BoxGeometry(...b.size), b.surf ? surf(b) : new THREE.MeshStandardMaterial({ color: b.color, roughness: b.rough ?? 0.9 })); m.position.set(...b.pos); m.receiveShadow = m.castShadow = true; scene.add(m); }
+  await new Promise((r) => { THREE.DefaultLoadingManager.onLoad = r; setTimeout(r, 15000); });
+  window.__scene = scene;
+};
+window.view = (v) => { const cam = new THREE.PerspectiveCamera(v.fov || 45, W / H, 0.1, 3000); cam.position.set(...v.pos); cam.lookAt(...v.target); renderer.render(window.__scene, cam); };
+window.ready = true;
+</script></body></html>`;
+const server = createServer(async (req, res) => {
+  try {
+    const url = decodeURIComponent(req.url.split('?')[0]);
+    if (url === '/') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(PAGE); }
+    let file;
+    if (url.startsWith('/glb/')) { const id = url.slice(5); if (!/^[\w.\-]+$/.test(id)) throw new Error('bad id'); file = join(ROOT, 'work', id, 'opt', `${id.replace(/\./g, '_')}_LOD0.glb`); }
+    else if (url.startsWith('/surf/')) { const [, , name, f] = url.split('/'); if (!/^[\w\-]+$/.test(name) || !/^[\w\-.]+\.png$/.test(f)) throw new Error('bad surf'); file = join(process.env.KIT_DEMO_SURFACES || join(ROOT, 'third_party', 'fab_surfaces'), name, f); }
+    else if (url.startsWith('/build/')) { const id = url.slice(7); if (!/^[\w.\-]+$/.test(id)) throw new Error('bad id'); file = join(ROOT, 'work', id, 'build.json'); }
+    else { file = normalize(join(ROOT, url)); if (!file.startsWith(join(ROOT, 'node_modules'))) throw new Error('forbidden'); }
+    const data = await readFile(file); res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' }); res.end(data);
+  } catch (e) { res.writeHead(404); res.end(String(e)); }
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const port = server.address().port;
+const [mode, a, ...rest] = process.argv.slice(2);
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+page.on('console', (m) => { if (m.type() === 'error') console.error('page:', m.text()); });
+await page.goto(`http://127.0.0.1:${port}/`); await page.waitForFunction(() => window.ready);
+if (mode === 'sheet') {
+  const labels = await page.evaluate((ids) => window.sheet(ids), rest);
+  await page.evaluate((ls) => { for (const l of ls) { const d = document.createElement('div'); d.textContent = l.i === 0 ? `${l.id.replace(/^kit\.\w+\.\w+\.ms_/, '')} #0` : '#' + l.i; Object.assign(d.style, { position: 'fixed', left: l.sx + 'px', top: l.sy + 'px', color: '#fff', font: '13px sans-serif', background: 'rgba(0,0,0,.55)', padding: '1px 4px', transform: 'translate(-50%,-100%)' }); document.body.appendChild(d); } }, labels);
+  await mkdir(dirname(a), { recursive: true }); await page.screenshot({ path: a });
+  console.log('wrote', a);
+} else if (mode === 'compose') {
+  const L = JSON.parse(await readFile(a, 'utf8'));
+  await page.setViewportSize({ width: L.width || 1600, height: L.height || 900 });
+  await page.goto(`http://127.0.0.1:${port}/`); await page.waitForFunction(() => window.ready);
+  await page.evaluate((L) => window.compose(L), L);
+  for (const v of L.views) { await page.evaluate((v) => window.view(v), v); const out = `${rest[0]}_${v.name}.png`; await mkdir(dirname(out), { recursive: true }); await page.screenshot({ path: out }); console.log('wrote', out); }
+}
+await browser.close(); server.close();

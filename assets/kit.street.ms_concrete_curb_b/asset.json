@@ -1,0 +1,55 @@
+{
+  "id": "kit.street.ms_concrete_curb_b",
+  "name": "Concrete Curb (B, Megascans kit)",
+  "category": "kit/street",
+  "district": "ALL",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "kit_street_ms_concrete_curb_b",
+  "lods": [
+    0
+  ],
+  "params": {
+    "kind": "kit",
+    "source_dir": "concrete_curb_vlmibcr",
+    "model_glob": "*_tier_2.gltf",
+    "piece_pivot": "authored",
+    "gap_m": 0.5
+  },
+  "budget_class": "street_kit",
+  "pivot": "kit",
+  "front": "+Z",
+  "texture_max_px": 2048,
+  "normal_max_px": 2048,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/485e121d-df49-4478-bec7-c1690fbb841b",
+    "title": "Concrete Curb",
+    "local_dir": "third_party/fab/concrete_curb_vlmibcr",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "485e121d-df49-4478-bec7-c1690fbb841b",
+        "name": "Concrete Curb",
+        "url": "https://www.fab.com/listings/485e121d-df49-4478-bec7-c1690fbb841b",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": "Modular kit: one node per piece; node translation is preview layout only."
+  },
+  "description": "Megascans Concrete Curb: scanned modular pieces, snapping origin kept.",
+  "tags": {
+    "biome": "any_urban"
+  }
+}

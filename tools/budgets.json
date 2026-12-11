@@ -156,6 +156,36 @@
         100,
         3000
       ]
+    },
+    "building_kit": {
+      "triangles": [
+        200000
+      ],
+      "max_bytes": 16777216,
+      "height_m": [
+        0.02,
+        40
+      ],
+      "footprint_m": [
+        0.1,
+        300
+      ],
+      "_note": "Modular kit GLB (several pieces in a preview row). Limits apply to the whole kit; per piece see build info."
+    },
+    "street_kit": {
+      "triangles": [
+        120000
+      ],
+      "max_bytes": 12582912,
+      "height_m": [
+        0.01,
+        10
+      ],
+      "footprint_m": [
+        0.1,
+        200
+      ],
+      "_note": "Modular street kit (curbs, medians, sidewalk corners, props) laid out in a preview row."
     }
   },
   "max_texture_px": 2048,

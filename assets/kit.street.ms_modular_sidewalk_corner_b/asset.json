@@ -1,0 +1,55 @@
+{
+  "id": "kit.street.ms_modular_sidewalk_corner_b",
+  "name": "Modular Sidewalk Corner (B, Megascans kit)",
+  "category": "kit/street",
+  "district": "ALL",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "kit_street_ms_modular_sidewalk_corner_b",
+  "lods": [
+    0
+  ],
+  "params": {
+    "kind": "kit",
+    "source_dir": "modular_sidewalk_corner_uiswackdw",
+    "model_glob": "*_tier_2.gltf",
+    "piece_pivot": "authored",
+    "gap_m": 0.5
+  },
+  "budget_class": "street_kit",
+  "pivot": "kit",
+  "front": "+Z",
+  "texture_max_px": 2048,
+  "normal_max_px": 2048,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/36eba574-e5a3-48ed-89a6-6dbcd78bf35c",
+    "title": "Modular Sidewalk Corner",
+    "local_dir": "third_party/fab/modular_sidewalk_corner_uiswackdw",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "36eba574-e5a3-48ed-89a6-6dbcd78bf35c",
+        "name": "Modular Sidewalk Corner",
+        "url": "https://www.fab.com/listings/36eba574-e5a3-48ed-89a6-6dbcd78bf35c",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": "Modular kit: one node per piece; node translation is preview layout only."
+  },
+  "description": "Megascans Modular Sidewalk Corner: scanned modular pieces, snapping origin kept.",
+  "tags": {
+    "biome": "any_urban"
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "id": "kit.street.ms_concrete_barrier_a",
+  "name": "Concrete Barrier (A, Megascans kit)",
+  "category": "kit/street",
+  "district": "ALL",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "kit_street_ms_concrete_barrier_a",
+  "lods": [
+    0
+  ],
+  "params": {
+    "kind": "kit",
+    "source_dir": "concrete_barrier_tlirffpfa",
+    "model_glob": "*_tier_2.gltf",
+    "piece_pivot": "authored",
+    "gap_m": 0.5
+  },
+  "budget_class": "street_kit",
+  "pivot": "kit",
+  "front": "+Z",
+  "texture_max_px": 2048,
+  "normal_max_px": 2048,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/8ce89649-c62a-4779-96fa-ca8ed4006287",
+    "title": "Concrete Barrier",
+    "local_dir": "third_party/fab/concrete_barrier_tlirffpfa",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "8ce89649-c62a-4779-96fa-ca8ed4006287",
+        "name": "Concrete Barrier",
+        "url": "https://www.fab.com/listings/8ce89649-c62a-4779-96fa-ca8ed4006287",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": "Modular kit: one node per piece; node translation is preview layout only."
+  },
+  "description": "Megascans Concrete Barrier: scanned modular pieces, snapping origin kept.",
+  "tags": {
+    "biome": "any_urban"
+  }
+}

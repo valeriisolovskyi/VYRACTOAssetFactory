@@ -1,0 +1,55 @@
+{
+  "id": "kit.bld.ne.ms_mb_roof_2nd_section_kit_a",
+  "name": "Modular Building Roof 2nd Section Kit (A, Megascans kit)",
+  "category": "kit/building",
+  "district": "NE",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "kit_bld_ne_ms_mb_roof_2nd_section_kit_a",
+  "lods": [
+    0
+  ],
+  "params": {
+    "kind": "kit",
+    "source_dir": "modular_building_roof_2nd_section_kit_ve4lbe3dw",
+    "model_glob": "*_tier_2.gltf",
+    "piece_pivot": "authored",
+    "gap_m": 0.5
+  },
+  "budget_class": "building_kit",
+  "pivot": "kit",
+  "front": "+Z",
+  "texture_max_px": 2048,
+  "normal_max_px": 2048,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/84800f1d-b615-4fcc-8877-0fe4f4660fa1",
+    "title": "Modular Building Roof 2nd Section Kit",
+    "local_dir": "third_party/fab/modular_building_roof_2nd_section_kit_ve4lbe3dw",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "84800f1d-b615-4fcc-8877-0fe4f4660fa1",
+        "name": "Modular Building Roof 2nd Section Kit",
+        "url": "https://www.fab.com/listings/84800f1d-b615-4fcc-8877-0fe4f4660fa1",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": "Modular kit: one node per piece; node translation is preview layout only."
+  },
+  "description": "Megascans Modular Building Roof 2nd Section Kit: scanned modular pieces, snapping origin kept.",
+  "tags": {
+    "biome": "temperate_northeast"
+  }
+}

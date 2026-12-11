@@ -1,0 +1,55 @@
+{
+  "id": "kit.street.ms_modular_concrete_median_kit_c",
+  "name": "Modular Concrete Median Kit (C, Megascans kit)",
+  "category": "kit/street",
+  "district": "ALL",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "kit_street_ms_modular_concrete_median_kit_c",
+  "lods": [
+    0
+  ],
+  "params": {
+    "kind": "kit",
+    "source_dir": "modular_concrete_median_kit_vcrnffbdw",
+    "model_glob": "*_tier_2.gltf",
+    "piece_pivot": "authored",
+    "gap_m": 0.5
+  },
+  "budget_class": "street_kit",
+  "pivot": "kit",
+  "front": "+Z",
+  "texture_max_px": 2048,
+  "normal_max_px": 2048,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/968680b7-ca80-4008-9ff6-ce2445e4059a",
+    "title": "Modular Concrete Median Kit",
+    "local_dir": "third_party/fab/modular_concrete_median_kit_vcrnffbdw",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "968680b7-ca80-4008-9ff6-ce2445e4059a",
+        "name": "Modular Concrete Median Kit",
+        "url": "https://www.fab.com/listings/968680b7-ca80-4008-9ff6-ce2445e4059a",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": "Modular kit: one node per piece; node translation is preview layout only."
+  },
+  "description": "Megascans Modular Concrete Median Kit: scanned modular pieces, snapping origin kept.",
+  "tags": {
+    "biome": "any_urban"
+  }
+}

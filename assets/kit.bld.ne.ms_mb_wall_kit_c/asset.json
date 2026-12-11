@@ -1,0 +1,55 @@
+{
+  "id": "kit.bld.ne.ms_mb_wall_kit_c",
+  "name": "Modular Building Wall Kit (C, Megascans kit)",
+  "category": "kit/building",
+  "district": "NE",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "kit_bld_ne_ms_mb_wall_kit_c",
+  "lods": [
+    0
+  ],
+  "params": {
+    "kind": "kit",
+    "source_dir": "modular_building_wall_kit_vjrmcbfdw",
+    "model_glob": "*_tier_2.gltf",
+    "piece_pivot": "authored",
+    "gap_m": 0.5
+  },
+  "budget_class": "building_kit",
+  "pivot": "kit",
+  "front": "+Z",
+  "texture_max_px": 2048,
+  "normal_max_px": 2048,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/ee937e95-d4d8-4905-b086-4dfb51f722c3",
+    "title": "Modular Building Wall Kit",
+    "local_dir": "third_party/fab/modular_building_wall_kit_vjrmcbfdw",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "ee937e95-d4d8-4905-b086-4dfb51f722c3",
+        "name": "Modular Building Wall Kit",
+        "url": "https://www.fab.com/listings/ee937e95-d4d8-4905-b086-4dfb51f722c3",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": "Modular kit: one node per piece; node translation is preview layout only."
+  },
+  "description": "Megascans Modular Building Wall Kit: scanned modular pieces, snapping origin kept.",
+  "tags": {
+    "biome": "temperate_northeast"
+  }
+}

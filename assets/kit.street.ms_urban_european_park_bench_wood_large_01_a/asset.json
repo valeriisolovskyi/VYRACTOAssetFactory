@@ -1,0 +1,56 @@
+{
+  "id": "kit.street.ms_urban_european_park_bench_wood_large_01_a",
+  "name": "Urban European Park Bench Wood Large 01 (A, Megascans kit)",
+  "category": "kit/street",
+  "district": "ALL",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "kit_street_ms_urban_european_park_bench_wood_large_01_a",
+  "lods": [
+    0
+  ],
+  "params": {
+    "kind": "kit",
+    "source_dir": "urban_european_park_bench_wood_large_01_yfjmbjc",
+    "model_glob": "*_tier_2.gltf",
+    "piece_pivot": "base_centre",
+    "gap_m": 0.5,
+    "texture_px": 1024
+  },
+  "budget_class": "street_kit",
+  "pivot": "kit",
+  "front": "+Z",
+  "texture_max_px": 2048,
+  "normal_max_px": 2048,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/d5cd9b89-adac-4cd8-8fc9-c9d21dca4670",
+    "title": "Urban European Park Bench Wood Large 01",
+    "local_dir": "third_party/fab/urban_european_park_bench_wood_large_01_yfjmbjc",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "d5cd9b89-adac-4cd8-8fc9-c9d21dca4670",
+        "name": "Urban European Park Bench Wood Large 01",
+        "url": "https://www.fab.com/listings/d5cd9b89-adac-4cd8-8fc9-c9d21dca4670",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": "Modular kit: one node per piece; node translation is preview layout only."
+  },
+  "description": "Megascans Urban European Park Bench Wood Large 01: scanned modular pieces, each piece base-centred.",
+  "tags": {
+    "biome": "any_urban"
+  }
+}

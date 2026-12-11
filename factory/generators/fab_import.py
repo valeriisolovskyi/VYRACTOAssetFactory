@@ -418,8 +418,61 @@ def build_surface(params: dict, name: str, work: Path):
     return [obj], {"maps": tx["files"], "tile_m": s}
 
 
+def build_kit(params: dict, lod: int, name: str, work: Path):
+    """Modular kit (Megascans building / street kits): every source mesh stays a separate piece
+    (one glTF node + mesh per piece, named <stem>_pNN). piece_pivot "authored" keeps the kit's
+    own snapping origin (grid corner, metres); "base_centre" re-seats each piece like a prop.
+    Pieces are laid out in a row along +X with `gap_m` between them so the GLB can be inspected;
+    the engine takes each node's mesh and places it itself (node translation = preview layout only)."""
+    src = source_dir(params)
+    objs = _import_model(src, params.get("model_glob", "*.gltf"))
+    meshes = sorted([o for o in objs if o.type == "MESH"], key=lambda o: o.name)
+    sel = params.get("select_all")
+    if sel:
+        meshes = [o for o in meshes if re.search(sel, o.name, re.I)]
+    for o in [o for o in bpy.data.objects if o.type == "MESH" and o not in meshes]:
+        bpy.data.objects.remove(o)
+    pivot = params.get("piece_pivot", "authored")
+    gap = params.get("gap_m", 0.5)
+    pieces, info_pieces, x = [], [], 0.0
+    # bake every transform into the mesh data, then detach from the import hierarchy
+    for o in meshes:
+        mw = o.matrix_world.copy()
+        o.parent = None
+        o.data = o.data.copy()
+        o.data.transform(mw)
+        o.matrix_world = Matrix.Identity(4)
+    for o in [o for o in bpy.data.objects if o.type != "MESH"]:
+        bpy.data.objects.remove(o)
+    for i, o in enumerate(meshes):
+        if not params.get("keep_vertex_colors"):
+            for ca in list(o.data.color_attributes):
+                o.data.color_attributes.remove(ca)
+        if pivot == "base_centre":
+            _base_centre(o)
+        co = np.empty(len(o.data.vertices) * 3)
+        o.data.vertices.foreach_get("co", co)
+        co = co.reshape(-1, 3)
+        lo, hi = co.min(0), co.max(0)
+        o.location = Vector((x - lo[0], 0, 0))
+        # glTF node extras: the preview offset to subtract to get the piece at its snapping origin
+        o["kit_piece"] = i
+        o["kit_layout_offset_m"] = [round(float(x - lo[0]), 4), 0.0, 0.0]
+        info_layout = round(float(x - lo[0]), 4)
+        x += (hi[0] - lo[0]) + gap
+        o.name = o.data.name = f"{name}_p{i:02d}"
+        info_pieces.append({"node": o.name, "source": None, "size_m": [round(float(v), 3) for v in (hi - lo)],
+                            "min_m": [round(float(v), 3) for v in lo], "layout_offset_x_m": info_layout})
+        pieces.append(o)
+    _images_to_png(work / "textures" / "src", params.get("texture_px", 2048))
+    _plain_pbr()
+    return pieces, {"kit": True, "piece_pivot": pivot, "pieces": info_pieces}
+
+
 def build(params: dict, tex: dict, lod: int, seed: int):
     work = Path(params["_work"])
+    if params.get("kind") == "kit":
+        return build_kit(params, lod, params["name"], work)
     if params.get("kind") == "surface":
         return build_surface(params, params["name"], work)
     return build_model(params, lod, params["name"], work)
