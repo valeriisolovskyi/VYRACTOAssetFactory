@@ -25,7 +25,7 @@ jobs:
         working-directory: apps/district-demo
     steps:
       - uses: actions/checkout@v5
-      - name: Fetch PR #11 branch (licence policy must be byte-identical to it)
+      - name: Fetch PR 11 branch (licence policy must be byte-identical to it)
         working-directory: .
         run: git fetch --depth=1 origin claude/project-thread-ydn7dl:refs/remotes/origin/claude/project-thread-ydn7dl
       - uses: actions/setup-node@v5
@@ -41,7 +41,7 @@ jobs:
           npm --prefix ../avatar-editor ci
       - name: Typecheck
         run: npx tsc --noEmit
-      - name: Avatar runtime tests (PR #13 rig/fit checks, transactional apply, disposal, runtime smoke)
+      - name: Avatar runtime tests (PR 13 rig/fit checks, transactional apply, disposal, runtime smoke)
         working-directory: apps/avatar-editor
         run: |
           npm run typecheck
