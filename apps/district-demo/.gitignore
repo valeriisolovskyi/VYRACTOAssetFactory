@@ -1,0 +1,7 @@
+node_modules/
+dist/
+public/models/
+public/ground/
+public/basis/
+public/wardrobe/
+smoke-out/

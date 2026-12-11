@@ -1,0 +1,23 @@
+{
+  "name": "vyracto-district-demo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Walkable three.js district block: streets, buildings, district-matched vegetation, props and the avatar from the avatar editor.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "prebuild": "node -e \"require('node:fs').cpSync('node_modules/three/examples/jsm/libs/basis','public/basis',{recursive:true})\"",
+    "predev": "node -e \"require('node:fs').cpSync('node_modules/three/examples/jsm/libs/basis','public/basis',{recursive:true})\"",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "smoke": "node tools/smoke.mjs"
+  },
+  "dependencies": { "three": "0.187.0" },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "@types/three": "0.187.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.2"
+  }
+}
