@@ -133,6 +133,17 @@ class Painter:
         lm = B.lm
         self.eye_c = (lm["eye_l"] + lm["eye_r"]) / 2
 
+    mh_uv = None   # (n,n,2) original MakeHuman UV per texel when painting a re-unwrapped sub-mesh
+
+    def mh_mask(self, name):
+        """MPFB region mask (MakeHuman UV space), resampled if this texture uses other UVs."""
+        if self.mh_uv is None:
+            return mpfb_mask(name, self.n)
+        src = mpfb_mask(name, 1024)
+        u = np.clip((self.mh_uv[..., 0] * 1024).astype(int), 0, 1023)
+        v = np.clip(((1 - self.mh_uv[..., 1]) * 1024).astype(int), 0, 1023)
+        return np.where(self.reg >= 0, src[v, u], 0).astype(np.float32)
+
     def mask(self, *names) -> np.ndarray:
         ids = [self.names.index(x) for x in names if x in self.names]
         return np.isin(self.reg, ids)
@@ -152,16 +163,18 @@ class Painter:
         lo = self.noise(2.6, 3) - 0.5
         mid = self.noise(2.0, 24) - 0.5
         hi = self.noise(1.2, 200) - 0.5
-        col = base[None, None, :] * (1 + 0.07 * lo[..., None] + 0.035 * mid[..., None])
+        sn = spec.get("skin_noise", 1.0)       # < 1: cleaner, stylised skin
+        col = base[None, None, :] * (1 + sn * (0.07 * lo[..., None] + 0.035 * mid[..., None]))
         red = srgb(spec.get("blush", (0.72, 0.33, 0.30)))
         # flushed areas: cheeks, nose, ears, knuckles-ish (3D gaussians)
         def blob(cx, cz, cf, r):
             return np.exp(-(((np.abs(x) - cx) ** 2 + (h - cz) ** 2 + (f - cf) ** 2) / (r * r)))
-        flush = 0.35 * blob(0.04, -0.03, 0.05, 0.03) + 0.3 * blob(0.0, -0.025, 0.09, 0.018) + 0.25 * blob(0.075, -0.015, -0.03, 0.025)
+        flush = spec.get("blush_amount", 1.0) * 0.35 * blob(0.04, -0.03, 0.05, 0.03) + 0.3 * blob(0.0, -0.025, 0.09, 0.018) + 0.25 * blob(0.075, -0.015, -0.03, 0.025)
         col = col * (1 - flush[..., None] * 0.35) + red * flush[..., None] * 0.35
         # lips
-        lips = mpfb_mask("lips", n)
-        lipc = srgb(spec.get("lips", base * np.array([0.82, 0.62, 0.62])))
+        lips = self.mh_mask("lips")
+        lipc = srgb(spec.get("lips", base * np.array([0.84, 0.64, 0.66])))
+        lips = lips * spec.get("lip_strength", 1.0)
         col = col * (1 - lips[..., None] * 0.75) + lipc * lips[..., None] * 0.75
         # under-eye / eyelid darkening and lash line
         for e in (self.B.lm["eye_l"], self.B.lm["eye_r"]):
@@ -185,7 +198,8 @@ class Painter:
             brow = np.maximum(brow, np.where(inside | (soft > 0), soft, 0))
         strokes = self.noise(1.0, 300, aniso=(0.3, 1.0))
         brow = brow * (0.45 + 0.55 * strokes)
-        col = col * (1 - brow[..., None] * 0.7) + bc * brow[..., None] * 0.7
+        bp = spec.get("brow_paint", 0.7)  # avatar: brow cards on top, keep only a soft base
+        col = col * (1 - brow[..., None] * bp) + bc * brow[..., None] * bp
         # stubble / beard shadow
         if spec.get("stubble", 0) > 0:
             mouth_z = c[2] - 0.075
@@ -199,14 +213,14 @@ class Painter:
             sc = np.array([0.20, 0.19, 0.19])
             col = col * (1 - st[..., None] * 0.55) + sc * st[..., None] * 0.55
         # nails
-        nails = np.maximum(mpfb_mask("fingernails", n), mpfb_mask("toenails", n))
+        nails = np.maximum(self.mh_mask("fingernails"), self.mh_mask("toenails"))
         col = col * (1 - nails[..., None] * 0.6) + np.array([0.86, 0.68, 0.64]) * nails[..., None] * 0.6
         self.col[m] = np.clip(col, 0, 1)[m]
         r = 0.52 + 0.08 * mid - 0.06 * smoothstep(-0.05, 0.05, h) * smoothstep(0.03, 0.08, f) - 0.12 * lips + 0.06 * brow
         r = r - 0.25 * nails
         self.rough[m] = r[m]
         hpore = 0.6 * hi + 0.4 * (self.noise(1.0, 90) - 0.5)
-        self.height[m] = (hpore * 0.5 + lo * 0.4)[m]
+        self.height[m] = (sn * hpore * 0.5 + lo * 0.4 * sn)[m]
 
     # ---------------- eyes
     def eyes(self, spec: dict):
@@ -215,7 +229,7 @@ class Painter:
             return
         P = self.pos
         out = np.zeros_like(self.col)
-        rough = np.full(self.rough.shape, 0.15, np.float32)
+        rough = np.full(self.rough.shape, spec.get("eye_rough", 0.15), np.float32)
         for e in (self.B.lm["eye_l"], self.B.lm["eye_r"]):
             sel = m & (np.sign(P[..., 0]) == np.sign(e[0]))
             d = P - e
@@ -225,7 +239,7 @@ class Painter:
             pupil = smoothstep(0.2, 0.16, ang)
             ic = srgb(spec.get("iris", (0.33, 0.21, 0.12)))
             stri = self.noise(1.0, 120)
-            sclera = np.array([0.82, 0.78, 0.74])
+            sclera = np.array(spec.get("sclera", (0.82, 0.78, 0.74)))
             c = sclera * (1 - 0.15 * smoothstep(0.9, 1.6, ang))[..., None]
             c = c * (1 - iris[..., None]) + ic * (0.75 + 0.5 * stri)[..., None] * iris[..., None]
             c = c * (1 - 0.6 * smoothstep(0.38, 0.5, ang) * iris)[..., None]   # limbal ring
@@ -243,19 +257,72 @@ class Painter:
         strands = self.noise(1.0, 120, aniso=(0.12, 1.0))
         strands2 = self.noise(1.0, 400, aniso=(0.1, 1.0))
         low = self.noise(2.0, 4)
+        if spec.get("flow", True):
+            strands, strands2 = self._flow_strands(m | mp, spec)
         v = 0.55 + 0.35 * strands + 0.25 * strands2 + 0.15 * (low - 0.5)
         col = hc[None, None, :] * v[..., None]
         # soft hairline: fade to scalp/skin colour near the region boundary
-        d = edge_distance(m, 20)
+        d = edge_distance(m | (self.reg < 0), 20)   # UV seams are not hairlines
         fade = smoothstep(1, 14, d)
         scalp = srgb(skin_rgb) * 0.8 * 0.5 + hc * 0.5
         sparse = smoothstep(0.35, 0.75, strands2 * fade + 0.4 * fade)
         c2 = scalp * (1 - sparse[..., None]) + col * sparse[..., None]
+        fa = spec.get("fade", 0.0)               # clipper-short hair: skin shows between the hairs
+        if spec.get("fade_low") is not None:     # barber fade: shorter (more skin) towards the bottom
+            hz = self.pos[..., 2] - self.B.lm["eye_l"][2]
+            fa = fa + (spec["fade_low"] - fa) * smoothstep(spec.get("fade_top_h", 0.07), spec.get("fade_bot_h", 0.0), hz)
+        if np.any(fa > 0):
+            dots = smoothstep(0.35, 0.75, self.noise(0.8, 500))
+            sk = srgb(skin_rgb)
+            k = (fa * (1 - dots))[..., None]
+            c2 = c2 * (1 - k) + sk * 0.85 * k
         self.col[m] = c2[m]
         self.col[mp] = col[mp]
         hr = 0.62 + 0.18 * (1 - strands)
         self.rough[m | mp] = hr[m | mp]
         self.height[m | mp] = (strands * 0.7 + strands2 * 0.6)[m | mp]
+
+    def _flow_strands(self, m, spec):
+        """Hair strands that follow the growth direction (radial from the crown whorl, top swept
+        back): line-integral convolution of fine noise along the flow projected into UV space."""
+        n = self.n
+        P, N = self.pos, self.nrm
+        top = self.B.lm["head_top"]
+        crown = np.array([spec.get("whorl_x", 0.015), top[1] + spec.get("whorl_back", 0.06), top[2] - 0.01])
+        d = P - crown
+        d = d - N * (d * N).sum(-1, keepdims=True)
+        d /= np.linalg.norm(d, axis=-1, keepdims=True) + 1e-9
+        Pu = (np.roll(P, -1, 1) - np.roll(P, 1, 1)) * 0.5
+        Pv = (np.roll(P, -1, 0) - np.roll(P, 1, 0)) * 0.5
+        g11, g12, g22 = (Pu * Pu).sum(-1), (Pu * Pv).sum(-1), (Pv * Pv).sum(-1)
+        b1, b2 = (Pu * d).sum(-1), (Pv * d).sum(-1)
+        det = g11 * g22 - g12 * g12
+        ok = m & (np.abs(det) > 1e-14)
+        a = np.where(ok, (g22 * b1 - g12 * b2) / np.where(ok, det, 1), 0)
+        b = np.where(ok, (g11 * b2 - g12 * b1) / np.where(ok, det, 1), 0)
+        ln = np.sqrt(a * a + b * b) + 1e-9
+        a, b = a / ln, b / ln
+        rng = self.rng
+        g = spec.get("lic_grain", 1)                 # strand thickness in texels
+        white = rng.random((n // g + 1, n // g + 1)).astype(np.float32).repeat(g, 0).repeat(g, 1)[:n, :n]
+        yy, xx = np.nonzero(m)
+        fa, fb = a[yy, xx], b[yy, xx]
+        out = []
+        for L, w in ((spec.get("lic_len", 14), white), (6, rng.random((n, n)).astype(np.float32))):
+            acc = np.zeros(len(yy), np.float32)
+            cnt = np.zeros(len(yy), np.float32)
+            for st in range(-L, L + 1):
+                sx = np.clip(np.round(xx + fa * st).astype(int), 0, n - 1)
+                sy = np.clip(np.round(yy + fb * st).astype(int), 0, n - 1)
+                inside = m[sy, sx]
+                acc += np.where(inside, w[sy, sx], 0)
+                cnt += inside
+            v = acc / np.maximum(cnt, 1)
+            v = (v - v.mean()) / (v.std() + 1e-6)
+            img = np.full((n, n), 0.5, np.float32)
+            img[yy, xx] = np.clip(0.5 + 0.22 * v, 0, 1)
+            out.append(img)
+        return out[0], out[1]
 
     # ---------------- garments
     def _hem(self, m, width_px=10):
@@ -431,12 +498,20 @@ def paint(A, B, spec: dict, seed: int, n: int, out_dir: Path, name: str) -> dict
     keep = [i for i, r in enumerate(A.face_region) if r != "hair_lock"]  # locks reuse shell UVs; paint the shell only
     pos, nrm, reg = rasterise(verts, [A.faces[i] for i in keep], [A.uvs[i] for i in keep], [rid[i] for i in keep], n)
     P = Painter(n, pos, nrm, reg, regions, B, seed)
+    if getattr(A, "orig_uvs", None) is not None:
+        # per-vertex original MakeHuman UV, interpolated through the new layout
+        vuv = np.zeros((len(verts), 3))
+        for f, ouv in zip(A.faces, A.orig_uvs):
+            for vi, t in zip(f, ouv):
+                vuv[vi, :2] = t
+        muv, _, _ = rasterise(vuv, [A.faces[i] for i in keep], [A.uvs[i] for i in keep], [rid[i] for i in keep], n)
+        P.mh_uv = muv[..., :2]
     male = spec.get("male", True)
     P.skin(spec, male)
     P.eyes(spec)
     outfit = spec["outfit"]
     if "hair" in outfit:
-        P.hair({**outfit["hair"], "color": spec.get("hair_color", (0.1, 0.07, 0.05))}, spec["skin"])
+        P.hair({**outfit["hair"], "color": outfit["hair"].get("shell_color", spec.get("hair_color", (0.1, 0.07, 0.05)))}, spec["skin"])
     if "top" in outfit:
         P.tee(outfit["top"])
     if "bottom" in outfit:
@@ -445,9 +520,10 @@ def paint(A, B, spec: dict, seed: int, n: int, out_dir: Path, name: str) -> dict
     if "shoes" in outfit:
         P.sneakers(outfit["shoes"])
     valid = reg >= 0
-    col = dilate(P.col, valid, 6)
-    rough = dilate(P.rough, valid, 6)
-    hgt = dilate(P.height, valid, 6)
+    dp = getattr(A, "dilate_px", 6)
+    col = dilate(P.col, valid, dp)
+    rough = dilate(P.rough, valid, dp)
+    hgt = dilate(P.height, valid, dp)
     # normal map from the height field (texel units; strength tuned per region family)
     dx = (np.roll(hgt, -1, 1) - np.roll(hgt, 1, 1)) * 0.5
     dy = (np.roll(hgt, -1, 0) - np.roll(hgt, 1, 0)) * 0.5

@@ -27,7 +27,7 @@ import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 
 from factory import bl, provenance, textures  # noqa: E402
-from factory.generators import building, tree, street, human, midrise, fab_import  # noqa: E402
+from factory.generators import building, tree, street, human, midrise, fab_import, avatar  # noqa: E402
 
 GENERATORS = {
     "building": {"module": building, "textures": ["travertine", "lime_render", "cedar", "limestone_paving", "leaf_atlas", "shop_interior", "canvas"]},
@@ -35,6 +35,7 @@ GENERATORS = {
     "tree": {"module": tree, "textures": ["bark", "leaf_atlas"]},
     "human": {"module": human, "textures": [], "animations": True},
     "fab_import": {"module": fab_import, "textures": []},
+    "avatar": {"module": avatar, "textures": [], "animations": True},
     "street": {"module": street, "textures": ["bronze_panel", "limestone_panel", "lime_render", "cedar", "limestone_paving", "leaf_atlas", "asphalt", "concrete_sidewalk", "cobble_fan", "granite_curb"]},
 }
 
