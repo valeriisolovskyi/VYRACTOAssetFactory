@@ -1,6 +1,8 @@
 // District kits: which factory assets dress each district. Ids are asset ids; the packed demo
 // serves each LOD0 GLB at models/<id>.glb (tools/pack.sh). Missing files are skipped at load.
 
+import { LOCALES, type Locale } from './sun';
+
 export type DistrictId = 'ne' | 'coastal';
 
 export interface BuildingDef {
@@ -27,7 +29,12 @@ export interface Kit {
   accents: string[];
   sidewalk: 'sidewalk' | 'paving';
   treeSpacing: number;
-  sun: { elevation: number; azimuth: number };
+  /** Real place whose sun and weather drive this district. */
+  locale: Locale;
+  /** NWS observation station for live weather (US districts). */
+  station: string;
+  /** Clear-day fog colour. */
+  fogColor: number;
   fog: number;
 }
 
@@ -69,7 +76,9 @@ export const KITS: Record<DistrictId, Kit> = {
     accents: [],
     sidewalk: 'sidewalk',
     treeSpacing: 9,
-    sun: { elevation: 38, azimuth: 215 },
+    locale: LOCALES.boston,
+    station: 'KBOS',
+    fogColor: 0xc4c9cc,
     fog: 0.0042,
   },
   coastal: {
@@ -105,7 +114,9 @@ export const KITS: Record<DistrictId, Kit> = {
     ],
     sidewalk: 'paving',
     treeSpacing: 8,
-    sun: { elevation: 50, azimuth: 200 },
+    locale: LOCALES.miami,
+    station: 'KMIA',
+    fogColor: 0xd2dde6,
     fog: 0.0035,
   },
 };

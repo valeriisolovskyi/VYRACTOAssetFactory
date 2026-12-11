@@ -77,6 +77,10 @@ for (const district of ['ne', 'coastal']) {
     const wall = await page.evaluate(() => window.__district.stats());
     check(`${district}: building wall blocks`, wall.player[0] < 11, `stopped at x=${wall.player[0].toFixed(2)}`);
   }
+  for (const [h, w] of [[21, 'rain'], [6.5, 'snow'], [13, 'fog'], [null, 'live']]) {
+    const r = await page.evaluate(([h, w]) => { const r = window.__district.sky(h, w); window.__district.frame(2); return r; }, [h, w]);
+    if (h === 21) check(`${district}: night sun below horizon`, r.sun.elevation < -10, `${r.sun.elevation.toFixed(1)}°`);
+  }
   check(`${district}: no page errors`, errors.length === 0, errors.slice(0, 3).join(' | '));
   await page.close();
 }

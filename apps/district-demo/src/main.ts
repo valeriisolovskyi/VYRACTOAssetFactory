@@ -3,14 +3,8 @@
 import {
   ACESFilmicToneMapping,
   Clock,
-  Color,
-  DirectionalLight,
-  FogExp2,
-  HemisphereLight,
-  MathUtils,
   PCFShadowMap,
   PerspectiveCamera,
-  PMREMGenerator,
   Scene,
   SRGBColorSpace,
   Vector3,
@@ -19,7 +13,6 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { Sky } from 'three/addons/objects/Sky.js';
 import { Avatar } from '../../avatar-editor/src/runtime/Avatar';
 import {
   PALETTES,
@@ -32,7 +25,10 @@ import {
   type WardrobeIndex,
   type Slot,
 } from '../../avatar-editor/src/core/wardrobe';
-import { KITS, type DistrictId } from './kits';
+import { KITS, PROPS, type DistrictId } from './kits';
+import { Atmosphere } from './atmosphere';
+import { localToUtc, sunPosition, utcOffsetOn } from './sun';
+import { PRESETS, fetchWeather, type Weather } from './weather';
 import { makeLayout, rng } from './layout';
 import { Player, Walker } from './player';
 import { buildGround, buildInstances, type InstanceStats } from './world';
@@ -65,38 +61,9 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-// Sky + sun (the same sun drives the environment map so shading matches the sky).
-const sunDir = new Vector3().setFromSphericalCoords(1, MathUtils.degToRad(90 - kit.sun.elevation), MathUtils.degToRad(kit.sun.azimuth));
-const sky = new Sky();
-sky.scale.setScalar(4000);
-const su = sky.material.uniforms;
-su.turbidity!.value = districtId === 'coastal' ? 3 : 5;
-su.rayleigh!.value = districtId === 'coastal' ? 1.4 : 1.8;
-su.mieCoefficient!.value = 0.004;
-su.mieDirectionalG!.value = 0.8;
-su.sunPosition!.value.copy(sunDir);
-scene.add(sky);
-{
-  const pm = new PMREMGenerator(renderer);
-  const envScene = new Scene();
-  const s2 = new Sky();
-  s2.scale.setScalar(1000);
-  for (const k of Object.keys(su)) (s2.material.uniforms[k]!.value as unknown) = su[k]!.value;
-  envScene.add(s2);
-  scene.environment = pm.fromScene(envScene, 0.03).texture;
-  scene.environmentIntensity = 0.55;
-  pm.dispose();
-}
-scene.fog = new FogExp2(new Color(districtId === 'coastal' ? 0xd2dde6 : 0xc4c9cc), kit.fog);
-const sun = new DirectionalLight(0xffeccf, 4.6);
-sun.castShadow = true;
-sun.shadow.mapSize.set(4096, 4096);
-const SH = 48;
-Object.assign(sun.shadow.camera, { left: -SH, right: SH, top: SH, bottom: -SH, near: 1, far: 400 });
-sun.shadow.bias = -0.0002;
-sun.shadow.normalBias = 0.04;
-scene.add(sun, sun.target);
-scene.add(new HemisphereLight(0xd6e2ee, 0x6a5e50, 0.25));
+// Sky, sun / moon, weather and night lighting: real place, live time and weather by default.
+const atmo = new Atmosphere(renderer, scene, kit.fog, kit.fogColor);
+(window as unknown as { __atmo: Atmosphere }).__atmo = atmo;
 
 // --- UI ----------------------------------------------------------------------------------------
 const hud = document.createElement('div');
@@ -108,11 +75,99 @@ hud.innerHTML = `
     <a href="?district=coastal" class="${districtId === 'coastal' ? 'on' : ''}">Побережье</a>
     <a href="../editor/" class="editor">Изменить аватар ↗</a>
   </div>
+  <div class="env">
+    <span class="clock"></span>
+    <input type="range" class="tod" min="0" max="24" step="0.25" title="Время суток" />
+    <button class="now" title="Реальное время на месте района">Сейчас</button>
+    <select class="wx" title="Погода">
+      <option value="live">Погода: реальная</option>
+      ${Object.entries(PRESETS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}
+    </select>
+  </div>
+  <div class="wxinfo"></div>
   <div class="help">WASD / стрелки — идти · Shift — бежать · мышь — камера · колесо — зум · Q/E — поворот камеры</div>
   <div class="status"></div>`;
 app.append(hud);
 const status = hud.querySelector<HTMLDivElement>('.status')!;
 const setStatus = (t: string) => (status.textContent = t);
+
+// --- time + weather ----------------------------------------------------------------------------
+const loc = kit.locale;
+const todIn = hud.querySelector<HTMLInputElement>('.tod')!;
+const clockOut = hud.querySelector<HTMLSpanElement>('.clock')!;
+const nowBtn = hud.querySelector<HTMLButtonElement>('.now')!;
+const wxSel = hud.querySelector<HTMLSelectElement>('.wx')!;
+const wxInfo = hud.querySelector<HTMLDivElement>('.wxinfo')!;
+/** Local calendar date + time at the district (wall clock incl. daylight saving). */
+function localParts(d: Date) {
+  const probe = new Date(d.getTime() + loc.utcOffset * 3600e3);
+  const off = utcOffsetOn(loc, probe.getUTCFullYear(), probe.getUTCMonth(), probe.getUTCDate());
+  const l = new Date(d.getTime() + off * 3600e3);
+  return { y: l.getUTCFullYear(), m: l.getUTCMonth(), d: l.getUTCDate(), hours: l.getUTCHours() + l.getUTCMinutes() / 60 + l.getUTCSeconds() / 3600, off };
+}
+const parseHours = (v: string | null) => {
+  const m = v?.match(/^(\d{1,2})(?::(\d{2}))?$/);
+  return m ? Math.min(24, Number(m[1]) + Number(m[2] ?? 0) / 60) : null;
+};
+let timeOverride: number | null = parseHours(params.get('time'));
+const dateParam = params.get('date')?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+let wxMode = params.get('weather') ?? 'live';
+if (wxMode !== 'live' && !PRESETS[wxMode]) wxMode = 'live';
+wxSel.value = wxMode;
+let liveWeather: Weather | null = null;
+let liveError = '';
+function currentInstant(): Date {
+  const now = new Date();
+  if (timeOverride === null && !dateParam) return now;
+  const p = localParts(now);
+  const [y, m, d] = dateParam ? [Number(dateParam[1]), Number(dateParam[2]) - 1, Number(dateParam[3])] : [p.y, p.m, p.d];
+  return localToUtc(loc, y, m, d, timeOverride ?? p.hours);
+}
+function currentWeather(): Weather {
+  if (wxMode !== 'live') return { ...PRESETS[wxMode]!, tempC: null, source: 'вручную' };
+  return liveWeather ?? { ...PRESETS.clear!, tempC: null, source: liveError ? `нет данных (${liveError})` : 'загрузка…' };
+}
+const hhmm = (h: number) => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
+function refreshSky() {
+  const t = currentInstant();
+  const sp = sunPosition(t, loc.lat, loc.lon);
+  const w = currentWeather();
+  atmo.apply(sp, w);
+  const p = localParts(t);
+  if (document.activeElement !== todIn) todIn.value = String(p.hours);
+  clockOut.textContent = `${loc.name} · ${hhmm(p.hours)}${timeOverride === null && !dateParam ? ' (сейчас)' : ''}`;
+  nowBtn.disabled = timeOverride === null && !dateParam;
+  const temp = w.tempC === null ? '' : `, ${Math.round(w.tempC)}°C`;
+  wxInfo.textContent = `Солнце ${sp.elevation.toFixed(0)}° над горизонтом, азимут ${sp.azimuth.toFixed(0)}° · ${w.label}${temp}, ветер ${w.wind.toFixed(0)} м/с · ${w.source}`;
+}
+async function pollWeather() {
+  try {
+    liveWeather = await fetchWeather(kit.station);
+    liveError = '';
+  } catch (e) {
+    liveError = (e as Error).message;
+  }
+  refreshSky();
+}
+todIn.addEventListener('input', () => {
+  timeOverride = Number(todIn.value);
+  refreshSky();
+});
+nowBtn.addEventListener('click', () => {
+  timeOverride = null;
+  refreshSky();
+});
+wxSel.addEventListener('change', () => {
+  wxMode = wxSel.value;
+  if (wxMode === 'live' && !liveWeather) void pollWeather();
+  refreshSky();
+});
+refreshSky();
+if (!params.has('capture')) {
+  void pollWeather();
+  setInterval(() => void pollWeather(), 10 * 60e3);
+  setInterval(refreshSky, 15e3);
+}
 
 // --- loaders -----------------------------------------------------------------------------------
 const ktx2 = new KTX2Loader().setTranscoderPath(new URL('basis/', document.baseURI).href).detectSupport(renderer);
@@ -189,6 +244,7 @@ interface DistrictApi {
   view?: (pos: [number, number, number], target: [number, number, number]) => void;
   place?: (x: number, z: number, facing: number, camYaw?: number, camPitch?: number, camDist?: number) => void;
   freeze?: (on: boolean) => void;
+  sky?: (hours: number | null, weather?: string) => unknown;
   npc?: (i: number) => [number, number, number, number] | null;
   /** Capture mode (?capture): advance n frames of dt seconds and render the last one. */
   frame?: (n: number, dt?: number) => void;
@@ -199,10 +255,16 @@ const api: DistrictApi = { ready: false };
 async function boot() {
   const layout = makeLayout(kit, 7);
   setStatus('загрузка улиц…');
-  scene.add(await buildGround(renderer, kit, layout, 'ground/'));
+  const ground = await buildGround(renderer, kit, layout, 'ground/');
+  scene.add(ground);
   setStatus('загрузка зданий и растений…');
   const { group, stats } = await buildInstances(loader, 'models/', layout.placements, (d, t) => setStatus(`загрузка ассетов ${d}/${t}…`));
   scene.add(group);
+  const lampHeads = layout.placements
+    .filter((p) => p.id === PROPS.lamp)
+    .map((p) => new Vector3(p.x + Math.sin(p.rotY) * 1.75, p.y + 5.85, p.z + Math.cos(p.rotY) * 1.75));
+  atmo.register(ground, group, lampHeads);
+  refreshSky();
 
   setStatus('загрузка аватара…');
   const wardrobe = await findWardrobe();
@@ -261,13 +323,7 @@ async function boot() {
       player?.update(dt);
       for (const w of walkers) w.update(dt);
     }
-    // keep the shadow frustum around the viewer (texel-snapped to avoid shimmering)
-    const focus = player ? player.pos : camera.position;
-    const texel = (2 * SH) / sun.shadow.mapSize.x;
-    const fx = Math.round(focus.x / texel) * texel;
-    const fz = Math.round(focus.z / texel) * texel;
-    sun.target.position.set(fx, 0, fz);
-    sun.position.set(fx + sunDir.x * 150, sunDir.y * 150, fz + sunDir.z * 150);
+    atmo.update(dt, player ? player.pos : camera.position, camera.position);
     if (draw) renderer.render(scene, camera);
   };
   const tick = () => {
@@ -317,6 +373,12 @@ async function boot() {
     player.update(1);
   };
   api.freeze = (on) => (frozen = on);
+  api.sky = (hours, weather) => {
+    timeOverride = hours;
+    if (weather) wxMode = wxSel.value = weather;
+    refreshSky();
+    return { sun: atmo.sunPos, weather: atmo.weather };
+  };
   api.npc = (i) => {
     const w = walkers[i];
     if (!w) return null;

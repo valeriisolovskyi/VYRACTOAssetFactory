@@ -76,7 +76,7 @@ export class Player {
     private readonly colliders: Colliders,
   ) {
     addEventListener('keydown', (e) => {
-      if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
+      if (/INPUT|SELECT|BUTTON/.test((e.target as HTMLElement)?.tagName ?? '')) return;
       this.keys.add(e.code);
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));

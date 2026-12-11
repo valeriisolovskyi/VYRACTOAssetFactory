@@ -8,3 +8,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #9fb3c6; fon
 .hud .switch a.editor { background: rgba(40,90,160,.7); }
 .hud .help { margin-top: 8px; font-size: 12px; opacity: .9; }
 .hud .status { margin-top: 4px; font-size: 11px; opacity: .8; font-variant-numeric: tabular-nums; }
+.hud .env { margin-top: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; pointer-events: auto; font-size: 13px; }
+.hud .env .clock { min-width: 210px; }
+.hud .env input[type=range] { width: 180px; }
+.hud .env button, .hud .env select { font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 12px; border: 0; background: rgba(20,24,30,.55); color: #fff; }
+.hud .env button:disabled { opacity: .45; }
+.hud .wxinfo { margin-top: 4px; font-size: 12px; opacity: .92; }
