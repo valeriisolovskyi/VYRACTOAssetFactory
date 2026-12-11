@@ -430,7 +430,7 @@ def _inch_fix(src: Path, meshes) -> float:
     (<id>.json meta length/width/height) and scale up by 2.54 only when that is the mismatch."""
     import json
     dims = []
-    for j in src.glob("*.json"):
+    for j in fab_paths.source_glob(src, "*.json", FAB, "kit metadata", recursive=False):
         try:
             meta = json.loads(j.read_text()).get("meta", [])
         except Exception:
