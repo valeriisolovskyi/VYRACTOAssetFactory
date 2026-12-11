@@ -418,6 +418,40 @@ def build_surface(params: dict, name: str, work: Path):
     return [obj], {"maps": tx["files"], "tile_m": s}
 
 
+def _inch_fix(src: Path, meshes) -> float:
+    """Some Megascans glTF exports (e.g. the granite curbs) store inches under the 0.01 root scale,
+    so they come in 2.54x too small. Compare the largest piece extent with the listing metadata
+    (<id>.json meta length/width/height) and scale up by 2.54 only when that is the mismatch."""
+    import json
+    dims = []
+    for j in src.glob("*.json"):
+        try:
+            meta = json.loads(j.read_text()).get("meta", [])
+        except Exception:
+            continue
+        for m in meta if isinstance(meta, list) else []:
+            if m.get("key") in ("length", "width", "height"):
+                mt = re.match(r"([\d.]+)\s*m", str(m.get("value", "")))
+                if mt:
+                    dims.append(float(mt.group(1)))
+    if not dims:
+        return 1.0
+    ext = 0.0
+    for o in meshes:
+        co = np.empty(len(o.data.vertices) * 3)
+        o.data.vertices.foreach_get("co", co)
+        co = co.reshape(-1, 3)
+        ext = max(ext, float((co.max(0) - co.min(0)).max()))
+    if ext <= 0:
+        return 1.0
+    ratio = max(dims) / ext
+    if 2.3 < ratio < 2.8:
+        for o in meshes:
+            o.data.transform(Matrix.Scale(2.54, 4))
+        return 2.54
+    return 1.0
+
+
 def build_kit(params: dict, lod: int, name: str, work: Path):
     """Modular kit (Megascans building / street kits): every source mesh stays a separate piece
     (one glTF node + mesh per piece, named <stem>_pNN). piece_pivot "authored" keeps the kit's
@@ -444,6 +478,7 @@ def build_kit(params: dict, lod: int, name: str, work: Path):
         o.matrix_world = Matrix.Identity(4)
     for o in [o for o in bpy.data.objects if o.type != "MESH"]:
         bpy.data.objects.remove(o)
+    unit_fix = _inch_fix(src, meshes) if params.get("unit_check", True) else 1.0
     for i, o in enumerate(meshes):
         if not params.get("keep_vertex_colors"):
             for ca in list(o.data.color_attributes):
@@ -466,7 +501,7 @@ def build_kit(params: dict, lod: int, name: str, work: Path):
         pieces.append(o)
     _images_to_png(work / "textures" / "src", params.get("texture_px", 2048))
     _plain_pbr()
-    return pieces, {"kit": True, "piece_pivot": pivot, "pieces": info_pieces}
+    return pieces, {"kit": True, "piece_pivot": pivot, "unit_fix": unit_fix, "pieces": info_pieces}
 
 
 def build(params: dict, tex: dict, lod: int, seed: int):
