@@ -22,23 +22,30 @@ world without lag. Kit buildings are scanned Megascans modules, so they need car
 5. Ground surfaces 1K, KTX2 in the engine.
 6. Low tier: shadow map 2048, only buildings and curbs cast shadows.
 
+## Tiers (same names and budgets as apps/district-demo/src/quality.ts)
+
+| tier | GPU | budget per frame (incl. shadows) | render | kit LODs | shadows |
+|---|---|---|---|---|---|
+| low | laptop iGPU (Intel UHD/HD), 60 fps | <= 0.7 M tris, <= 250 calls | scale 0.75, no MSAA | start at LOD1 (25/80 m) | 1024 px over 26 m around the view, buildings only |
+| medium | Iris Xe / Vega / 680M | <= 1.2 M tris, <= 300 calls | scale 1, MSAA | LOD0 to 10 m, LOD1 to 32 m | 2048 px over 60 m |
+| high | discrete GPU | <= 2.5 M tris | scale 1, MSAA | LOD0 to 25 m, LOD1 to 80 m | 4096 px, whole street |
+
+`tools/kit_street_demo.py` takes `KIT_TIER=low|medium|high`; kit-demo opens the page with `?tier=`.
+
 ## Measured on the 130 m demo street (33 buildings, 34 shops, ~880 kit pieces)
 
-Numbers from `node tools/kit-demo.mjs compose` (draw calls and triangles include the shadow pass).
+Draw calls and triangles per view include the shadow pass (software GL in the container; the
+district demo measured ~11 ms/frame for ~0.5 M tris and 176 calls on the laptop's Intel UHD).
 
-| setup | draw calls (street-level view) | triangles drawn | GPU texture memory |
+| setup | draw calls | triangles | GPU textures |
 |---|---|---|---|
 | naive: one mesh per piece, 2K textures | ~1900-2100 | 4.8-5.2 M | ~880 MB |
-| merged + instanced, 2K | ~370-410 | 5.1 M | ~880 MB |
-| high tier (LOD0 near, 1K) | ~250-330 | 1.3-2.0 M | ~405 MB |
-| **low tier (integrated GPU)** | **~220-310** | **0.5-0.65 M** | **~128 MB** |
-
-Budget target for the low tier per view: <= 400 draw calls, <= 1 M triangles incl. shadows,
-<= 256 MB textures for a district block. Not yet measured: real fps on a laptop GPU (the container
-renders with software GL).
+| **low** | **110-182** | **0.33-0.49 M** | ~128 MB |
+| medium | 169-247 | 0.58-0.95 M | ~400 MB |
+| high | 194-268 | 1.25-1.99 M | ~400 MB |
 
 ## Next
 
-- Merge slot frames per building; consider one atlas per building for slot placeholders.
+- Consider one atlas per building for slot placeholders (frames are already merged).
 - Optional impostor (single textured box) for buildings beyond ~150 m.
 - Align tiers with the district demo (apps/district-demo).

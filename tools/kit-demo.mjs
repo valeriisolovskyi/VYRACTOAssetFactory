@@ -24,8 +24,11 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const W = innerWidth, H = innerHeight;
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-renderer.setSize(W, H); renderer.setPixelRatio(1);
+const TIER = new URLSearchParams(location.search).get('tier') || 'high';   // low | medium | high
+const TIERS = { low: { scale: 0.75, msaa: false, shadowPx: 1024, shadowCover: 26 }, medium: { scale: 1, msaa: true, shadowPx: 2048, shadowCover: 60 }, high: { scale: 1, msaa: true, shadowPx: 4096, shadowCover: 0 } };
+const Q = TIERS[TIER] || TIERS.high;
+const renderer = new THREE.WebGLRenderer({ antialias: Q.msaa, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(Q.scale);
 renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
@@ -54,7 +57,7 @@ function stage(sunDir, ground, extent) {
   scene.environment = pm.fromScene(env, 0.02).texture; scene.environmentIntensity = 0.3;
   scene.add(new THREE.HemisphereLight(0xdfe9ff, 0x8a7a66, 0.2));
   const key = new THREE.DirectionalLight(0xfff1dc, 1.5); key.position.copy(sun).multiplyScalar(120); key.castShadow = true;
-  key.shadow.mapSize.setScalar(window.__tier === 'low' ? 2048 : 4096); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.05;
+  key.shadow.mapSize.setScalar(Q.shadowPx); window.__key = key; key.shadow.bias = -0.0004; key.shadow.normalBias = 0.05;
   const s = key.shadow.camera; s.left = s.bottom = -extent; s.right = s.top = extent; s.far = 400; s.updateProjectionMatrix();
   scene.add(key, key.target);
   if (ground) { const g = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ color: ground, roughness: 0.95 })); g.rotation.x = -Math.PI / 2; g.position.y = -0.002; g.receiveShadow = true; scene.add(g); }
@@ -78,11 +81,12 @@ window.sheet = async (ids) => {
   renderer.render(scene, cam);
   return labels.map((l) => { const v = new THREE.Vector3(l.x, l.y, l.z).project(cam); return { ...l, sx: (v.x + 1) / 2 * W, sy: (1 - v.y) / 2 * H }; });
 };
-window.compose = async (L0) => { let L = L0; window.__tier = L.tier;
+window.compose = async (L0) => { let L = { ...L0, tier: TIER };
+  if (TIER === 'medium' && L.lod_dist) L.lod_dist = L.lod_dist.map((d) => d * 0.4);   // medium: LOD0 only up close
   const scene = stage(L.sun || [0.5, 0.7, 0.6], L.ground ?? '#8c877f', L.extent || 60);
   // optimize: merge each building's pieces per material (few draw calls), instance repeated props/curbs
-  const opt = !!L.optimize, merged = new Map(), inst = new Map();
-  const LOFF = L.tier === 'low' ? 1 : 0;   // low tier (integrated GPU): start one LOD further
+  const opt = !!L.optimize, LOW = L.tier === 'low', merged = new Map(), inst = new Map();
+  const LOFF = LOW ? 1 : 0;   // low tier (integrated GPU): start one LOD further
   const LODS = L.lod_dist ? L.lod_dist.map((_, i) => i) : [0];   // lod_dist e.g. [0, 35, 110]
   const toFloat = (geo, mat4) => {
     const g = new THREE.BufferGeometry();
@@ -142,7 +146,7 @@ window.compose = async (L0) => { let L = L0; window.__tier = L.tier;
       const kl = await kit(it.kit, Math.min(lv + LOFF, 1)).catch(() => null) || await kit(it.kit, 0); const sl = kl.pieces[it.piece];
       const m = new THREE.InstancedMesh(sl.geometry, sl.material, it.ms.length);
       it.ms.forEach((q, i) => { const w = new THREE.Matrix4().compose(new THREE.Vector3(...q.pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, THREE.MathUtils.degToRad(q.rotY), 0)), new THREE.Vector3(...(q.scale || [1, 1, 1]))).multiply(sl.userData.base); m.setMatrixAt(i, w); c.box.expandByPoint(new THREE.Vector3(...q.pos)); });
-      m.castShadow = L.tier !== 'low' || it.g === 'curb'; m.receiveShadow = true; m.computeBoundingSphere(); c.levels[lv].add(m);
+      m.castShadow = !LOW; m.receiveShadow = true; m.computeBoundingSphere(); c.levels[lv].add(m);
     }
   }
   for (const c of chunks.values()) {
@@ -159,7 +163,7 @@ window.compose = async (L0) => { let L = L0; window.__tier = L.tier;
   // purchasable slots (storefront sign/display/awning, ads): one mesh per slot, own material,
   // UV 0..1 over the whole face, named 'slot:<id>' so the engine can swap content at runtime
   const card = (s) => {
-    const c = s.content || {}, ar = s.size[0] / s.size[1], long = L.tier === 'low' ? 512 : 1024;
+    const c = s.content || {}, ar = s.size[0] / s.size[1], long = LOW ? 512 : 1024;
     const cw = ar >= 1 ? long : long * ar, ch = ar >= 1 ? long / ar : long;
     const cv = document.createElement('canvas'); cv.width = Math.round(cw); cv.height = Math.round(ch);
     const g = cv.getContext('2d'); g.fillStyle = c.bg || '#1d3557'; g.fillRect(0, 0, cv.width, cv.height);
@@ -173,7 +177,7 @@ window.compose = async (L0) => { let L = L0; window.__tier = L.tier;
     }
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
   };
-  const slotMeshes = [];
+  const slotMeshes = [], frames = [];
   for (const s of L.slots || []) {
     const grp = new THREE.Group(); grp.position.set(...s.pos); grp.rotation.y = THREE.MathUtils.degToRad(s.rotY || 0);
     const tex = card(s), glow = ['display', 'screen', 'bus_panel'].includes(s.type);
@@ -184,7 +188,8 @@ window.compose = async (L0) => { let L = L0; window.__tier = L.tier;
     if (s.type === 'awning') { const dp = s.depth || 1, dr = s.drop || 0.4; m.geometry = new THREE.PlaneGeometry(s.size[0], Math.hypot(dp, dr)); m.rotation.x = -Math.atan2(dp, dr); m.position.set(0, -dr / 2, dp / 2); }
     grp.add(m);
     if (s.type === 'screen' || s.type === 'billboard' && s.double) { const back = m.clone(); back.rotation.y = Math.PI; back.position.z = -0.08; back.name = m.name + ':back'; grp.add(back); }
-    const frame = (w, h, d, x, y, z, col) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: col || '#24262a', roughness: 0.6, metalness: 0.3 })); b.position.set(x, y, z); b.castShadow = b.receiveShadow = true; grp.add(b); };
+    grp.updateMatrixWorld(true);
+    const frame = (w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); g.applyMatrix4(grp.matrixWorld); frames.push(g); };
     if (s.type === 'sign' || s.type === 'poster') frame(s.size[0] + 0.08, s.size[1] + 0.08, 0.06, 0, 0, -0.035);
     if (s.type === 'billboard') { frame(s.size[0] + 0.3, s.size[1] + 0.3, 0.25, 0, 0, -0.14); for (const x of [-s.size[0] / 3, s.size[0] / 3]) frame(0.25, s.post || 3, 0.25, x, -s.size[1] / 2 - (s.post || 3) / 2, -0.3, '#3a3c40'); }
     if (s.type === 'screen') frame(s.size[0] + 0.12, s.size[1] + 0.12, 0.05, 0, 0, -0.04);
@@ -192,11 +197,13 @@ window.compose = async (L0) => { let L = L0; window.__tier = L.tier;
     if (L.slot_cull_m) { const o = new THREE.LOD(); o.position.copy(grp.position); grp.position.set(0, 0, 0); const wrap = new THREE.Group(); wrap.add(grp); o.addLevel(wrap, 0); o.addLevel(new THREE.Object3D(), L.slot_cull_m); scene.add(o); } else scene.add(grp);
     slotMeshes.push(m.userData.slot);
   }
+  if (frames.length) { const fm = new THREE.Mesh(mergeGeometries(frames), new THREE.MeshStandardMaterial({ color: '#26282c', roughness: 0.6, metalness: 0.3 })); fm.castShadow = fm.receiveShadow = true; scene.add(fm); }
   window.__slots = slotMeshes;
   await new Promise((r) => { THREE.DefaultLoadingManager.onLoad = r; setTimeout(r, 15000); });
   window.__scene = scene;
 };
-window.view = (v) => { const cam = new THREE.PerspectiveCamera(v.fov || 45, W / H, 0.1, 3000); cam.position.set(...v.pos); cam.lookAt(...v.target); renderer.info.autoReset = false; renderer.info.reset(); renderer.render(window.__scene, cam);
+window.view = (v) => { const cam = new THREE.PerspectiveCamera(v.fov || 45, W / H, 0.1, 3000); cam.position.set(...v.pos); cam.lookAt(...v.target);
+  const key = window.__key; if (key && Q.shadowCover) { const fwd = new THREE.Vector3(...v.target).sub(cam.position).setY(0).normalize(); const c = cam.position.clone().addScaledVector(fwd, Q.shadowCover / 2).setY(0); const d = key.position.clone().sub(key.target.position); key.target.position.copy(c); key.position.copy(c).add(d); key.target.updateMatrixWorld(); const sc = key.shadow.camera; sc.left = sc.bottom = -Q.shadowCover / 2; sc.right = sc.top = Q.shadowCover / 2; sc.updateProjectionMatrix(); } renderer.info.autoReset = false; renderer.info.reset(); renderer.render(window.__scene, cam);
   const r = renderer.info.render; return { calls: r.calls, triangles: r.triangles }; };
 window.stats = () => {
   const tex = new Set(), mats = new Set(); let meshes = 0, tris = 0;
@@ -236,7 +243,7 @@ if (mode === 'sheet') {
 } else if (mode === 'compose') {
   const L = JSON.parse(await readFile(a, 'utf8'));
   await page.setViewportSize({ width: L.width || 1600, height: L.height || 900 });
-  await page.goto(`http://127.0.0.1:${port}/`); await page.waitForFunction(() => window.ready);
+  await page.goto(`http://127.0.0.1:${port}/?tier=${L.tier || 'high'}`); await page.waitForFunction(() => window.ready);
   await page.evaluate((L) => window.compose(L), L);
   console.log('scene', JSON.stringify(await page.evaluate(() => window.stats())));
   for (const v of L.views) { const st = await page.evaluate((v) => window.view(v), v); console.log('view', v.name, JSON.stringify(st)); const out = `${rest[0]}_${v.name}.png`; await mkdir(dirname(out), { recursive: true }); await page.screenshot({ path: out }); console.log('wrote', out); }
