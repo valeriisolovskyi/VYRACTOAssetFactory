@@ -487,14 +487,34 @@ def build_kit(params: dict, lod: int, name: str, work: Path):
     unit_fix = _inch_fix(src, meshes) if params.get("unit_check", True) else 1.0
     ratio = (params.get("decimate") or {}).get(str(lod))
     if ratio and ratio < 1.0:   # far LODs: collapse-decimate every piece, snapping origin unchanged
+        def _ext(me):
+            # extent of the vertices of non-degenerate faces (weld/prune drop collapsed slivers later)
+            co = np.empty(len(me.vertices) * 3)
+            me.vertices.foreach_get("co", co)
+            co = co.reshape(-1, 3)
+            area = np.empty(len(me.polygons))
+            me.polygons.foreach_get("area", area)
+            used = sorted({v for p, a in zip(me.polygons, area) if a > 1e-6 for v in p.vertices})
+            co = co[used] if used else co
+            return co.max(0) - co.min(0)
         for o in meshes:
             if len(o.data.polygons) < 24:
                 continue
-            mod = o.modifiers.new("decimate", "DECIMATE")
-            mod.ratio = ratio
-            mod.use_collapse_triangulate = True
-            bpy.context.view_layer.objects.active = o
-            bpy.ops.object.modifier_apply(modifier=mod.name)
+            orig, ext0 = o.data.copy(), _ext(o.data)
+            # collapse can eat thin parts (railings, trims) and shrink the piece: back off if the
+            # piece's extent moves more than 5 % of its largest dimension (validator: lod.same_extent)
+            for r in (ratio, min(1.0, ratio * 3), 1.0):
+                if r >= 1.0:
+                    o.data = orig
+                    break
+                o.data = orig.copy()
+                mod = o.modifiers.new("decimate", "DECIMATE")
+                mod.ratio = r
+                mod.use_collapse_triangulate = True
+                bpy.context.view_layer.objects.active = o
+                bpy.ops.object.modifier_apply(modifier=mod.name)
+                if float(np.abs(_ext(o.data) - ext0).max()) <= 0.05 * float(ext0.max()):
+                    break
     for i, o in enumerate(meshes):
         if not params.get("keep_vertex_colors"):
             for ca in list(o.data.color_attributes):
