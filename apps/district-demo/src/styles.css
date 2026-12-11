@@ -1,0 +1,16 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #9fb3c6; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+#app, canvas { display: block; width: 100%; height: 100%; }
+.hud { position: fixed; left: 16px; top: 14px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.55); pointer-events: none; max-width: 92vw; }
+.hud .title { font-size: 18px; letter-spacing: .02em; }
+.hud .switch { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; pointer-events: auto; }
+.hud .switch a { color: #fff; text-decoration: none; font-size: 13px; padding: 5px 10px; border-radius: 14px; background: rgba(20,24,30,.45); backdrop-filter: blur(6px); text-shadow: none; }
+.hud .switch a.on { background: rgba(255,255,255,.88); color: #1b2027; }
+.hud .switch a.editor { background: rgba(40,90,160,.7); }
+.hud .help { margin-top: 8px; font-size: 12px; opacity: .9; }
+.hud .status { margin-top: 4px; font-size: 11px; opacity: .8; font-variant-numeric: tabular-nums; }
+.hud .env { margin-top: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; pointer-events: auto; font-size: 13px; }
+.hud .env .clock { min-width: 210px; }
+.hud .env input[type=range] { width: 180px; }
+.hud .env button, .hud .env select { font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 12px; border: 0; background: rgba(20,24,30,.55); color: #fff; }
+.hud .env button:disabled { opacity: .45; }
+.hud .wxinfo { margin-top: 4px; font-size: 12px; opacity: .92; }

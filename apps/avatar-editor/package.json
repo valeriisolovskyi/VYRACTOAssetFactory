@@ -1,0 +1,31 @@
+{
+  "name": "vyracto-avatar-editor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Click-to-customize avatar editor prototype: click hair/top/bottom/shoes on the avatar, pick type, colour and size.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "predev": "node -e \"require('node:fs').cpSync('node_modules/three/examples/jsm/libs/basis','public/basis',{recursive:true})\"",
+    "dev": "vite",
+    "prebuild": "node -e \"require('node:fs').cpSync('node_modules/three/examples/jsm/libs/basis','public/basis',{recursive:true})\"",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "index": "node tools/make-index.mjs",
+    "smoke": "node tools/editor-smoke.mjs"
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "@types/three": "0.187.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}
