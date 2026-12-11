@@ -1,9 +1,9 @@
 {
   "id": "prop.d02.bin_a",
-  "name": "Cedar litter bin",
+  "name": "Steel litter bin",
   "category": "street_prop/bin",
   "district": "D02",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "generator": "street",
   "seed": 14,
   "file_stem": "prop_d02_bin_a",
@@ -32,5 +32,6 @@
     "suggested_id": null,
     "replaces": null,
     "notes": ""
-  }
+  },
+  "description": "Rolled base ring, flat-bar cage, liner and hooded domed lid; dark bronze powder coat."
 }

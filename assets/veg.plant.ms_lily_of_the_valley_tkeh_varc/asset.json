@@ -1,0 +1,59 @@
+{
+  "id": "veg.plant.ms_lily_of_the_valley_tkeh_varc",
+  "name": "Lily of the Valley variant C (Megascans)",
+  "category": "vegetation/plant",
+  "district": "NE",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "veg_plant_ms_lily_of_the_valley_tkeh_varc",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "kind": "model",
+    "source_dir": "lily_of_the_valley_tkehfifia",
+    "model_glob": "standard/tkehfifia_tier_2_nonUE.gltf",
+    "material": "source",
+    "select": {
+      "0": "^SM_tkehfifia_VarC$",
+      "1": "^SM_tkehfifia_VarC_LOD1$"
+    }
+  },
+  "budget_class": "plant",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/3528efbe-e631-4ad0-9ae1-0b977b7ea547",
+    "title": "Lily of the Valley",
+    "local_dir": "third_party/fab/lily_of_the_valley_tkehfifia",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "3528efbe-e631-4ad0-9ae1-0b977b7ea547",
+        "name": "Lily of the Valley",
+        "url": "https://www.fab.com/listings/3528efbe-e631-4ad0-9ae1-0b977b7ea547",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": ""
+  },
+  "description": "Scanned Lily of the Valley, variant C.",
+  "tags": {
+    "biome": "temperate_northeast"
+  }
+}

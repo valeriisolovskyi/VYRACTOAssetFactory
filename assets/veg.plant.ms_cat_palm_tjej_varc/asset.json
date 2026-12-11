@@ -1,0 +1,59 @@
+{
+  "id": "veg.plant.ms_cat_palm_tjej_varc",
+  "name": "Cat Palm variant C (Megascans)",
+  "category": "vegetation/plant",
+  "district": "D02",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "veg_plant_ms_cat_palm_tjej_varc",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "kind": "model",
+    "source_dir": "cat_palm_tjejafeia",
+    "model_glob": "standard/tjejafeia_tier_2_nonUE.gltf",
+    "material": "source",
+    "select": {
+      "0": "^SM_tjejafeia_VarC$",
+      "1": "^SM_tjejafeia_VarC_LOD1$"
+    }
+  },
+  "budget_class": "plant",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/f116ca04-cb6c-43c9-a74a-0b505d71ccd2",
+    "title": "Cat Palm",
+    "local_dir": "third_party/fab/cat_palm_tjejafeia",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "f116ca04-cb6c-43c9-a74a-0b505d71ccd2",
+        "name": "Cat Palm",
+        "url": "https://www.fab.com/listings/f116ca04-cb6c-43c9-a74a-0b505d71ccd2",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": ""
+  },
+  "description": "Scanned Cat Palm, variant C.",
+  "tags": {
+    "biome": "coastal_subtropical"
+  }
+}

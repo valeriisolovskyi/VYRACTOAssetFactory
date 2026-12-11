@@ -3,7 +3,7 @@
   "name": "Casual man A (navy tee, jeans)",
   "category": "character/npc",
   "district": "any",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "generator": "human",
   "seed": 101,
   "file_stem": "npc_man_casual_a",
@@ -136,12 +136,32 @@
         ]
       },
       "hair": {
-        "thick": 0.013,
+        "thick": 0.016,
         "smooth": 6,
-        "top_extra": 0.006
+        "top_extra": 0.012,
+        "locks": {
+          "count": 170,
+          "length": [
+            0.035,
+            0.06
+          ],
+          "width": [
+            0.014,
+            0.022
+          ],
+          "lift": 0.0025,
+          "thick": 0.0035,
+          "segments": 3,
+          "fringe_floor": 0.045
+        }
       }
     },
-    "texture_px": 2048
+    "texture_px": 2048,
+    "lod_tris": {
+      "0": 17500,
+      "1": 5500,
+      "2": 1800
+    }
   },
   "budget_class": "character",
   "pivot": "base_centre",

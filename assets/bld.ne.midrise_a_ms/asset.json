@@ -1,0 +1,93 @@
+{
+  "id": "bld.ne.midrise_a_ms",
+  "name": "Manhattan mid-rise A (brick and limestone) + Megascans brick/limestone",
+  "category": "building/residential",
+  "district": "NE",
+  "version": "0.2.0",
+  "generator": "midrise",
+  "seed": 17,
+  "file_stem": "bld_ne_midrise_a_ms",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "width_m": 24.0,
+    "depth_m": 18.0,
+    "ground_floor_m": 5.4,
+    "mezzanine_m": 4.2,
+    "shaft_floors": 10,
+    "floor_m": 3.3,
+    "crown_floors": 2,
+    "crown_floor_m": 3.6,
+    "crown_setback_m": 2.6,
+    "bays_front": 6,
+    "bays_side": 4,
+    "shaft_material": "brick",
+    "lot_line_side": "right"
+  },
+  "budget_class": "hero_building",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "source": {
+    "type": "procedural+scan",
+    "origin": "factory/generators/midrise.py (this repository)"
+  },
+  "license": {
+    "spdx": "LicenseRef-VYRACTO-Proprietary",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "7d5b8684-bd22-44a6-892d-b2c2d872a248",
+        "name": "Red Brick Wall",
+        "url": "https://www.fab.com/listings/7d5b8684-bd22-44a6-892d-b2c2d872a248",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Scan textures baked into GLB; never commit source or built GLB."
+      },
+      {
+        "id": "d8e4cf18-01f7-4e5c-bc6a-be51f317905c",
+        "name": "Roman Limestone Wall",
+        "url": "https://www.fab.com/listings/d8e4cf18-01f7-4e5c-bc6a-be51f317905c",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Scan textures baked into GLB; never commit source or built GLB."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": "building.d02.midrise_a",
+    "replaces": null,
+    "notes": "City Engine builds buildings in code today; loading a building GLB needs an engine integration task."
+  },
+  "texture_params": {
+    "brick": {
+      "scan": "red_brick_wall_tgzpcj3bw",
+      "color": [
+        0.92,
+        0.9,
+        0.88
+      ],
+      "n": 2048
+    },
+    "limestone_panel": {
+      "scan": "roman_limestone_wall_thzldg2qx",
+      "n": 2048,
+      "tile_to_m": 3.0
+    }
+  },
+  "bake_ao": {
+    "px": [
+      2048,
+      1024
+    ],
+    "samples": 96,
+    "distance_m": 2.0
+  },
+  "texture_max_px": 2048,
+  "normal_max_px": 1024,
+  "description": "Premium contemporary Manhattan-style residential mid-rise: limestone and granite base with double-height bronze storefronts and a recessed lobby, a hand-made brick shaft with deep reveals and bronze spandrels, stepped limestone cornice, set-back glazed crown with terrace. Original design.",
+  "tags": {
+    "biome": "temperate_northeast"
+  }
+}

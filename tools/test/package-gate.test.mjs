@@ -36,8 +36,8 @@ test('gate refuses: failed validation, stale policy, wrong asset, LOD mismatch, 
     assert.match((await gate({ ...val, lods: [] })).join(), /do not match recipe LODs/);
     assert.deepEqual(await gate(null), ['no validation report']);
     await appendFile(join(work, 'opt', val.lods[0].file), Buffer.from([0]));
-    assert.match((await gate(val)).join(), /changed since validation/);
+    assert.match((await gate(val)).join(), /changed (since|after) validation/);
     await rm(join(work, 'opt', val.lods[0].file));
-    assert.match((await gate(val)).join(), /ENOENT/);
+    assert.match((await gate(val)).join(), /ENOENT|is missing from/);
   } finally { await rm(root, { recursive: true, force: true }); }
 });

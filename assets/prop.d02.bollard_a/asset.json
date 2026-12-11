@@ -1,9 +1,9 @@
 {
   "id": "prop.d02.bollard_a",
-  "name": "Bronze bollard with light ring",
+  "name": "Cast security bollard",
   "category": "street_prop/bollard",
   "district": "D02",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "generator": "street",
   "seed": 13,
   "file_stem": "prop_d02_bollard_a",
@@ -32,5 +32,6 @@
     "suggested_id": null,
     "replaces": null,
     "notes": ""
-  }
+  },
+  "description": "Footed base ring, tapered body, recessed stainless band, chamfered domed cap."
 }

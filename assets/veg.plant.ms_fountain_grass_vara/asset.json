@@ -1,0 +1,62 @@
+{
+  "id": "veg.plant.ms_fountain_grass_vara",
+  "name": "Red fountain grass variant A (Megascans)",
+  "category": "vegetation/plant",
+  "district": "D02",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "veg_plant_ms_fountain_grass_vara",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "kind": "model",
+    "source_dir": "red_fountain_grass_slglz",
+    "model_glob": "standard/*_nonUE.gltf",
+    "material": "source",
+    "select": {
+      "0": "_VarA_LOD1$",
+      "1": "_VarA_LOD1$"
+    },
+    "decimate": {
+      "1": 0.368
+    }
+  },
+  "budget_class": "plant",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/b8248574-2b05-479e-88eb-05fc2a5647be",
+    "title": "Red fountain grass",
+    "local_dir": "third_party/fab/red_fountain_grass_slglz",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "b8248574-2b05-479e-88eb-05fc2a5647be",
+        "name": "Red fountain grass",
+        "url": "https://www.fab.com/listings/b8248574-2b05-479e-88eb-05fc2a5647be",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": ""
+  },
+  "description": "Purple fountain grass, coastal median and bed planting.",
+  "tags": {
+    "biome": "coastal_subtropical"
+  }
+}

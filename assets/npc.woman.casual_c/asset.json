@@ -3,7 +3,7 @@
   "name": "Casual woman C (rust tee, olive chinos)",
   "category": "character/npc",
   "district": "any",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "generator": "human",
   "seed": 203,
   "file_stem": "npc_woman_casual_c",
@@ -143,10 +143,30 @@
         "ear": 0.0,
         "back": -0.06,
         "smooth": 10,
-        "top_extra": 0.02
+        "top_extra": 0.02,
+        "locks": {
+          "count": 220,
+          "length": [
+            0.06,
+            0.11
+          ],
+          "width": [
+            0.014,
+            0.024
+          ],
+          "lift": 0.003,
+          "thick": 0.004,
+          "segments": 4,
+          "fringe_floor": 0.05
+        }
       }
     },
-    "texture_px": 2048
+    "texture_px": 2048,
+    "lod_tris": {
+      "0": 17500,
+      "1": 5500,
+      "2": 1800
+    }
   },
   "budget_class": "character",
   "pivot": "base_centre",

@@ -87,6 +87,41 @@ export async function fixture(recipePatch = {}, glbOpts = {}) {
 }
 
 
+export async function skinnedGlb({ compress, height = 1.7 }) {
+  await MeshoptEncoder.ready;
+  const doc = new Document();
+  const buf = doc.createBuffer();
+  // one quad standing on y=0, centred, bound to a single joint
+  const pos = new Float32Array([-0.2, 0, 0, 0.2, 0, 0, 0.2, height, 0, -0.2, height, 0]);
+  const acc = (type, arr) => doc.createAccessor().setType(type).setArray(arr).setBuffer(buf);
+  const prim = doc.createPrimitive().setMaterial(doc.createMaterial('vyr_skin'))
+    .setAttribute('POSITION', acc('VEC3', pos))
+    .setAttribute('NORMAL', acc('VEC3', new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1])))
+    .setAttribute('JOINTS_0', acc('VEC4', new Uint8Array(16)))
+    .setAttribute('WEIGHTS_0', acc('VEC4', new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0])))
+    .setIndices(acc('SCALAR', new Uint16Array([0, 1, 2, 0, 2, 3])));
+  const joint = doc.createNode('root_bone');
+  const ibm = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  const skin = doc.createSkin('rig').addJoint(joint).setInverseBindMatrices(acc('MAT4', ibm));
+  const node = doc.createNode('body').setMesh(doc.createMesh('body').addPrimitive(prim)).setSkin(skin);
+  doc.createScene().addChild(joint).addChild(node);
+  if (compress) await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+  return new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder }).writeBinary(doc);
+}
+
+export async function skinnedFixture({ withSource = true } = {}) {
+  const root = await mkdtemp(join(tmpdir(), 'vyr-custom-root-'));
+  const id = 'npc.test.missing';
+  await mkdir(join(root, 'assets', id), { recursive: true });
+  await writeFile(join(root, 'assets', id, 'asset.json'), JSON.stringify({ id, version: '0.0.1', budget_class: 'character', pivot: 'base_centre', lods: [0],
+    source: { type: 'procedural', origin: 'test' }, license: { spdx: 'CC0-1.0', third_party: [] } }));
+  await mkdir(join(root, 'work', id, 'opt'), { recursive: true });
+  await writeFile(join(root, 'work', id, 'opt', 'npc_test_missing_LOD0.glb'), await skinnedGlb({ compress: true }));
+  if (withSource) await writeFile(join(root, 'work', id, 'npc_test_missing_LOD0.glb'), await skinnedGlb({ compress: false }));
+  return { root, id };
+}
+
+
 /** Rewrites the JSON chunk of a GLB (rebuilding chunk lengths and padding). */
 export function rewriteGlbJson(bytes, edit) {
   const buf = Buffer.from(bytes);

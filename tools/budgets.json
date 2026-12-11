@@ -176,6 +176,66 @@
         0.3,
         12
       ]
+    },
+    "plant": {
+      "triangles": [
+        12000,
+        3000,
+        600
+      ],
+      "max_bytes": 3145728,
+      "height_m": [
+        0.2,
+        4
+      ],
+      "footprint_m": [
+        0.2,
+        5
+      ]
+    },
+    "material_swatch": {
+      "triangles": [
+        2
+      ],
+      "max_bytes": 4194304,
+      "height_m": [
+        0.5,
+        4
+      ],
+      "footprint_m": [
+        0.5,
+        4
+      ]
+    },
+    "decor_prop": {
+      "triangles": [
+        4000,
+        1000,
+        200
+      ],
+      "max_bytes": 2097152,
+      "height_m": [
+        0.05,
+        1.5
+      ],
+      "footprint_m": [
+        0.05,
+        1.5
+      ]
+    },
+    "district_backdrop": {
+      "triangles": [
+        300000
+      ],
+      "max_bytes": 33554432,
+      "height_m": [
+        5,
+        300
+      ],
+      "footprint_m": [
+        100,
+        3000
+      ]
     }
   },
   "max_texture_px": 2048,

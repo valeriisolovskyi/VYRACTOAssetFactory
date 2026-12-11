@@ -22,10 +22,30 @@ import { getBounds } from '@gltf-transform/functions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import validator from 'gltf-validator';
 import { parseGlb } from './lib/glb-container.mjs';
+import { hasKtx2Identifier, ktx2Structure } from './lib/ktx2.mjs';
 import { describeImages, summarizeIssues, isKtx2Notice, KTX2_COMPAT_NOTICES, PINNED_VALIDATOR_VERSION, POLICY_ID } from './lib/validator-policy.mjs';
 
 // Re-exported so callers and tests have one import point for the policy.
 export { describeImages, summarizeIssues, isKtx2Notice, KTX2_COMPAT_NOTICES, PINNED_VALIDATOR_VERSION, POLICY_ID };
+export { ktx2Structure };
+
+// Compatibility helpers for the PR #8 / #11 call sites (tools/package.mjs decode gate, helper tests).
+// They are thin views over the single policy implementation above (lib/validator-policy.mjs,
+// lib/glb-container.mjs, lib/ktx2.mjs); there is no second KTX2 or GLB parser.
+/** Per-image container facts in images[] order: { mimeType, ktx2Bytes, ktx2Valid, ktx2Problem }. */
+export function glbImageInfo(bytes) {
+  const glb = parseGlb(bytes);
+  if (!glb.ok) return [];
+  return glb.images.map((img) => {
+    const ktx2Bytes = hasKtx2Identifier(img.data);
+    const ktx2Problem = !img.data ? (img.problem ?? 'no payload') : ktx2Bytes ? ktx2Structure(img.data) : 'not KTX2';
+    return { mimeType: img.mimeType ?? null, ktx2Bytes, ktx2Valid: ktx2Bytes && ktx2Problem === null, ktx2Problem };
+  });
+}
+/** describeImages() plus the PR #8 field names (ktx2Bytes, ktx2Valid). Every KTX2 image is fully decoded. */
+export async function decodeImages(bytes) {
+  return (await describeImages(bytes)).map((im) => ({ ...im, ktx2Bytes: im.ktx2Identifier === true, ktx2Valid: im.ktx2Identifier === true && im.ktx2Problem === null }));
+}
 // Ported from PR #5: generated vegetation recipes live in work/<id>/recipe.json (tools/lib/recipe.mjs).
 import { recipePath as resolveRecipePath } from './lib/recipe.mjs';
 

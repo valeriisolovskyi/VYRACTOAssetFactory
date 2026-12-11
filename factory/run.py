@@ -26,14 +26,16 @@ if str(ROOT) not in sys.path:
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 
-from factory import bl, textures  # noqa: E402
-from factory.generators import building, tree, street, human  # noqa: E402
+from factory import bl, provenance, textures  # noqa: E402
+from factory.generators import building, tree, street, human, midrise, fab_import  # noqa: E402
 
 GENERATORS = {
     "building": {"module": building, "textures": ["travertine", "lime_render", "cedar", "limestone_paving", "leaf_atlas", "shop_interior", "canvas"]},
+    "midrise": {"module": midrise, "textures": ["brick", "limestone_panel", "bronze_panel", "granite_base", "window_atlas", "shop_interior", "lime_render", "limestone_paving", "leaf_atlas"]},
     "tree": {"module": tree, "textures": ["bark", "leaf_atlas"]},
     "human": {"module": human, "textures": [], "animations": True},
-    "street": {"module": street, "textures": ["lime_render", "cedar", "limestone_paving", "leaf_atlas", "asphalt", "concrete_sidewalk", "cobble_fan", "granite_curb"]},
+    "fab_import": {"module": fab_import, "textures": []},
+    "street": {"module": street, "textures": ["bronze_panel", "limestone_panel", "lime_render", "cedar", "limestone_paving", "leaf_atlas", "asphalt", "concrete_sidewalk", "cobble_fan", "granite_curb"]},
 }
 
 log = logging.getLogger("factory")
@@ -55,9 +57,12 @@ def make_textures(names, work: Path, overrides: dict) -> tuple[dict, dict]:
     for name in names:
         kw = overrides.get(name, {})
         t0 = time.time()
-        ts = textures.LIBRARY[name](**kw)
+        if "scan" in kw:   # recipe swaps a procedural set for a scanned Megascans surface
+            ts = textures.scan(kw["scan"], name, **{k: v for k, v in kw.items() if k != "scan"})
+        else:
+            ts = textures.LIBRARY[name](**kw)
         paths[name] = ts.save(work / "textures")
-        record[name] = {"generator": f"factory/textures.py:{textures.LIBRARY[name].__name__}", "params": {**ts.params, **kw},
+        record[name] = {"generator": "factory/textures.py:scan" if "scan" in kw else f"factory/textures.py:{textures.LIBRARY[name].__name__}", "params": {**ts.params, **kw},
                         "tile_m": ts.size_m, "size_px": int(ts.base.shape[0]),
                         "files": {k: str(v.relative_to(ROOT)) for k, v in paths[name].items()},
                         "seconds": round(time.time() - t0, 2)}
@@ -176,6 +181,7 @@ def preview(recipe: dict, objs, out: Path) -> list[str]:
 
 def build(asset_id: str, do_preview: bool) -> dict:
     recipe = load_recipe(asset_id)
+    provenance.check(recipe)   # third-party sources must carry licence + source identity (fails closed)
     gen = GENERATORS[recipe["generator"]]
     work = ROOT / "work" / asset_id
     work.mkdir(parents=True, exist_ok=True)
@@ -223,6 +229,7 @@ def build(asset_id: str, do_preview: bool) -> dict:
         "recipe_sha256": sha256(ROOT / "assets" / asset_id / "asset.json"),
         "generator": f"factory/generators/{recipe['generator']}.py", "seed": recipe.get("seed"),
         "params": recipe.get("params", {}), "textures": tex_record, "lods": lods,
+        "source": recipe.get("source"), "license": recipe.get("license"),
         "previews": extra.get("previews", []), "info": {k: v for k, v in extra.items() if k.endswith("_info")},
         "tools": {"blender": bpy.app.version_string, "python": platform.python_version(), "numpy": np.__version__},
         "built_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "seconds": round(time.time() - t_start, 1),

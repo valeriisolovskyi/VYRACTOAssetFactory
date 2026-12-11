@@ -1,0 +1,73 @@
+{
+  "id": "prop.decor.ms_flower_pot_a",
+  "name": "Terracotta flower pot, small (Megascans)",
+  "category": "prop/decor",
+  "district": "D02",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "prop_decor_ms_flower_pot_a",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "kind": "model",
+    "source_dir": "flower_pot_tmckfishw",
+    "model_glob": "*_tier_2.gltf",
+    "material": "source",
+    "decimate": {
+      "1": 0.3
+    }
+  },
+  "budget_class": "decor_prop",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "texture_max_px": 512,
+  "normal_max_px": 512,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/0c9129fc-39d6-447d-9dc1-22c1a3050864",
+    "title": "Flower Pot",
+    "local_dir": "third_party/fab/flower_pot_tmckfishw",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "0c9129fc-39d6-447d-9dc1-22c1a3050864",
+        "name": "Flower Pot",
+        "url": "https://www.fab.com/listings/0c9129fc-39d6-447d-9dc1-22c1a3050864",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": ""
+  },
+  "description": "Scanned 14 cm terracotta pot (window sills, balconies, cafe tables).",
+  "preview": {
+    "shots": [
+      {
+        "name": "hero",
+        "loc": [
+          0.15400000000000003,
+          -0.336,
+          0.10500000000000001
+        ],
+        "target": [
+          0,
+          0,
+          0.06300000000000001
+        ],
+        "lens": 40
+      }
+    ]
+  }
+}

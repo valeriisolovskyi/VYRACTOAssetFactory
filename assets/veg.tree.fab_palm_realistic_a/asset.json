@@ -1,0 +1,86 @@
+{
+  "id": "veg.tree.fab_palm_realistic_a",
+  "name": "Palm tree, realistic (Next Spring, CC-BY)",
+  "category": "vegetation/tree",
+  "district": "D02",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "veg_tree_fab_palm_realistic_a",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "kind": "model",
+    "source_dir": "realistic_palm",
+    "model_glob": "*.fbx",
+    "texture_px": 1024,
+    "materials": {
+      "Leaf": {
+        "base": "Leaf_Atlas.tga",
+        "alpha_clip": true,
+        "double_sided": true
+      },
+      "Trunk": {
+        "base": "Trunk_Atlas.png",
+        "normal": "Trunk_Atlas_Normal.png",
+        "alpha_clip": false
+      }
+    },
+    "decimate": {
+      "0": 0.04,
+      "1": 0.01
+    },
+    "scale_to_height_m": 12.0
+  },
+  "budget_class": "tree",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/4320bd1a-a437-421f-a9ee-0f91bd55fe2b",
+    "title": "Realistic Palm Model",
+    "local_dir": "third_party/fab/realistic_palm",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "CC-BY-4.0",
+    "attribution": "\"Realistic Palm Model\" by Next Spring (Fab), CC-BY 4.0",
+    "third_party": [
+      {
+        "id": "4320bd1a-a437-421f-a9ee-0f91bd55fe2b",
+        "name": "Realistic Palm Model",
+        "url": "https://www.fab.com/listings/4320bd1a-a437-421f-a9ee-0f91bd55fe2b",
+        "license": "CC-BY-4.0",
+        "notes": "Credit required."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": ""
+  },
+  "description": "High-poly realistic palm, decimated for the web.",
+  "preview": {
+    "shots": [
+      {
+        "name": "hero",
+        "loc": [
+          10,
+          -24,
+          6
+        ],
+        "target": [
+          0,
+          0,
+          6.5
+        ],
+        "lens": 35
+      }
+    ]
+  }
+}
