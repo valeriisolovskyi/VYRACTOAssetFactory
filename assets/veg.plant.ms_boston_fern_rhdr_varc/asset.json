@@ -1,0 +1,59 @@
+{
+  "id": "veg.plant.ms_boston_fern_rhdr_varc",
+  "name": "Boston Fern variant C (Megascans)",
+  "category": "vegetation/plant",
+  "district": "ALL",
+  "version": "0.1.0",
+  "generator": "fab_import",
+  "seed": 0,
+  "file_stem": "veg_plant_ms_boston_fern_rhdr_varc",
+  "lods": [
+    0,
+    1
+  ],
+  "params": {
+    "kind": "model",
+    "source_dir": "boston_fern_rhdrc",
+    "model_glob": "standard/rhDrC_tier_2_nonUE.gltf",
+    "material": "source",
+    "select": {
+      "0": "^SM_rhDrC_VarC$",
+      "1": "^SM_rhDrC_VarC_LOD1$"
+    }
+  },
+  "budget_class": "plant",
+  "pivot": "base_centre",
+  "front": "+Z",
+  "texture_max_px": 1024,
+  "normal_max_px": 1024,
+  "source": {
+    "type": "fab",
+    "origin": "https://www.fab.com/listings/55b75d85-76f7-41b0-bafb-6265df677066",
+    "title": "Boston Fern",
+    "local_dir": "third_party/fab/boston_fern_rhdrc",
+    "redistributable": false
+  },
+  "license": {
+    "spdx": "LicenseRef-Fab-Standard",
+    "attribution": null,
+    "third_party": [
+      {
+        "id": "55b75d85-76f7-41b0-bafb-6265df677066",
+        "name": "Boston Fern",
+        "url": "https://www.fab.com/listings/55b75d85-76f7-41b0-bafb-6265df677066",
+        "license": "LicenseRef-Fab-Standard",
+        "tier": "professional",
+        "notes": "Not redistributable standalone; never commit source or built GLB (docs/FAB.md)."
+      }
+    ]
+  },
+  "engine": {
+    "suggested_id": null,
+    "replaces": null,
+    "notes": ""
+  },
+  "description": "Scanned Boston Fern, variant C.",
+  "tags": {
+    "biome": "coastal_subtropical+temperate_northeast"
+  }
+}
