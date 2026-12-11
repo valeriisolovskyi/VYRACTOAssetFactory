@@ -2,12 +2,15 @@
 # usage: python3 gen_ms_recipes.py <map.json>  map: {source_dir: [slug, title, listing_id, biome]}
 import json,glob,re,copy,os,sys
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+sys.path.insert(0, os.getcwd())
+from factory import fab_paths  # same path-safety policy as the importer
 T=json.load(open("assets/veg.plant.ms_lady_palm_a/asset.json"))
 M=json.load(open(sys.argv[1])); made=[]
 for d,(slug,title,lid,biome) in M.items():
-    g=glob.glob(f"third_party/fab/{d}/standard/*_nonUE.gltf") or glob.glob(f"third_party/fab/{d}/*.gltf")
+    src=fab_paths.source_dir(d)
+    g=[str(p) for p in (fab_paths.source_glob(src,"standard/*_nonUE.gltf",recursive=False) or fab_paths.source_glob(src,"*.gltf",recursive=False))]
     if not g: print("NO GLTF",d); continue
-    rel=os.path.relpath(g[0],f"third_party/fab/{d}")
+    rel=os.path.relpath(g[0],str(src))
     G=json.load(open(g[0])); acc=G["accessors"]; tris={}
     for n in G["nodes"]:
         if "mesh" in n: tris[n.get("name","")]=sum(acc[q["indices"]]["count"]//3 for q in G["meshes"][n["mesh"]]["primitives"] if "indices" in q)

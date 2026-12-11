@@ -26,7 +26,7 @@ if str(ROOT) not in sys.path:
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 
-from factory import bl, textures  # noqa: E402
+from factory import bl, provenance, textures  # noqa: E402
 from factory.generators import building, tree, street, human, midrise, fab_import  # noqa: E402
 
 GENERATORS = {
@@ -181,6 +181,7 @@ def preview(recipe: dict, objs, out: Path) -> list[str]:
 
 def build(asset_id: str, do_preview: bool) -> dict:
     recipe = load_recipe(asset_id)
+    provenance.check(recipe)   # third-party sources must carry licence + source identity (fails closed)
     gen = GENERATORS[recipe["generator"]]
     work = ROOT / "work" / asset_id
     work.mkdir(parents=True, exist_ok=True)
@@ -228,6 +229,7 @@ def build(asset_id: str, do_preview: bool) -> dict:
         "recipe_sha256": sha256(ROOT / "assets" / asset_id / "asset.json"),
         "generator": f"factory/generators/{recipe['generator']}.py", "seed": recipe.get("seed"),
         "params": recipe.get("params", {}), "textures": tex_record, "lods": lods,
+        "source": recipe.get("source"), "license": recipe.get("license"),
         "previews": extra.get("previews", []), "info": {k: v for k, v in extra.items() if k.endswith("_info")},
         "tools": {"blender": bpy.app.version_string, "python": platform.python_version(), "numpy": np.__version__},
         "built_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "seconds": round(time.time() - t_start, 1),
