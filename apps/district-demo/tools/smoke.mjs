@@ -48,7 +48,7 @@ for (const district of ['ne', 'coastal']) {
   check(`${district}: boots`, !err, err ?? '');
   if (err) continue;
   const st = await page.evaluate(() => window.__district.stats());
-  check(`${district}: all kit assets load`, st.missing.length === 0 && st.assets > 10, `${st.assets} assets, ${st.instances} instances, ${(st.triangles / 1e6).toFixed(2)} M tris, missing ${st.missing.join(',') || 'none'}`);
+  check(`${district}: all kit assets load`, st.missing.length === 0 && st.assets > 10, `${st.assets} assets, ${st.instances} instances, ${(st.lod0TrianglesAllPlacements / 1e6).toFixed(2)} M LOD0 tris (unculled), missing ${st.missing.join(',') || 'none'}`);
   const hasAvatar = st.player !== null;
   check(`${district}: avatar loaded`, hasAvatar, st.avatar);
   if (hasAvatar) {

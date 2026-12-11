@@ -1,0 +1,63 @@
+# District demo (apps/district-demo): typecheck, packer + licence tests, LOD telemetry and bench unit
+# tests, production build on synthetic stand-in assets, and browser checks that every broken start
+# ends in a controlled error. The real assets are Fab-licensed and never leave the owner's machine,
+# so the real-asset smoke (tools/smoke.mjs) and hardware benchmarks are run locally, not here.
+name: district-demo
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: district-demo-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  demo:
+    name: District demo (typecheck, tests, build, error states)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/district-demo
+    steps:
+      - uses: actions/checkout@v5
+      - name: Fetch PR #11 branch (licence policy must be byte-identical to it)
+        working-directory: .
+        run: git fetch --depth=1 origin claude/project-thread-ydn7dl:refs/remotes/origin/claude/project-thread-ydn7dl
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: pip install numpy pillow
+      - name: Install (district demo + shared avatar runtime)
+        run: |
+          npm ci
+          npm --prefix ../avatar-editor ci
+      - name: Typecheck
+        run: npx tsc --noEmit
+      - name: Packer tests (required/optional, validator + licence + source gates, staging, shared policy)
+        run: node --test tools/test/pack.test.mjs
+      - name: LOD telemetry, bench and sun/weather unit tests
+        run: |
+          node --experimental-strip-types tools/test-lod-select.ts
+          node --experimental-strip-types tools/test-bench.ts
+          node --experimental-strip-types tools/test-sun-weather.ts
+      - name: Pack stand-in assets (target public) and bake ground textures
+        run: |
+          node tools/make-fixture-assets.mjs "$RUNNER_TEMP/fx"
+          node tools/pack.mjs --target public "$RUNNER_TEMP/fx/work"
+          python3 ../../tools/district/bake_ground.py public/ground --size 256
+      - name: Build
+        run: npm run build
+      - name: Browser (Playwright Chromium, SwiftShader)
+        run: |
+          npm i --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Controlled failures (missing / corrupt / unpacked assets, no WebGL) + valid boot
+        run: node tools/test-errors.mjs dist

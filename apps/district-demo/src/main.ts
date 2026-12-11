@@ -33,6 +33,7 @@ import { makeLayout, rng } from './layout';
 import { Player, Walker } from './player';
 import { buildGround, InstanceField } from './world';
 import { FrameStats, LOWER, TIERS, gpuName, probeTier, type Tier } from './quality';
+import { BENCH_SCHEMA, GpuTimer, estimateGpuMemory, isSoftwareRenderer, makeReport, route, summarize, type FrameSample } from './bench';
 import './styles.css';
 
 const EDITOR_KEY = 'vyracto.avatar-editor.config.v1';
@@ -40,12 +41,26 @@ const params = new URLSearchParams(location.search);
 const districtId: DistrictId = params.get('district') === 'coastal' ? 'coastal' : 'ne';
 const kit = KITS[districtId];
 
-// --- renderer / scene ------------------------------------------------------------------------
+// --- controlled failure: one overlay, no half-working demo --------------------------------------
 const app = document.getElementById('app')!;
+/** Show a full-screen error, expose it to tests (window.__district.error) and stop. */
+function fatal(message: string): never {
+  const box = document.createElement('div');
+  box.className = 'fatal';
+  box.setAttribute('role', 'alert');
+  box.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:2em;background:#15181c;color:#f3f3f3;font:16px/1.5 system-ui,sans-serif;z-index:100;white-space:pre-wrap;text-align:center';
+  box.textContent = `Демо не может запуститься.\n\n${message}`;
+  document.body.append(box);
+  const w = window as unknown as { __district?: { ready: boolean; error?: string } };
+  w.__district = { ...(w.__district ?? {}), ready: false, error: message };
+  throw new Error(message);
+}
+
+// --- renderer / scene ------------------------------------------------------------------------
 // GPU probe on a throwaway context: the tier decides MSAA, which is fixed when the renderer is created.
 const GPU = (() => {
   const gl = document.createElement('canvas').getContext('webgl2');
-  if (!gl) return 'unknown';
+  if (!gl) fatal('WebGL 2 недоступен в этом браузере (нужен для three.js). Включите аппаратное ускорение или обновите браузер.');
   const name = gpuName(gl);
   gl.getExtension('WEBGL_lose_context')?.loseContext();
   return name;
@@ -54,7 +69,21 @@ const qParam = params.get('quality');
 const autoQuality = !qParam || qParam === 'auto';
 let tier: Tier = !autoQuality && qParam in TIERS ? (qParam as Tier) : probeTier(GPU);
 // MSAA costs a lot of fill rate on integrated GPUs: off on the low tier (and if auto later drops to low)
-const renderer = new WebGLRenderer({ antialias: tier !== 'low', powerPreference: 'high-performance', preserveDrawingBuffer: params.has('capture') });
+const renderer = (() => {
+  try {
+    return new WebGLRenderer({ antialias: tier !== 'low', powerPreference: 'high-performance', preserveDrawingBuffer: params.has('capture') });
+  } catch (e) {
+    return fatal(`Не удалось создать WebGL-контекст: ${(e as Error).message}`);
+  }
+})();
+renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  try {
+    fatal('WebGL-контекст потерян (драйвер или нехватка видеопамяти). Перезагрузите страницу; при повторе выберите ?quality=low.');
+  } catch {
+    /* overlay shown */
+  }
+});
 renderer.outputColorSpace = SRGBColorSpace;
 renderer.toneMapping = ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.55;
@@ -276,17 +305,50 @@ interface DistrictApi {
   npc?: (i: number) => [number, number, number, number] | null;
   /** Capture mode (?capture): advance n frames of dt seconds and render the last one. */
   frame?: (n: number, dt?: number) => void;
+  /** Benchmark: fixed camera route for `seconds` of real frames; resolves with the bench report (README "Benchmark"). */
+  bench?: (opts?: { seconds?: number; warmup?: number; maxFrames?: number }) => Promise<unknown>;
 }
 const api: DistrictApi = { ready: false };
 (window as unknown as { __district: DistrictApi }).__district = api;
 
+interface PackReport {
+  ok: boolean;
+  target: string;
+  included: { id: string; kind: string }[];
+  skipped: { id: string; kind: string; reason: string }[];
+  rejected: { id: string; kind: string; problems: string[] }[];
+}
+
+/** The packer's report (tools/pack.mjs): no report or a failed pack = not a runnable demo. */
+async function packReport(): Promise<PackReport> {
+  let r: Response;
+  try {
+    r = await fetch('models/pack-report.json', { cache: 'no-cache' });
+  } catch (e) {
+    throw new Error(`models/pack-report.json не загружается (${(e as Error).message}). Соберите демо: tools/pack.sh --target internal <папки ассетов>`);
+  }
+  if (!r.ok) throw new Error(`Демо не упаковано: нет models/pack-report.json (HTTP ${r.status}). Соберите: tools/pack.sh --target internal <папки ассетов>`);
+  const rep = (await r.json()) as PackReport;
+  if (!rep.ok) throw new Error('Упаковка ассетов завершилась с ошибкой (models/pack-report.json, ok=false).');
+  return rep;
+}
+
 async function boot() {
   const layout = makeLayout(kit, 7);
+  const pr = await packReport();
+  const used = new Set(layout.placements.map((p) => p.id));
+  const included = new Set(pr.included.map((i) => i.id));
+  const requiredHere = [...pr.included, ...pr.skipped, ...pr.rejected].filter((a) => a.kind === 'required' && used.has(a.id)).map((a) => a.id);
+  const absent = requiredHere.filter((id) => !included.has(id));
+  if (absent.length) throw new Error(`Нет обязательных ассетов: ${absent.join(', ')}`);
   setStatus('загрузка улиц…');
   const ground = await buildGround(renderer, kit, layout, 'ground/');
   scene.add(ground);
   setStatus('загрузка зданий и растений…');
   await field.load(loader, 'models/', layout.placements, (d, t) => setStatus(`загрузка ассетов ${d}/${t}…`));
+  const failedRequired = requiredHere.filter((id) => field.stats.missing.includes(id));
+  if (failedRequired.length) throw new Error(`Обязательные ассеты не загрузились: ${failedRequired.join(', ')}`);
+  if (field.stats.missing.length) console.warn('optional assets not loaded:', field.stats.missing.join(', '));
   const group = field.group;
   const stats = field.stats;
   scene.add(group);
@@ -375,9 +437,10 @@ async function boot() {
     atmo.update(dt, player ? player.pos : camera.position, camera.position);
     if (draw) renderer.render(scene, camera);
   };
+  let benchRunning = false;
   const tick = () => {
     const dt = Math.min(clock.getDelta(), 0.1);
-    if (capture) {
+    if (capture || benchRunning) {
       requestAnimationFrame(tick);
       return;
     }
@@ -421,8 +484,11 @@ async function boot() {
     geometries: renderer.info.memory.geometries,
     walkers: walkers.length,
     avatar: playerCfgSource,
+    // actual three.js renderer counters for the last rendered frame (all passes incl. shadow maps)
     calls: renderer.info.render.calls,
     rendered_triangles: renderer.info.render.triangles,
+    // instancing-layer estimate for the main pass (src/lod-select.ts), never a GPU measurement
+    frame_estimate: field.lastFrame,
     player: player ? [player.pos.x, player.pos.z] : null,
     state: player?.state ?? null,
   });
@@ -456,14 +522,116 @@ async function boot() {
     const p = w.avatar.root.position;
     return [p.x, p.y, p.z, w.avatar.root.rotation.y];
   };
+  api.bench = async ({ seconds = 20, warmup = 2, maxFrames = 100000 } = {}) => {
+    if (benchRunning) throw new Error('bench already running');
+    benchRunning = true;
+    const wasFrozen = frozen;
+    frozen = true; // the player stands still; the camera follows the fixed route
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    const timer = new GpuTimer(gl);
+    const samples: (FrameSample & { frame: number })[] = [];
+    const lod: Record<string, number[]> = {};
+    let visible = 0, shadowOnly = 0, culled = 0, total = 0, estCalls = 0, estTris = 0;
+    const raf = () => new Promise<number>((r) => requestAnimationFrame(r));
+    try {
+      let prev = await raf();
+      const t0 = prev;
+      let frame = 0;
+      for (;;) {
+        const now = await raf();
+        const el = (now - t0) / 1000;
+        if (el > warmup + seconds || samples.length >= maxFrames) break;
+        const pose = route(Math.min(1, Math.max(0, (el - warmup) / seconds)));
+        camera.position.set(...pose.eye);
+        camera.lookAt(new Vector3(...pose.target));
+        const c0 = performance.now();
+        timer.begin(frame);
+        step(Math.min((now - prev) / 1000, 0.1));
+        timer.end();
+        const cpu = performance.now() - c0;
+        timer.poll();
+        if (el >= warmup) {
+          samples.push({ frame, interval: now - prev, cpu, gpu: null, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles });
+          const u = field.lastFrame;
+          for (const [k, v] of Object.entries(u.byCategory)) lod[k] = v.visible.map((n, i) => (lod[k]?.[i] ?? 0) + n);
+          visible += u.visible;
+          shadowOnly += u.shadowOnly;
+          culled += u.culled;
+          total += u.total;
+          estCalls += u.estimatedDrawCalls;
+          estTris += u.triangles;
+        }
+        prev = now;
+        frame++;
+      }
+      for (let i = 0; i < 10; i++) {
+        await raf();
+        timer.poll();
+      }
+    } finally {
+      benchRunning = false;
+      frozen = wasFrozen;
+    }
+    for (const s of samples) s.gpu = timer.results.get(s.frame) ?? null;
+    const n = Math.max(1, samples.length);
+    const mem = estimateGpuMemory(scene, renderer, TIERS[tier].shadowMap);
+    return makeReport(
+      { gpu: GPU, software_renderer: isSoftwareRenderer(GPU), user_agent: navigator.userAgent, viewport: [innerWidth, innerHeight], device_pixel_ratio: renderer.getPixelRatio(), tier, district: districtId, gpu_timer: timer.available },
+      summarize(samples),
+      {
+        route: 'street walk (pedestrian eye height) then rooftop orbit r=70 m',
+        duration_s: seconds,
+        warmup_s: warmup,
+        placements: total / n,
+        instances_visible_avg: Math.round(visible / n),
+        instances_shadow_only_avg: Math.round(shadowOnly / n),
+        instances_culled_avg: Math.round(culled / n),
+        visible_by_category_and_lod_avg: Object.fromEntries(Object.entries(lod).map(([k, v]) => [k, v.map((x) => Math.round(x / n))])),
+        // frames.draw_calls / frames.triangles are three.js renderer.info (actual, all passes incl. shadows);
+        // these two are the instancing layer's ESTIMATE for the main pass only
+        draw_calls_estimated_main_pass_avg: Math.round(estCalls / n),
+        triangles_estimated_main_pass_avg: Math.round(estTris / n),
+        pedestrians_visible: walkers.filter((w) => w.avatar.root.visible).length,
+        gpu_memory_estimate_mb: Object.fromEntries(Object.entries(mem).map(([k, v]) => [k, Math.round(v / 1e5) / 10])),
+        renderer_memory: { geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures },
+        programs: renderer.info.programs?.length ?? null,
+      },
+    );
+  };
   api.frame = (n, dt = 1 / 30) => {
     for (let i = 0; i < n; i++) step(dt, i === n - 1);
   };
   api.ready = true;
+
+  // ?bench=<seconds>: manual hardware benchmark (README "Benchmark"): runs once, shows the summary and
+  // offers the JSON report as a download.
+  const benchParam = params.get('bench');
+  if (benchParam) {
+    setTimeout(async () => {
+      setStatus(`бенчмарк ${benchParam} с…`);
+      const rep = (await api.bench!({ seconds: Number(benchParam) || 20 })) as ReturnType<typeof makeReport>;
+      const f = rep.frames;
+      const blob = new Blob([JSON.stringify(rep, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `district-bench-${districtId}-${tier}-${Date.now()}.json`;
+      a.textContent = 'скачать отчёт (JSON)';
+      setStatus(`${BENCH_SCHEMA}: ${rep.evidence} · ${f.avg_fps} fps средн. · 1% low ${f.low_1pct_fps} fps · CPU ${f.cpu_ms.avg} мс · GPU ${f.gpu_ms?.avg ?? 'н/д'} мс · ${f.draw_calls.avg} draw calls · `);
+      status.append(a);
+      (window as unknown as { __benchReport: unknown }).__benchReport = rep;
+    }, 3000);
+  }
 }
 
 boot().catch((e: unknown) => {
   console.error(e);
   setStatus(`Ошибка загрузки: ${(e as Error).message}`);
-  api.error = String(e);
+  api.ready = false;
+  api.error = String((e as Error).message ?? e);
+  renderer.setAnimationLoop(null);
+  try {
+    fatal((e as Error).message ?? String(e));
+  } catch {
+    /* overlay shown; nothing else runs */
+  }
 });

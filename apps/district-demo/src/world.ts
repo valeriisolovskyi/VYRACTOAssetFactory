@@ -28,6 +28,7 @@ import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Kit } from './kits';
 import { lodReady, sloppy, thinFoliage } from './lod';
 import { TIERS, type Quality } from './quality';
+import { selectLevels, tallyFrame, type AssetFrame, type FrameTally } from './lod-select';
 import { CURB_H, EXTENT, LINE, ROAD_HALF, type Layout, type Placement, type Rect } from './layout';
 
 const FAR = EXTENT + 60;
@@ -268,6 +269,8 @@ interface AssetLods {
   centreY: number;
   /** levels[l] = InstancedMeshes of that level, one per part */
   levels: InstancedMesh[][];
+  /** Triangles of one instance per level (sum over parts), computed once. */
+  levelTris?: number[];
 }
 
 const TINTABLE = /brick|limestone_panel|lime_render|travertine|stucco/i;
@@ -276,19 +279,23 @@ export interface InstanceStats {
   assets: number;
   missing: string[];
   instances: number;
-  drawCalls: number;
-  triangles: number;
+  /** InstancedMeshes created at load (all levels, all parts): a static count, NOT draw calls per frame. */
+  instancedMeshes: number;
+  /** LOD0 triangles x every placement: the unculled worst case, NOT what a frame submits
+   *  (per-frame numbers: lastFrame). */
+  lod0TrianglesAllPlacements: number;
 }
 
 const categoryOf = (id: string): Category => (id.startsWith('veg.tree.') ? 'tree' : id.startsWith('veg.plant.') ? 'plant' : id.startsWith('bld.') ? 'building' : 'prop');
 
 export class InstanceField {
   readonly group = new Group();
-  readonly stats: InstanceStats = { assets: 0, missing: [], instances: 0, drawCalls: 0, triangles: 0 };
+  readonly stats: InstanceStats = { assets: 0, missing: [], instances: 0, instancedMeshes: 0, lod0TrianglesAllPlacements: 0 };
   private assets: AssetLods[] = [];
   private frustum = new Frustum();
   private pv = new Matrix4();
   private sphere = new Sphere();
+  private centre = new Vector3();
   quality: Quality = TIERS.high;
 
   async load(loader: GLTFLoader, assetBase: string, placements: Placement[], onProgress?: (done: number, total: number) => void) {
@@ -375,9 +382,9 @@ export class InstanceField {
         this.assets.push({ id, category, list, matrices, radius: Math.max(radius, size.y / 2), centreY: (box.min.y + box.max.y) / 2, levels });
         for (const part of parts) {
           const tris = (part.geometry.index ? part.geometry.index.count : part.geometry.attributes.position!.count) / 3;
-          this.stats.triangles += tris * list.length;
+          this.stats.lod0TrianglesAllPlacements += tris * list.length;
         }
-        this.stats.drawCalls += parts.length;
+        this.stats.instancedMeshes += levels.reduce((n, lv) => n + lv.length, 0);
         this.stats.instances += list.length;
         onProgress?.(++done, byId.size);
       }),
@@ -385,6 +392,12 @@ export class InstanceField {
   }
 
   /** Cull + LOD for this camera. shadowFocus keeps shadow casters near the player even off-screen. */
+  /** Last update(): submitted instances per category and LOD level, and how many were culled. */
+  /** Telemetry of the last update(): instances per category and active LOD (visible / shadow-only),
+   *  culled count, triangles from the ACTIVE LOD geometries and an ESTIMATED geometry-level draw-call
+   *  count (src/lod-select.ts). Real draw calls: renderer.info.render.calls. */
+  lastFrame: FrameTally = tallyFrame([]);
+
   update(camera: Camera, shadowFocus: Vector3) {
     camera.updateMatrixWorld();
     this.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -392,26 +405,19 @@ export class InstanceField {
     const cam = camera.position;
     const Q = this.quality;
     const tmp = new Matrix4();
-    const pos = new Vector3();
     const shadowR = Q.shadowHalf * 0.9;
+    const inView = (x: number, y: number, z: number, r: number) => this.frustum.intersectsSphere(this.sphere.set(this.centre.set(x, y, z), r));
+    const frames: AssetFrame[] = [];
     for (const a of this.assets) {
       const counts = a.levels.map(() => 0);
       const limits: [number, number, number] =
         a.category === 'tree' ? Q.tree : a.category === 'plant' ? Q.plant : a.category === 'prop' ? [Q.prop, Q.prop, Q.prop] : Q.building;
+      // off-screen: keep only shadow casters close to the player (their shadows are on screen)
+      const casts = a.category === 'tree' || a.category === 'building';
+      const sel = selectLevels(a.list, a.centreY, a.radius, cam, limits, a.levels.length, inView, casts, shadowFocus, shadowR);
       for (let i = 0; i < a.list.length; i++) {
-        const p = a.list[i]!;
-        pos.set(p.x, p.y + a.centreY * p.scale, p.z);
-        const d = pos.distanceTo(cam);
-        if (d > limits[2]) continue;
-        this.sphere.set(pos, a.radius);
-        const inView = this.frustum.intersectsSphere(this.sphere);
-        if (!inView) {
-          // off-screen: keep only shadow casters close to the player (their shadows are on screen)
-          const casts = a.category === 'tree' || a.category === 'building';
-          if (!casts || Math.hypot(p.x - shadowFocus.x, p.z - shadowFocus.z) > shadowR + a.radius) continue;
-        }
-        let level = d < limits[0] ? 0 : d < limits[1] ? 1 : 2;
-        level = Math.min(level, a.levels.length - 1);
+        const level = sel.level[i]!;
+        if (level < 0) continue;
         const slot = counts[level]!++;
         for (const inst of a.levels[level]!) {
           tmp.multiplyMatrices(a.matrices[i]!, inst.userData.local as Matrix4);
@@ -419,6 +425,8 @@ export class InstanceField {
           if (inst.instanceColor && a.list[i]!.tint) inst.setColorAt(slot, new Color().setRGB(...a.list[i]!.tint!));
         }
       }
+      a.levelTris ??= a.levels.map((lv) => lv.reduce((t, inst) => t + (inst.geometry.index ? inst.geometry.index.count : inst.geometry.attributes.position!.count) / 3, 0));
+      frames.push({ category: a.category, sel, levelTris: a.levelTris, levelParts: a.levels.map((lv) => lv.length) });
       a.levels.forEach((lv, l) => {
         for (const inst of lv) {
           inst.count = counts[l]!;
@@ -430,6 +438,7 @@ export class InstanceField {
         }
       });
     }
+    this.lastFrame = tallyFrame(frames);
   }
 
   /** Triangles submitted per category and LOD in the last update (main pass). */

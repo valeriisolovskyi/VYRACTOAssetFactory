@@ -5,3 +5,6 @@ public/ground/
 public/basis/
 public/wardrobe/
 smoke-out/
+public/models.pack-report.json
+public/.models.*
+bench-out/
