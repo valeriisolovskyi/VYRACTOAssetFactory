@@ -16,7 +16,9 @@ const sha = (b) => createHash('sha256').update(b).digest('hex');
 
 const OWN = { spdx: 'LicenseRef-VYRACTO-Proprietary', attribution: null, third_party: [] };
 const FAB = { spdx: 'LicenseRef-Fab-Standard', attribution: null, third_party: [{ id: 'l1', name: 'Fab plant', url: 'https://www.fab.com/listings/l1', license: 'LicenseRef-Fab-Standard' }] };
-const CCBY = { spdx: 'CC-BY-4.0', attribution: '"Palm" by A (Fab), CC-BY 4.0', third_party: [] };
+// A CC-BY Fab import declares its source in license.third_party (the top-level spdx alone is not a
+// declaration: tools/test/license-policy.test.mjs L13).
+const CCBY = { spdx: 'CC-BY-4.0', attribution: '"Palm" by A (Fab), CC-BY 4.0', third_party: [{ id: 'p1', name: 'Palm', url: 'https://x', license: 'CC-BY-4.0' }] };
 
 /**
  * Factory-shaped asset dir: <root>/work/<id>/opt/<stem>_LOD0.glb + <root>/work/<id>/validation.json,

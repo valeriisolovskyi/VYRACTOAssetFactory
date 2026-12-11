@@ -42,7 +42,23 @@ class TestProvenance(unittest.TestCase):
         r = {"id": "veg.p", "generator": "fab_import", "license": {"spdx": "CC-BY-4.0", "attribution": "", "third_party": []}}
         self.assertTrue(any("requires license.attribution" in p for p in provenance.problems(r)))
         r["license"]["attribution"] = '"Palm" by X, CC-BY 4.0'
+        # PR #16 audit: a credited top-level CC-BY spdx is not a declaration of the source
+        self.assertTrue(any("license.third_party is empty" in p for p in provenance.problems(r)))
+        r["license"]["third_party"] = [{"id": "p", "url": "https://www.fab.com/listings/p", "license": "CC-BY-4.0"}]
         self.assertEqual(provenance.problems(r), [])
+
+    def test_top_level_spdx_is_not_a_third_party_declaration(self):
+        # Same rule as tools/lib/license-policy.mjs: only license.third_party entries declare sources.
+        for spdx, extra in (("CC0-1.0", {}), ("CC-BY-4.0", {"attribution": "x"}), ("LicenseRef-Fab-Standard", {})):
+            for use in ({"generator": "fab_import"}, {"params": {"source_dir": "x"}}, {"texture_params": {"brick": {"scan": "red_brick"}}}):
+                for tp in ([], None):
+                    lic = {"spdx": spdx, **extra, **({"third_party": tp} if tp is not None else {})}
+                    r = {"id": "x", **use, "license": lic}
+                    self.assertTrue(any("license.third_party is empty" in p for p in provenance.problems(r)), (spdx, use, tp))
+
+    def test_third_party_entry_cannot_be_own_licence(self):
+        r = {**OWN, "generator": "fab_import", "license": {**OWN["license"], "third_party": [{**FAB, "license": "LicenseRef-VYRACTO-Proprietary"}]}}
+        self.assertTrue(any("unknown licence" in p for p in provenance.problems(r)))
 
     def test_every_recipe_in_repo_passes(self):
         bad = []

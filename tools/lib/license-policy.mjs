@@ -10,7 +10,11 @@
 //    The most restrictive component decides.
 //  - A recipe that is built from third-party sources (fab_import generator, a scan texture, a
 //    source.type mentioning fab/scan/third_party, source.redistributable === false) but declares no
-//    third-party licence is INCOMPLETE and rejected.
+//    third-party licence is INCOMPLETE and rejected. The declaration must be explicit: at least one
+//    license.third_party entry whose licence is a third-party class (permissive, attribution or
+//    restricted). The recipe's own license.spdx is never such a declaration, whatever its class.
+//  - A license.third_party entry may not carry the `own` class (VYRACTO-Proprietary): a third-party
+//    component is by definition not made in this repository.
 //  - CC-BY components need a non-empty attribution (recipe license.attribution or the component's own
 //    attribution); the packager writes it into the package's ATTRIBUTION file and catalog.
 //  - Fab Standard ("LicenseRef-Fab-Standard"): allowed only in the `internal` target (on the owner's
@@ -86,10 +90,16 @@ export function evaluateLicense(recipe, target) {
     comps.push({ license: tp?.license, from: `license.third_party[${i}]${tp?.id ? ` (${tp.id})` : ''}`, attribution: nonEmpty(tp?.attribution) ? tp.attribution.trim() : null, url: tp?.url ?? null, name: tp?.name ?? null });
     if (!nonEmpty(tp?.url)) out.reasons.push(`${id}: license.third_party[${i}] has no url (source identity is required)`);
     if (!nonEmpty(tp?.id) && !nonEmpty(tp?.name)) out.reasons.push(`${id}: license.third_party[${i}] has no id or name`);
+    if (typeof tp?.license === 'string' && LICENSES[tp.license]?.class === 'own') out.reasons.push(`${id}: license.third_party[${i}] is ${tp.license}, which is not a third-party licence (third-party components cannot be VYRACTO-Proprietary)`);
   }
   let worst = 'allow';
+  let blockedReasons = 0;   // reasons that only say "blocked pending a decision"; every other reason is a problem
   const rank = { allow: 0, blocked: 1, reject: 2 };
-  const thirdPartyDeclared = comps.slice(1).length > 0 || ['attribution', 'restricted', 'permissive'].includes(LICENSES[lic.spdx]?.class);
+  // Only explicit license.third_party entries with a third-party licence class count as a declaration;
+  // the recipe's own license.spdx does not (it previously did, which let an undeclared Fab/scan source
+  // through whenever the top-level spdx was CC0 / CC-BY / Fab Standard).
+  const THIRD_PARTY_CLASSES = ['permissive', 'attribution', 'restricted'];
+  const thirdPartyDeclared = comps.slice(1).some((c) => typeof c.license === 'string' && THIRD_PARTY_CLASSES.includes(LICENSES[c.license]?.class));
   for (const c of comps) {
     const known = typeof c.license === 'string' ? LICENSES[c.license] : undefined;
     if (!known) {
@@ -109,7 +119,7 @@ export function evaluateLicense(recipe, target) {
     }
     const d = MATRIX[known.class][target];
     if (d === 'reject') out.reasons.push(`${id}: ${c.from}: ${known.label} may not go into target "${target}"`);
-    if (d === 'blocked') out.reasons.push(`${id}: ${c.from}: ${known.label} in target "${target}" is blocked pending a decision: ${OPEN_QUESTIONS.Q1}`);
+    if (d === 'blocked') blockedReasons++, out.reasons.push(`${id}: ${c.from}: ${known.label} in target "${target}" is blocked pending a decision: ${OPEN_QUESTIONS.Q1}`);
     if (rank[d] > rank[worst]) worst = d;
   }
   const tpWhy = usesThirdPartySources(recipe);
@@ -121,7 +131,9 @@ export function evaluateLicense(recipe, target) {
     out.reasons.push(`${id}: source.redistributable is false: not allowed in target "public"`);
     worst = 'reject';
   }
-  if (out.reasons.length && worst === 'allow') worst = 'reject';   // any recorded problem fails closed
+  // Any recorded problem fails closed as 'reject' (not merely 'blocked'), so incomplete metadata on a
+  // Fab component stays rejected even if the Q1 decision later unblocks Fab Standard for game.
+  if (out.reasons.length > blockedReasons) worst = 'reject';
   out.decision = worst;
   out.allowed = worst === 'allow';
   return out;

@@ -32,7 +32,11 @@ decides. A procedural building with a Megascans scan texture baked in is therefo
 2. Incomplete metadata: a recipe built from third-party sources (generator `fab_import`,
    `params.source_dir`, any `texture_params.<set>.scan`, `source.type` mentioning fab/scan, or
    `source.redistributable: false`) that declares no third-party licence is rejected by the packager,
-   and `factory/run.py` refuses to build it.
+   and `factory/run.py` refuses to build it. The declaration must be explicit: at least one
+   `license.third_party` entry with a third-party licence (CC0, CC-BY or Fab Standard). The recipe's
+   own `license.spdx` is never a declaration of its sources, whatever its value, and a third-party
+   entry may not be `LicenseRef-VYRACTO-Proprietary`. Any metadata problem is a `reject`, never only
+   `blocked`.
 3. Every third-party entry needs a `url` (source identity) and an `id` or `name`.
 4. CC-BY needs attribution text (`license.attribution` or the entry's own `attribution`). The
    packagers copy it into the catalog (`license_policy.attribution`) and into `ATTRIBUTION.md` next
@@ -40,8 +44,8 @@ decides. A procedural building with a Megascans scan texture baked in is therefo
 5. A dist folder holds one target only (`catalog.json` `license_target`); adding assets of another
    target to it is an error.
 6. The district demo (PR #14) packs with `apps/district-demo/tools/pack.sh`, which delegates every
-   decision to `apps/district-demo/tools/pack.mjs`; that script imports this same module (a test
-   checks the file is byte-identical to this branch's copy), requires an explicit `--target`
+   decision to `apps/district-demo/tools/pack.mjs`; that script imports this same module (there is one copy,
+   `tools/lib/license-policy.mjs`; test K12 checks that the packer has no rules of its own), requires an explicit `--target`
    (`internal` for the private demo, `public` rejects Fab Standard, `game` is refused), and checks
    every asset that `src/kits.ts` uses (list in `apps/district-demo/demo-assets.json`).
 7. Summary of the enforceable rule: Fab Standard -> `internal` only; `game` blocked pending Q1;

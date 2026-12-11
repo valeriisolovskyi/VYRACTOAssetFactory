@@ -3,8 +3,9 @@
 Mirrors the "incomplete metadata" rule of tools/lib/license-policy.mjs (the packaging gate) so a
 recipe with missing licence data fails at build time already, before any GLB exists:
   - generator fab_import, params.source_dir, or any texture_params.<set>.scan  -> third-party source;
-  - such a recipe must list at least one license.third_party entry with a licence and a url, or carry
-    a known third-party spdx itself (CC0 / CC-BY / Fab Standard);
+  - such a recipe must list at least one license.third_party entry with a third-party licence
+    (CC0 / CC-BY / Fab Standard) and a url. The recipe's own license.spdx is not a declaration of its
+    sources, whatever its value (same rule as the packaging gate);
   - every CC-BY component needs attribution text (recipe license.attribution or the entry's own).
 Distribution decisions (which licence may go where) stay in the packager; docs/LICENSE-POLICY.md.
 """
@@ -55,7 +56,7 @@ def problems(recipe: dict) -> list[str]:
     if spdx in ATTRIBUTION_SPDX and not (lic.get("attribution") or "").strip():
         out.append(f"{rid}: {spdx} requires license.attribution")
     uses = third_party_uses(recipe)
-    if uses and not tps and spdx not in THIRD_PARTY_SPDX:
+    if uses and not tps:
         out.append(f"{rid}: uses third-party sources ({', '.join(uses)}) but license.third_party is empty")
     return out
 
