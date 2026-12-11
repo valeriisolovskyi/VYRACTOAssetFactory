@@ -98,6 +98,9 @@ def leaf_outline(base, ang, L, W, shape="lanceolate", n=20):
         elif shape == "oak_lobed":  # pin oak: deep sinuses, bristle-tipped lobes
             env = math.sin(math.pi * t ** 0.9) ** 0.6
             w = env * (0.22 + 0.78 * abs(math.sin(3.5 * math.pi * t)) ** 2.2)
+        elif shape == "fan":        # ginkgo: narrow stalk-like base opening into a broad fan, notched top
+            w = (t ** 1.6) * 1.6 if t < 0.8 else 1.28 * (1 - (t - 0.8) / 0.2 * 0.25)
+            w = min(w, 1.3)
         elif shape == "petal":
             w = math.sin(math.pi * t ** 0.6) ** 0.5
         else:
@@ -398,10 +401,119 @@ def paint_palm_pinnae(cv: Canvas, rng, p: dict):
         cv.leaf(b, ang, L, L * p.get("leaflet_aspect", 0.075), "lanceolate", col, rng, rib=True)
 
 
+def paint_conifer_spray(cv: Canvas, rng, p: dict):
+    """Spruce / fir / hemlock branchlet: an axis with alternate side shoots, every shoot combed with
+    short needles on both sides (dense bottlebrush seen from above)."""
+    w, h = cv.w, cv.h
+    pal = p["palette"]
+    stem_col = p.get("stem_color", (0.36, 0.28, 0.2))
+    nl = p.get("leaf_len", 0.045)
+    axis = curve((w * 0.5, h * 0.99), (w * rng.uniform(0.44, 0.56), h * 0.04), rng.uniform(-0.06, 0.06), n=40)
+    shoots = [axis]
+    for k in range(int(p.get("laterals", 9))):
+        t = 0.12 + 0.8 * k / p.get("laterals", 9)
+        bx, by = axis[min(int(t * 39), 39)]
+        side = 1 if k % 2 else -1
+        L = h * 0.42 * (1 - 0.6 * t) * rng.uniform(0.8, 1.1)
+        ang = -math.pi / 2 + side * rng.uniform(0.7, 1.0)
+        end = (bx + math.cos(ang) * L, by + math.sin(ang) * L)
+        shoots.append(curve((bx, by), end, side * p.get("droop", 0.06), n=24))
+    for s in shoots:
+        cv.stem(s, w / 260, stem_col)
+    for s in shoots:
+        n = len(s)
+        for j in range(int(n * p.get("needles_per_point", 2.2))):
+            u = rng.uniform(0.02, 1.0)
+            bx, by = s[min(int(u * (n - 1)), n - 1)]
+            d = np.subtract(s[min(int(u * (n - 1)) + 1, n - 1)], s[max(int(u * (n - 1)) - 1, 0)])
+            base = math.atan2(d[1], d[0])
+            side = 1 if j % 2 else -1
+            ang = base + side * rng.uniform(0.6, 1.2)
+            L = h * nl * rng.uniform(0.75, 1.1) * (0.7 + 0.3 * (1 - u))
+            cv.leaf((bx, by), ang, L, L * p.get("leaf_aspect", 0.13), "needle", jitter_rgb(pal[rng.integers(len(pal))], rng, val=0.08), rng, rib=False)
+
+
+def paint_pine_tufts(cv: Canvas, rng, p: dict):
+    """Pine shoots: bare twigs ending in brushes of long needles radiating forward (stone pine,
+    Canary pine, white pine)."""
+    w, h = cv.w, cv.h
+    pal = p["palette"]
+    for s in range(int(rng.integers(*p.get("tufts", (2, 4))))):
+        top = (w * rng.uniform(0.28, 0.72), h * rng.uniform(0.3, 0.5))
+        st = curve((w * rng.uniform(0.46, 0.54), h * 0.99), top, rng.uniform(-0.1, 0.1))
+        cv.stem(st, w / 110, p.get("stem_color", (0.4, 0.3, 0.2)))
+        d = np.subtract(st[-1], st[-4])
+        fwd = math.atan2(d[1], d[0])
+        needles = []
+        for k in range(int(p.get("needles", 140))):
+            u = rng.uniform(0.55, 1.0)
+            bx, by = st[min(int(u * 23), 23)]
+            ang = fwd + rng.normal(0, p.get("spread", 0.75)) * (1.2 - 0.4 * u)
+            L = h * p.get("leaf_len", 0.4) * rng.uniform(0.7, 1.05)
+            needles.append((rng.uniform(), (bx, by), ang, L))
+        needles.sort(key=lambda x: x[0])
+        for _, b, ang, L in needles:
+            cv.leaf(b, ang, L, L * p.get("leaf_aspect", 0.022), "needle", jitter_rgb(pal[rng.integers(len(pal))], rng, val=0.1), rng, rib=False)
+
+
+def paint_scale_spray(cv: Canvas, rng, p: dict):
+    """Flattened sprays of scale foliage (arborvitae, cypress, juniper): a branching fractal of
+    short, thick, rounded green segments."""
+    w, h = cv.w, cv.h
+    pal = p["palette"]
+    width = w * p.get("segment_width", 0.022)
+
+    def branch(x, y, ang, L, depth):
+        if depth == 0 or L < h * 0.015:
+            return
+        ex, ey = x + math.cos(ang) * L, y + math.sin(ang) * L
+        col = jitter_rgb(pal[rng.integers(len(pal))], rng, val=0.08)
+        pts = curve((x, y), (ex, ey), rng.normal(0, 0.05), n=8)
+        cv.stem(pts, width * (0.55 + 0.15 * depth), col * 0.85, height=200)
+        cv.stem(pts, width * (0.35 + 0.1 * depth), np.minimum(col * 1.12, 1), height=235)
+        nb = int(rng.integers(3, 6))
+        for k in range(nb):
+            u = 0.25 + 0.7 * k / nb
+            bx, by = pts[min(int(u * 7), 7)]
+            side = 1 if k % 2 else -1
+            branch(bx, by, ang + side * rng.uniform(0.5, 0.9), L * rng.uniform(0.42, 0.58), depth - 1)
+        branch(ex, ey, ang + rng.normal(0, 0.15), L * 0.5, depth - 1)
+
+    for s in range(int(rng.integers(2, 4))):
+        branch(w * rng.uniform(0.42, 0.58), h * 0.99, -math.pi / 2 + rng.normal(0, 0.3), h * 0.5, p.get("depth", 4))
+
+
+def paint_blossom(cv: Canvas, rng, p: dict):
+    """Flowering twig: clusters of five-petalled blossoms (cherry, Callery pear, crab apple)."""
+    w, h = cv.w, cv.h
+    pal = p["flower_palette"]
+    size = w * p.get("flower_size", 0.06)
+    flowers = []
+    for s in range(int(rng.integers(2, 4))):
+        top = (w * rng.uniform(0.22, 0.78), h * rng.uniform(0.05, 0.25))
+        st = curve((w * 0.5, h * 0.99), top, rng.uniform(-0.12, 0.12))
+        cv.stem(st, w / 160, p.get("stem_color", (0.3, 0.22, 0.18)))
+        for c in range(int(rng.integers(4, 7))):
+            cx, cy = st[int(rng.integers(6, 24))]
+            for f in range(int(rng.integers(*p.get("per_cluster", (3, 6))))):
+                a = rng.uniform(0, 2 * math.pi)
+                r = size * rng.uniform(0.3, 1.2)
+                flowers.append((rng.uniform(), cx + math.cos(a) * r, cy + math.sin(a) * r))
+    flowers.sort()
+    for _, fx, fy in flowers:
+        col = jitter_rgb(pal[rng.integers(len(pal))], rng, hue=0.01, sat=0.05, val=0.06)
+        rot = rng.uniform(0, 2 * math.pi)
+        for l in range(5):
+            la = rot + l * 2 * math.pi / 5
+            cv.leaf((fx, fy), la, size * 0.55, size * 0.5, "petal", col * rng.uniform(0.94, 1.06), rng, rib=False, height=235)
+        cv.disc((fx, fy), size * 0.1, np.asarray(p.get("eye_color", (0.85, 0.75, 0.35))), height=240)
+
+
 PAINTERS = {
     "twig": paint_twig, "rosette": paint_rosette, "bipinnate": paint_bipinnate, "needles": paint_needles,
     "panicle": paint_panicle, "umbel": paint_umbel, "spike": paint_spike, "plume": paint_plume,
-    "blade": paint_blade, "palm_pinnae": paint_palm_pinnae,
+    "blade": paint_blade, "palm_pinnae": paint_palm_pinnae, "conifer_spray": paint_conifer_spray,
+    "pine_tufts": paint_pine_tufts, "scale_spray": paint_scale_spray, "blossom": paint_blossom,
 }
 
 
@@ -543,6 +655,44 @@ def bark(style: str = "fissured", n: int = 1024, seed: int = 61, color=(0.42, 0.
         rough = np.broadcast_to(np.asarray(rough, float), (n, n))
         return TextureSet(f"bark_{style}", 0.0, to_u8(base), orm(np.clip(rough, 0, 1), ao=ao), normal_from_height(h, 4.0),
                           {"seed": seed, "style": style, "color": list(map(float, color)), "tile_m": list(tile_m)})
+    elif style == "birch":        # paper birch / cherry: smooth bark with dark horizontal lenticel dashes
+        warp = spectral_noise(n, rng, beta=2.4, fmin=2)
+        lent = spectral_noise(n, rng, beta=1.4, fmin=5, aniso=(1.0, 0.05))
+        band = spectral_noise(n, rng, beta=2.0, fmin=3, aniso=(1.0, 0.15))
+        lines = np.clip((lent - 0.56) * 6, 0, 1) * np.clip((warp - 0.25) * 3, 0, 1)
+        blot = np.clip((band - 0.74) * 6, 0, 1)
+        mark = np.maximum(lines * 0.85, blot * 0.9)
+        h = 0.8 - mark * 0.5 + (warp - 0.5) * 0.1
+        tone = 1.0 + (warp - 0.5) * 0.12
+        base = tint(tone, tuple(color))
+        dark = np.array([0.08, 0.07, 0.07])
+        base = base * (1 - mark[..., None]) + dark * mark[..., None]
+        rough = 0.7 + lines * 0.2
+        ao = np.clip(0.7 + 0.3 * h, 0, 1)
+        rough = np.broadcast_to(np.asarray(rough, float), (n, n))
+        return TextureSet(f"bark_{style}", 0.0, to_u8(np.clip(base, 0, 1)), orm(np.clip(rough, 0, 1), ao=ao), normal_from_height(h, 4.0),
+                          {"seed": seed, "style": style, "color": list(map(float, color)), "tile_m": list(tile_m)})
+    elif style == "pine_plates":  # pines: large flat orange-brown plates split by deep dark fissures
+        pd, pid = cellular(n, 6, rng)
+        _, pid2 = cellular(n, 14, rng)
+
+        def edges(ids, width):
+            e = (ids != np.roll(ids, 1, 0)) | (ids != np.roll(ids, 1, 1))
+            out = e.astype(float)
+            for k in range(1, width):
+                out = np.maximum(out, np.maximum(np.roll(e, k, 0), np.roll(e, k, 1)) * (1 - k / width))
+            return out
+        fis = np.clip(edges(pid, max(3, n // 64)) + edges(pid2, max(2, n // 160)) * 0.5, 0, 1)
+        flake = spectral_noise(n, rng, beta=1.5, fmin=12)
+        h = 1 - fis * 0.9 + (flake - 0.5) * 0.15 + (1 - np.clip(pd / 0.7, 0, 1)) * 0.1
+        tone = 0.95 + (((pid * 53) % 11) / 11.0 - 0.5) * 0.25 + (flake - 0.5) * 0.15 - fis * 0.6
+        rough = 0.9
+    elif style == "fibrous":      # cypress, arborvitae, juniper: reddish-brown, long stringy strips
+        st = spectral_noise(n, rng, beta=1.8, fmin=6, aniso=(0.06, 1.0))
+        st2 = spectral_noise(n, rng, beta=1.2, fmin=20, aniso=(0.1, 1.0))
+        h = st * 0.7 + st2 * 0.3
+        tone = 0.55 + h * 0.9
+        rough = 0.9
     elif style == "smooth_stem":  # shrub stems, young branches
         streak = spectral_noise(n, rng, beta=2.0, fmin=3, aniso=(0.12, 1.0))
         lent, _ = cellular(n, 30, rng)

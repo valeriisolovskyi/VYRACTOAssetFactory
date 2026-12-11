@@ -1,0 +1,293 @@
+{
+  "schema": "vyracto.vegetation.species/1",
+  "id": "prunus_serrulata",
+  "version": "0.1.0",
+  "display_name": "Japanese cherry",
+  "botanical_name": "Prunus serrulata 'Kanzan'",
+  "category": "flowering_tree",
+  "tags": [
+    "street_tree",
+    "flowering",
+    "northeast",
+    "in_bloom"
+  ],
+  "districts": [
+    "temperate_northeast"
+  ],
+  "botany": {
+    "habit": "Vase-shaped when young, spreading with age; stiff ascending limbs.",
+    "leaf": "Ovate-lanceolate, serrate, bronze when young.",
+    "flowering": "Spring: dense clusters of double pink blossoms (modelled in bloom).",
+    "bark": "Glossy red-brown with prominent horizontal lenticels.",
+    "native_range": "Japan; planted widely in New York parks and streets.",
+    "notes": "Street / park form, crown raised where it is planted along sidewalks. Modelled in bloom."
+  },
+  "dimensions": {
+    "height_m": [
+      5,
+      11
+    ],
+    "crown_width_m": [
+      5,
+      10
+    ],
+    "trunk_diameter_m": [
+      0.2,
+      0.45
+    ]
+  },
+  "strategy": {
+    "type": "procedural",
+    "archetype": "branching",
+    "params": {
+      "trunk": {
+        "sinuosity": 0.08,
+        "flare": 0.55,
+        "lobes": 0.02,
+        "step_m": 0.24,
+        "height_m": 1.9,
+        "radius_m": 0.2,
+        "leaders": 4,
+        "leader_length_m": 1.8,
+        "leader_spread_deg": 40,
+        "clear_stem_m": 1.8
+      },
+      "crown": {
+        "lobe_shell": true,
+        "attractors": 2600,
+        "influence_m": 1.6,
+        "kill_m": 0.36,
+        "step_m": 0.22,
+        "tropism": [
+          0,
+          0,
+          0.04
+        ],
+        "shell_bias": 0.7,
+        "lobes": 3,
+        "iterations": 200,
+        "shape": "vase",
+        "centre_z": 5.2,
+        "radii": [
+          4.2,
+          4.2,
+          2.8
+        ]
+      },
+      "pipe": {
+        "exponent": 2.3,
+        "tip_radius_m": 0.007,
+        "min_radius_m": 0.007
+      },
+      "foliage": {
+        "cards": 3000,
+        "card_m": 0.95,
+        "fold_deg": 24,
+        "tip_depth": 4,
+        "normal_bend": 0.7,
+        "tint_jitter": 0.06,
+        "ao_floor": 0.36,
+        "droop": 0.05,
+        "flower_fraction": 0.62,
+        "flower_card_m": 0.85,
+        "flower_shell": 1.0
+      }
+    }
+  },
+  "materials": {
+    "bark": {
+      "style": "birch",
+      "color": [
+        0.34,
+        0.2,
+        0.17
+      ],
+      "contrast": 1.0,
+      "lichen": 0.0,
+      "tile_m": [
+        0.5,
+        0.8
+      ]
+    },
+    "foliage": {
+      "rough": 0.86,
+      "atlas": {
+        "grid": [
+          2,
+          2
+        ],
+        "size": [
+          2048,
+          2048
+        ],
+        "roughness": [
+          0.6,
+          0.6
+        ],
+        "translucency_lift": 0.03,
+        "normal_strength": 1.8,
+        "palette": [
+          [
+            0.2,
+            0.26,
+            0.1
+          ],
+          [
+            0.25,
+            0.3,
+            0.12
+          ],
+          [
+            0.18,
+            0.24,
+            0.09
+          ],
+          [
+            0.28,
+            0.3,
+            0.13
+          ]
+        ],
+        "leaf_shape": "lanceolate",
+        "leaf_len": 0.24,
+        "leaf_aspect": 0.3,
+        "leaves_per_sprite": [
+          24,
+          32
+        ],
+        "stem_color": [
+          0.3,
+          0.26,
+          0.2
+        ],
+        "cells": [
+          {
+            "painter": "twig",
+            "kind": "leaf"
+          },
+          {
+            "painter": "blossom",
+            "kind": "flower"
+          },
+          {
+            "painter": "blossom",
+            "kind": "flower"
+          },
+          {
+            "painter": "blossom",
+            "kind": "flower"
+          }
+        ],
+        "flower_palette": [
+          [
+            0.93,
+            0.58,
+            0.7
+          ],
+          [
+            0.96,
+            0.68,
+            0.78
+          ],
+          [
+            0.88,
+            0.5,
+            0.64
+          ],
+          [
+            0.98,
+            0.76,
+            0.84
+          ]
+        ],
+        "flower_size": 0.075,
+        "per_cluster": [
+          4,
+          7
+        ]
+      }
+    }
+  },
+  "variation": {
+    "height_m": {
+      "dist": "normal",
+      "mean": 8.0,
+      "sd": 1.0
+    },
+    "crown_width_m": {
+      "dist": "normal",
+      "mean": 8.0,
+      "sd": 1.0
+    },
+    "yaw_deg": {
+      "dist": "uniform",
+      "min": 0,
+      "max": 360
+    },
+    "leaf_density": {
+      "dist": "uniform",
+      "min": 0.9,
+      "max": 1.1
+    },
+    "leaf_hue_shift": {
+      "dist": "normal",
+      "mean": 0,
+      "sd": 0.008,
+      "clamp": [
+        -0.02,
+        0.02
+      ]
+    },
+    "leaf_value": {
+      "dist": "uniform",
+      "min": 0.93,
+      "max": 1.07
+    },
+    "branch_density": {
+      "dist": "uniform",
+      "min": 0.9,
+      "max": 1.1
+    },
+    "crown_shape": {
+      "dist": "uniform",
+      "min": 0.92,
+      "max": 1.08
+    },
+    "trunk_lean_deg": {
+      "dist": "normal",
+      "mean": 0,
+      "sd": 1.5,
+      "clamp": [
+        -4,
+        4
+      ]
+    }
+  },
+  "lod_profile": "tree_street",
+  "budget_class": "veg_tree_large",
+  "texture_px": {
+    "foliage": 2048,
+    "bark": 512
+  },
+  "source": {
+    "type": "procedural",
+    "origin": "factory/vegetation (branching archetype) + procedural atlas, this repository",
+    "references": [
+      "Botanical descriptions (habit, leaf, flower) summarised in botany; no third-party images are shipped or traced."
+    ],
+    "license_requirements": "None: fully procedural."
+  },
+  "license": {
+    "spdx": "LicenseRef-VYRACTO-Proprietary",
+    "attribution": null,
+    "third_party": []
+  },
+  "variants": {
+    "count": 3,
+    "base_seed": 801
+  },
+  "engine": {
+    "suggested_id": "veg.japanese_cherry",
+    "notes": "Boston / New York districts. Instanced per sub-mesh: 2 draw calls (bark, foliage). LODs are separate files."
+  }
+}

@@ -15,7 +15,8 @@ Parameters (strategy.params) - all optional, metres / degrees:
             shell_bias, lobes}
   pipe:    {exponent, tip_radius_m, min_radius_m}
   foliage: {cards, card_m, fold_deg, tip_depth, normal_bend, flower_fraction, flower_card_m,
-            flower_shell, ao_floor, tint_jitter, droop, min_height_frac, aspect}
+            flower_shell, ao_floor, tint_jitter, droop, min_height_frac, aspect,
+            ground_clearance_m}
 """
 from __future__ import annotations
 
@@ -224,6 +225,9 @@ def build(recipe: dict, tex: dict, lod_cfg: dict, seed: int):
     rng = np.random.default_rng(seed)
     N, P, R, children, roots, centre, radii = grow(p, knobs, rng)
     fo = p.get("foliage", {})
+    if fo.get("ground_clearance_m") is not None:   # drooping low limbs may not sink into the ground
+        low = (P >= 0) & (N[:, 2] < fo["ground_clearance_m"] + R)
+        N[low, 2] = fo["ground_clearance_m"] + R[low]
     tr = p.get("trunk", {})
     mb = MeshBuilder({})
     floor = fo.get("ao_floor", 0.35)
@@ -270,6 +274,13 @@ def build(recipe: dict, tex: dict, lod_cfg: dict, seed: int):
         sp = pick_sprite(flowers if is_flower else leaves, rng)
         # enlarged LOD cards are pulled inward so the LOD silhouette stays within the LOD0 extent
         q = q - axis * s * (1 - 1 / lod_cfg.get("card_scale", 1.0)) * 0.6 - out * s * (1 - 1 / lod_cfg.get("card_scale", 1.0)) * 0.35
+        gc = fo.get("ground_clearance_m")
+        if gc is not None:   # low-skirted conifers: lift any card whose lowest corner would dip into the ground
+            a_, s_ = unit(axis), unit(side)
+            w_ = s * sp["aspect"] * fo.get("aspect", 1.0)
+            low = q[2] - a_[2] * s * 0.08 + min(0.0, a_[2] * s) - abs(s_[2]) * w_ / 2
+            if low < gc:
+                q = np.array([q[0], q[1], q[2] + gc - low])
         card(mb, q, axis, side, s, sp, out, fold_deg=fold, bend=fo.get("normal_bend", 0.7), centre=centre, radii=radii,
              color=tuple(np.clip(tint * rng.uniform(0.9, 1.05), 0, 1.0)), aspect=sp["aspect"] * fo.get("aspect", 1.0),
              ao=lambda x: ao_ellipsoid(x, centre, radii, floor=floor))
