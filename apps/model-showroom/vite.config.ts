@@ -20,7 +20,12 @@ export default defineConfig({
   ],
   server: { port: 5180 },
   preview: { port: 5181 },
-  build: { target: 'es2022', chunkSizeWarningLimit: 1200 },
+  build: {
+    target: 'es2022',
+    chunkSizeWarningLimit: 1200,
+    // vegetation.html: vegetation quality spike page (docs/vegetation-quality-spike.md)
+    rollupOptions: { input: { main: resolve(here, 'index.html'), vegetation: resolve(here, 'vegetation.html') } },
+  },
   test: {
     include: ['test/**/*.test.ts'],
     environment: 'node',

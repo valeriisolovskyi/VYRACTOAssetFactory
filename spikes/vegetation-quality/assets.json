@@ -1,0 +1,113 @@
+{
+  "_doc": "Vegetation quality spike asset set (docs/vegetation-quality-spike.md). Roles map the brief's five representative assets to catalog ids. 'factory' assets are built by factory/veg.py from spikes/vegetation-quality/species; 'fab' assets are existing Megascans recipes in assets/<id>/asset.json whose optimised GLBs live outside git (Fab Standard License, internal package target only).",
+  "assets": [
+    {
+      "role": "hero_deciduous_tree",
+      "id": "veg.tree.spike_hero_plane.v01",
+      "origin": "factory",
+      "wind": {
+        "profile": "tree",
+        "bend": 1.0,
+        "flutter": 1.0
+      }
+    },
+    {
+      "role": "flowering_tree",
+      "id": "veg.tree.spike_jacaranda.v01",
+      "origin": "factory",
+      "wind": {
+        "profile": "tree",
+        "bend": 0.9,
+        "flutter": 1.1
+      }
+    },
+    {
+      "role": "ornamental_shrub",
+      "id": "veg.plant.ms_hydrangea_a",
+      "origin": "fab",
+      "wind": {
+        "profile": "shrub",
+        "bend": 0.35,
+        "flutter": 0.8
+      }
+    },
+    {
+      "role": "decorative_grass",
+      "id": "veg.plant.ms_fountain_grass_a",
+      "origin": "fab",
+      "wind": {
+        "profile": "grass",
+        "bend": 1.0,
+        "flutter": 0.4
+      }
+    },
+    {
+      "role": "flower_bed",
+      "id": "veg.plant.ms_gazania_thcp_vara",
+      "origin": "fab",
+      "wind": {
+        "profile": "flower",
+        "bend": 0.5,
+        "flutter": 0.6
+      }
+    },
+    {
+      "role": "flower_bed",
+      "id": "veg.plant.ms_chamomile_ujcn_vara",
+      "origin": "fab",
+      "wind": {
+        "profile": "flower",
+        "bend": 0.6,
+        "flutter": 0.5
+      }
+    },
+    {
+      "role": "flower_bed",
+      "id": "veg.plant.ms_sea_thrift_a",
+      "origin": "fab",
+      "wind": {
+        "profile": "flower",
+        "bend": 0.4,
+        "flutter": 0.5
+      }
+    },
+    {
+      "role": "flower_bed",
+      "id": "veg.plant.ms_rosemary_a",
+      "origin": "fab",
+      "wind": {
+        "profile": "shrub",
+        "bend": 0.3,
+        "flutter": 0.4
+      }
+    },
+    {
+      "role": "ground_cover",
+      "id": "veg.plant.ms_nasturtium_rijw_vara",
+      "origin": "fab",
+      "wind": {
+        "profile": "flower",
+        "bend": 0.25,
+        "flutter": 0.6
+      }
+    }
+  ],
+  "hdri": [
+    {
+      "key": "neutral",
+      "file": "san_giuseppe_bridge_2k.hdr",
+      "polyhaven": "https://polyhaven.com/a/san_giuseppe_bridge"
+    },
+    {
+      "key": "warm",
+      "file": "venice_sunset_1k.hdr",
+      "polyhaven": "https://polyhaven.com/a/venice_sunset"
+    },
+    {
+      "key": "overcast",
+      "file": "blouberg_sunrise_2_1k.hdr",
+      "polyhaven": "https://polyhaven.com/a/blouberg_sunrise_2"
+    }
+  ],
+  "hdri_mirror": "https://raw.githubusercontent.com/mrdoob/three.js/r170/examples/textures/equirectangular/"
+}

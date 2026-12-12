@@ -30,12 +30,24 @@ class SpeciesError(ValueError):
     pass
 
 
+def species_dirs() -> list[Path]:
+    """vegetation/species plus any extra directories in VYR_SPECIES_DIRS (os.pathsep-separated).
+    Used by isolated experiments (spikes/) so their definitions stay out of the production set."""
+    import os
+    extra = [Path(d) if Path(d).is_absolute() else ROOT / d for d in os.environ.get("VYR_SPECIES_DIRS", "").split(os.pathsep) if d]
+    return [VEG / "species", *extra]
+
+
 def species_path(species_id: str) -> Path:
+    for d in species_dirs():
+        p = d / f"{species_id}.json"
+        if p.exists():
+            return p
     return VEG / "species" / f"{species_id}.json"
 
 
 def list_species() -> list[str]:
-    return sorted(p.stem for p in (VEG / "species").glob("*.json"))
+    return sorted({p.stem for d in species_dirs() for p in d.glob("*.json")})
 
 
 def load_json(p: Path) -> dict:

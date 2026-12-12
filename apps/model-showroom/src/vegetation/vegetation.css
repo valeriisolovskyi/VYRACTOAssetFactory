@@ -1,0 +1,17 @@
+html, body { margin: 0; height: 100%; background: #111; color: #ddd; font: 13px/1.4 system-ui, sans-serif; }
+#app { display: flex; height: 100vh; }
+.veg-view { flex: 1; position: relative; min-width: 0; }
+.veg-canvas { width: 100%; height: 100%; display: block; }
+.veg-panel { width: 320px; overflow-y: auto; padding: 12px 14px; background: #1a1b1d; border-left: 1px solid #2c2d30; box-sizing: border-box; }
+.veg-panel h1 { font-size: 15px; margin: 0 0 6px; }
+.veg-panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #9aa0a6; margin: 14px 0 6px; }
+.veg-panel label { display: block; margin: 4px 0; }
+.veg-panel select, .veg-panel input[type=range] { width: 100%; }
+.veg-panel .row { display: flex; gap: 6px; margin-bottom: 6px; }
+.veg-panel button { flex: 1; background: #2b2d31; color: #eee; border: 1px solid #3a3d42; padding: 5px; border-radius: 4px; cursor: pointer; }
+.veg-pending { background: #3a2f12; border: 1px solid #6b5520; padding: 6px 8px; border-radius: 4px; }
+#stats { width: 100%; border-collapse: collapse; }
+#stats th { text-align: left; font-weight: normal; color: #9aa0a6; vertical-align: top; padding: 2px 6px 2px 0; width: 42%; }
+#stats td { padding: 2px 0; }
+.veg-status { color: #9aa0a6; }
+#info code { font-size: 11px; }
