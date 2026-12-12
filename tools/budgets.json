@@ -269,6 +269,23 @@
         200
       ],
       "_note": "Modular street kit (curbs, medians, sidewalk corners, props) laid out in a preview row."
+    },
+    "veg_tree_hero": {
+      "triangles": [
+        90000,
+        32000,
+        8000
+      ],
+      "max_bytes": 6291456,
+      "height_m": [
+        3,
+        30
+      ],
+      "footprint_m": [
+        1,
+        25
+      ],
+      "_note": "Spike proposal (docs/vegetation-quality-spike.md): close-up hero trees, a few per view; not a CB-24 target."
     }
   },
   "max_texture_px": 2048,
